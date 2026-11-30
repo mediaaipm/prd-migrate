@@ -3,6 +3,7 @@ const { listTasksByVersion } = require('../../lib/task-store')
 const { hasPermission, visibleProjects } = require('../../lib/require-permission')
 const { getSessionUser } = require('../../lib/session')
 const { getTeam } = require('../../lib/team')
+const { doneAt } = require('../../lib/person-stats')
 
 // GET /api/my-tasks — every task assigned to the signed-in account, across the
 // projects it can see (assignedProjects + project:view + task:view, per project).
@@ -14,6 +15,7 @@ const { getTeam } = require('../../lib/team')
 // A Manager's team is every team (lib/team.js allTeams).
 const DONE_DAYS = 30
 const MAX_DONE = 100
+const MAX_DONE_TEAM = 400 // the team progress summary counts done work per person
 
 function names(list) {
   return (Array.isArray(list) ? list : []).map(a => (typeof a === 'object' ? a?.name : a)).filter(Boolean)
@@ -67,9 +69,11 @@ export default async function handler(req, res) {
           assignees: list,
           qaNote: t.status === 'need-rework' ? (t.qa?.note || null) : null,
           updatedAt: t.updatedAt || t.createdAt || null,
+          // completion stamp, else QA pass time, else last edit (lib/person-stats.js)
+          doneAt: t.status === 'done' ? new Date(doneAt(t)).toISOString() : null,
         }
         if (t.status === 'done') {
-          if (Date.parse(item.updatedAt || 0) >= cutoff) done.push(item)
+          if (Date.parse(item.doneAt || 0) >= cutoff) done.push(item)
         } else {
           open.push(item)
         }
@@ -79,10 +83,10 @@ export default async function handler(req, res) {
     if (count) projectsOut.push({ slug: p.slug, name: p.name || p.slug, prefix: p.taskPrefix || '', columns: columns || null })
   }
 
-  done.sort((a, b) => (Date.parse(b.updatedAt || 0) || 0) - (Date.parse(a.updatedAt || 0) || 0))
+  done.sort((a, b) => (Date.parse(b.doneAt || 0) || 0) - (Date.parse(a.doneAt || 0) || 0))
   return res.status(200).json({
     view,
-    open, done: done.slice(0, MAX_DONE), projects: projectsOut, doneDays: DONE_DAYS,
+    open, done: done.slice(0, view === 'team' ? MAX_DONE_TEAM : MAX_DONE), projects: projectsOut, doneDays: DONE_DAYS,
     team: team.map(m => ({ name: m.name, role: m.role || 'dev', lead: m.lead, direct: m.direct })),
   })
 }

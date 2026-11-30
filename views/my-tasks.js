@@ -11,15 +11,37 @@ import { roleLabel } from '../lib/roles'
 
 // My tasks — everything assigned to the signed-in account, across every project it can
 // see (GET /api/my-tasks). Open work is grouped by when it is due; Done shows the last
-// 30 days. A row opens the task in its project.
+// 30 days. A row opens the task in its project. Tabs split open work by phase
+// (`phaseOf`): In progress (default), To do, In review, plus Done and All open.
 //
 // My team (`?view=team`, shown to anyone with people reporting to them — lib/team.js):
 // the same lists for the whole team, grouped by person, limited to projects the lead
 // can see. Managers get every team, with a Team filter. The server decides who is on it.
+// Status views. In progress is the default: what you are working on now. Statuses are
+// per project (custom columns), so anything open that is not waiting to start or waiting
+// on review counts as in progress — Blocked and Rework included, they still need you.
 const TABS = [
-  { key: 'open', label: 'Open' },
+  { key: 'progress', label: 'In progress' },
+  { key: 'todo', label: 'To do' },
+  { key: 'review', label: 'In review' },
   { key: 'done', label: 'Done' },
+  { key: 'open', label: 'All open' },
 ]
+const TAB_KEYS = TABS.map(t => t.key)
+const TODO_STATUSES = new Set(['backlog', 'todo', 'up-next'])
+const REVIEW_STATUSES = new Set(['in-review', 'review', 'qa-ready', 'qa-prod'])
+function phaseOf(status) {
+  if (status === 'done') return 'done'
+  if (TODO_STATUSES.has(status) || !status) return 'todo'
+  if (REVIEW_STATUSES.has(status)) return 'review'
+  return 'progress'
+}
+const EMPTY = {
+  progress: 'Nothing in progress.',
+  todo: 'Nothing waiting to start.',
+  review: 'Nothing waiting on review.',
+  open: 'Nothing open.',
+}
 const PRIORITY_RANK = { critical: 0, high: 1, medium: 2, low: 3 }
 const PRIORITY_LABEL = { critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low' }
 
@@ -82,6 +104,92 @@ export function Row({ item, project, today }) {
   )
 }
 
+// Team progress (My team view): one row per person — what they are on now, what waits,
+// what finished this week — plus a plain-text update to paste into chat or email.
+// Counts follow the Team and Project filters; a task shared by two people counts for both
+// of them, once in the total.
+const WEEK = 7 * 86400000
+function progressOf(open, done, now, today) {
+  const s = { progress: 0, todo: 0, review: 0, blocked: 0, rework: 0, overdue: 0, done7: 0, done30: done.length }
+  for (const i of open) {
+    s[phaseOf(i.status)]++
+    if (i.status === 'blocked') s.blocked++
+    if (i.status === 'need-rework') s.rework++
+    if (bucketOf(i, today) === 'overdue') s.overdue++
+  }
+  for (const i of done) if (Date.parse(i.doneAt || i.updatedAt || 0) >= now - WEEK) s.done7++
+  return s
+}
+
+function progressText(rows, total, today) {
+  const date = new Date(today).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+  const list = (items, mark) => items.slice(0, 5).map(i => `   ${mark} ${i.title}`).concat(items.length > 5 ? [`   … and ${items.length - 5} more`] : [])
+  const out = [
+    `Team update — ${date}`,
+    `Done this week: ${total.done7} · In progress: ${total.progress} · In review: ${total.review} · Blocked: ${total.blocked} · Overdue: ${total.overdue}`,
+  ]
+  for (const r of rows) {
+    const s = r.stats
+    out.push('', `${r.member.name} — done ${s.done7} this week, ${s.progress} in progress${s.blocked ? ` (${s.blocked} blocked)` : ''}${s.overdue ? `, ${s.overdue} overdue` : ''}`)
+    out.push(...list(r.doneWeek, '✓'), ...list(r.now.filter(i => i.status !== 'blocked'), '→'), ...list(r.now.filter(i => i.status === 'blocked'), '⚠'))
+    if (!r.doneWeek.length && !r.now.length) out.push('   Nothing in progress')
+  }
+  return out.join('\n')
+}
+
+function TeamProgress({ members, open, done, today, person, onPerson }) {
+  const [copied, setCopied] = useState(false)
+  const now = Date.now()
+  const rows = members.map(m => {
+    const mine = open.filter(i => i.assignees.includes(m.name))
+    const fin = done.filter(i => i.assignees.includes(m.name))
+    return {
+      member: m,
+      stats: progressOf(mine, fin, now, today),
+      now: mine.filter(i => phaseOf(i.status) === 'progress').sort(byDue),
+      doneWeek: fin.filter(i => Date.parse(i.doneAt || i.updatedAt || 0) >= now - WEEK),
+    }
+  })
+  const total = progressOf(open, done, now, today)
+  async function copy() {
+    try { await navigator.clipboard.writeText(progressText(rows, total, today)); setCopied(true); setTimeout(() => setCopied(false), 2000) } catch { alert('Could not copy — your browser blocked the clipboard.') }
+  }
+  const num = (v, tone) => <td className={v && tone ? tone : ''}>{v}</td>
+  return (
+    <section className="my-progress">
+      <div className="my-progress-head">
+        <h2 className="my-group-head">Team progress<span className="my-group-count">{rows.length} {rows.length === 1 ? 'person' : 'people'}</span></h2>
+        <button type="button" className="btn-ghost btn-sm" onClick={copy}>{copied ? 'Copied' : 'Copy update'}</button>
+      </div>
+      <div className="ins-card team-table-card">
+        <table className="team-table my-progress-table">
+          <thead>
+            <tr><th>Person</th><th>In progress</th><th>To do</th><th>In review</th><th>Blocked</th><th>Overdue</th><th>Done (7d)</th><th>Done (30d)</th></tr>
+          </thead>
+          <tbody>
+            {rows.map(r => (
+              <tr key={r.member.name} className={person === r.member.name ? 'is-on' : ''} tabIndex={0}
+                onClick={() => onPerson(person === r.member.name ? '' : r.member.name)}
+                onKeyDown={e => { if (e.key === 'Enter') onPerson(person === r.member.name ? '' : r.member.name) }}
+                title={person === r.member.name ? 'Show everyone' : `Show only ${r.member.name}`}>
+                <td><PersonLink name={r.member.name} className="my-person-name" /><span className="team-cell-sub"> {roleLabel(r.member.role)}</span></td>
+                {num(r.stats.progress)}{num(r.stats.todo)}{num(r.stats.review)}
+                {num(r.stats.blocked, 'team-num--warn')}{num(r.stats.overdue, 'team-num--late')}
+                {num(r.stats.done7)}{num(r.stats.done30)}
+              </tr>
+            ))}
+          </tbody>
+          {rows.length > 1 && (
+            <tfoot>
+              <tr><td>Team</td>{num(total.progress)}{num(total.todo)}{num(total.review)}{num(total.blocked, 'team-num--warn')}{num(total.overdue, 'team-num--late')}{num(total.done7)}{num(total.done30)}</tr>
+            </tfoot>
+          )}
+        </table>
+      </div>
+    </section>
+  )
+}
+
 const byDue = (a, b) =>
   (parseDue(a.dueDate) ?? Infinity) - (parseDue(b.dueDate) ?? Infinity) ||
   (PRIORITY_RANK[a.priority] ?? 9) - (PRIORITY_RANK[b.priority] ?? 9) ||
@@ -89,7 +197,7 @@ const byDue = (a, b) =>
 
 export default function MyTasks({ currentUser }) {
   const router = useRouter()
-  const tab = router.query.tab === 'done' ? 'done' : 'open'
+  const tab = TAB_KEYS.includes(router.query.tab) ? router.query.tab : 'progress'
   const view = router.query.view === 'team' ? 'team' : 'mine'
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
@@ -127,7 +235,8 @@ export default function MyTasks({ currentUser }) {
 
   const items = useMemo(() => {
     const term = q.trim().toLowerCase()
-    return (data?.[tab] || []).filter(i =>
+    const source = tab === 'done' ? data?.done : (data?.open || []).filter(i => tab === 'open' || phaseOf(i.status) === tab)
+    return (source || []).filter(i =>
       (!project || i.project === project) &&
       (!person || i.assignees.includes(person)) &&
       (!isTeam || !lead || i.assignees.some(a => shown.has(a))) &&
@@ -144,16 +253,21 @@ export default function MyTasks({ currentUser }) {
         mine.sort(tab === 'done' ? () => 0 : byDue)
         return {
           key: `p:${m.name}`, member: m, items: mine,
-          overdue: tab === 'open' ? mine.filter(i => bucketOf(i, today) === 'overdue').length : 0,
+          overdue: tab !== 'done' ? mine.filter(i => bucketOf(i, today) === 'overdue').length : 0,
         }
-      }).filter(g => g.items.length || (!q && !project && tab === 'open'))
+      }).filter(g => g.items.length || (!q && !project && (tab === 'progress' || tab === 'open')))
     }
     if (tab === 'done') return [{ key: 'done', label: `Done in the last ${data?.doneDays || 30} days`, items }]
     const sorted = [...items].sort(byDue)
     return BUCKETS.map(b => ({ ...b, items: sorted.filter(i => bucketOf(i, today) === b.key) })).filter(g => g.items.length)
   }, [items, tab, today, data, isTeam, team, person, q, project, lead]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const counts = data ? { open: data.open.length, done: data.done.length } : null
+  const counts = useMemo(() => {
+    if (!data) return null
+    const c = { progress: 0, todo: 0, review: 0, open: data.open.length, done: data.done.length }
+    for (const i of data.open) c[phaseOf(i.status)]++
+    return c
+  }, [data])
   const overdue = data ? data.open.filter(i => bucketOf(i, today) === 'overdue').length : 0
   const rework = data ? data.open.filter(i => i.status === 'need-rework').length : 0
   const hasTeam = team.length > 0
@@ -161,7 +275,8 @@ export default function MyTasks({ currentUser }) {
   function go(next) {
     const qs = new URLSearchParams()
     if ((next.view ?? view) === 'team') qs.set('view', 'team')
-    if ((next.tab ?? tab) === 'done') qs.set('tab', 'done')
+    const t = next.tab ?? tab
+    if (t !== 'progress') qs.set('tab', t)
     const s = qs.toString()
     router.push(`/my-tasks${s ? `?${s}` : ''}`)
   }
@@ -189,15 +304,26 @@ export default function MyTasks({ currentUser }) {
           actions={viewSwitch}
         />
 
-        {data && tab === 'open' && (overdue > 0 || rework > 0) && (
+        {data && tab !== 'done' && (overdue > 0 || rework > 0) && (
           <div className="my-alerts">
             {overdue > 0 && <span className="my-alert my-alert--late">{overdue} overdue</span>}
             {rework > 0 && <span className="my-alert my-alert--rework">{rework} sent back by QA</span>}
           </div>
         )}
 
+        {isTeam && hasTeam && (
+          <TeamProgress
+            members={team.filter(inTeam)}
+            open={(data.open || []).filter(i => (!project || i.project === project) && (!lead || i.assignees.some(a => shown.has(a))))}
+            done={(data.done || []).filter(i => (!project || i.project === project) && (!lead || i.assignees.some(a => shown.has(a))))}
+            today={today}
+            person={person}
+            onPerson={setPerson}
+          />
+        )}
+
         <div className="my-toolbar">
-          <div className="epic-filters my-tabs" role="tablist">
+          <div className="epic-filters my-tabs" role="tablist" aria-label="Status">
             {TABS.map(t => (
               <button key={t.key} role="tab" aria-selected={tab === t.key} className={`epic-filter${tab === t.key ? ' is-on' : ''}`} onClick={() => go({ tab: t.key })}>
                 {t.label}
@@ -235,7 +361,7 @@ export default function MyTasks({ currentUser }) {
         )}
         {data && (view === 'mine' || hasTeam) && groups.length === 0 && (
           <div className="section-card epic-empty">
-            {q || project || person ? 'No tasks match.' : tab === 'open' ? (view === 'team' ? 'Your team has nothing open.' : 'Nothing assigned to you right now.') : 'Nothing finished recently.'}
+            {q || project || person ? 'No tasks match.' : tab === 'done' ? 'Nothing finished recently.' : view === 'team' ? `Your team: ${EMPTY[tab].charAt(0).toLowerCase()}${EMPTY[tab].slice(1)}` : EMPTY[tab]}
           </div>
         )}
 
@@ -246,7 +372,7 @@ export default function MyTasks({ currentUser }) {
                 <span className="my-person-avatar" aria-hidden="true">{g.member.name.charAt(0).toUpperCase()}</span>
                 <PersonLink name={g.member.name} className="my-person-name" />
                 <span className="my-person-role">{roleLabel(g.member.role)}{!g.member.direct && g.member.lead ? <> · reports to <PersonLink name={g.member.lead} /></> : ''}</span>
-                <span className="my-group-count">{g.items.length} {tab === 'done' ? 'done' : 'open'}</span>
+                <span className="my-group-count">{g.items.length} {TABS.find(t => t.key === tab).label.toLowerCase()}</span>
                 {g.overdue > 0 && <span className="my-person-late">{g.overdue} overdue</span>}
               </h2>
             ) : (
@@ -257,7 +383,7 @@ export default function MyTasks({ currentUser }) {
                 {g.items.map(i => <Row key={`${i.project}:${i.version || ''}:${i.id}`} item={i} project={projects.get(i.project)} today={today} />)}
               </ul>
             ) : (
-              <div className="my-person-empty">No open tasks.</div>
+              <div className="my-person-empty">{EMPTY[tab] || 'Nothing here.'}</div>
             )}
           </section>
         ))}

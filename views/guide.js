@@ -165,10 +165,10 @@ export default function Guide({ currentUser }) {
             <Section s={sec('mytasks')} hidden={hidden}>
               <p><strong>My tasks</strong> in the top bar lists every story and sub-task assigned to you, across all the projects you can see.</p>
               <ul>
-                <li><strong>Open</strong> groups your work by due date: Overdue, Due today, Next 7 days, Later, No due date. Higher priority comes first within a group.</li>
-                <li><strong>Done</strong> shows what you finished in the last 30 days.</li>
+                <li>It opens on <strong>In progress</strong> — what you are working on now, Blocked and Rework included. Switch to <strong>To do</strong> (Backlog, To Do, Up Next), <strong>In review</strong> (QA Review and other QA columns), <strong>Done</strong> (finished in the last 30 days) or <strong>All open</strong>. Each tab shows its count.</li>
+                <li>Open work is grouped by due date: Overdue, Due today, Next 7 days, Later, No due date. Higher priority comes first within a group.</li>
                 <li>Work QA sent back shows its note. Click a task to open it in its project.</li>
-                <li><strong>My team</strong> (switch at the top right) appears when people report to you. It shows each person's tasks with their open and overdue counts, including people who report to your team leads. <strong>Managers</strong> see every team, and can narrow to one team lead's team. You only see projects you have access to yourself.</li>
+                <li><strong>My team</strong> (switch at the top right) appears when people report to you. It opens with <strong>Team progress</strong>: one row per person — In progress, To do, In review, Blocked, Overdue, Done this week and in 30 days, with a team total. Click a row to show only that person. <em>Copy update</em> copies a plain-text progress update (done this week, in progress, blocked, per person) to paste into chat or email. Below it are each person's tasks with their counts, including people who report to your team leads. <strong>Managers</strong> see every team, and can narrow to one team lead's team. You only see projects you have access to yourself.</li>
                 <li>Who is on a team is set under Admin → Users — see <em>Teams</em> below.</li>
               </ul>
             </Section>

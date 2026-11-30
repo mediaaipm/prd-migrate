@@ -230,9 +230,17 @@ back*, *Passed* (last 14 days).
 
 ### My tasks
 
-`/my-tasks` — everything assigned to you across the projects you can see, grouped
-Overdue / Due today / Next 7 days / Later / No due date, plus Done (last 30 days).
-**My team** (shown when people report to you) lists your team's tasks per person.
+`/my-tasks` — everything assigned to you across the projects you can see. Tabs by phase
+(`phaseOf()` in `views/my-tasks.js`): **In progress** (default — any open status not
+listed below, Blocked and Rework included), **To do** (`backlog`, `todo`, `up-next`),
+**In review** (`in-review`, `review`, `qa-ready`, `qa-prod`), **Done** (last 30 days) and
+**All open**; `?tab=` keeps the choice. Open work is grouped Overdue / Due today /
+Next 7 days / Later / No due date.
+**My team** (shown when people report to you) opens with **Team progress** — per person
+In progress / To do / In review / Blocked / Overdue / Done (7d, 30d) plus a team total;
+a row filters to that person, *Copy update* puts a plain-text progress update on the
+clipboard — then lists the team's tasks per person. Done dates use `doneAt()` from
+`lib/person-stats.js` (completion stamp, else QA pass, else last edit).
 
 ### Holidays & the working week
 
