@@ -3870,7 +3870,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
                   <dt>Created</dt><dd>{editingTask.createdAt ? fmtWhen(editingTask.createdAt) : '—'}</dd>
                   {editingTask.completedAt && <><dt>Completed</dt><dd>{fmtWhen(editingTask.completedAt)}</dd></>}
                   {Number(editingTask.carryOver) > 0 && <><dt>Carried over</dt><dd>{editingTask.carryOver}× between sprints</dd></>}
-                  {editingTask.qa?.log?.length > 0 && <><dt>QA</dt><dd>{editingTask.qa.state === 'passed' ? 'Passed' : editingTask.qa.state === 'rework' ? 'Sent back' : 'In review'}{editingTask.qa.rounds ? ` · ${editingTask.qa.rounds} rework round${editingTask.qa.rounds === 1 ? '' : 's'}` : ''}</dd></>}
+                  {editingTask.qa?.log?.length > 0 && <><dt>QA</dt><dd>{editingTask.qa.state === 'passed' ? 'Passed' : editingTask.qa.state === 'rework' ? 'Sent back' : editingTask.qa.devPass ? 'In review · passed on dev' : 'In review'}{editingTask.qa.rounds ? ` · ${editingTask.qa.rounds} rework round${editingTask.qa.rounds === 1 ? '' : 's'}` : ''}</dd></>}
                   <dt>Sub-tasks</dt><dd>{(() => { const k = descendantsUnder(editingTask.id); return k.length ? `${k.filter(x => x.status === 'done').length} of ${k.length} done` : 'None' })()}</dd>
                 </dl>
               </aside>

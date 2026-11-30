@@ -268,7 +268,8 @@ export default function Guide({ currentUser }) {
               <ol className="guide-steps">
                 <li><strong>Hand it over.</strong> When a story is built, its dev moves it to the <em>QA Review</em> column. It appears on the QA board and the project's QA accounts get a notification.</li>
                 <li><strong>QA checks it</strong> against the user story and acceptance criteria shown on the card. <em>Open card</em> (or the story title) opens the whole story right there on the QA board — user story, description, sub-tasks, comments, QA history — and you can tick acceptance criteria off as you check them. <em>Open full card ↗</em> goes to the task page.</li>
-                <li><strong>Pass</strong> moves it to <em>Done</em> (any open sub-tasks close with it). Unmet acceptance criteria ask for confirmation first.</li>
+                <li><strong>Dev pass</strong> (optional) records that it passed on the development environment. The story moves from <em>Waiting for QA</em> to the <em>Dev passed</em> tab (next to <em>Passed</em>), still in QA Review with a <em>Passed on dev</em> chip, and the people on it are notified. Pass QA or Send back from there. Send back clears it — the next build needs a dev pass again.</li>
+                <li><strong>Pass QA</strong> moves it to <em>Done</em> (any open sub-tasks close with it). Unmet acceptance criteria ask for confirmation first.</li>
                 <li><strong>Send back</strong> needs a note saying what to fix. The story moves to the <em>Rework</em> column of the current sprint (pulled in from a later sprint if needed), the note is added to its comments, and the people on it are notified.</li>
                 <li>The dev fixes it and moves it to <em>QA Review</em> again. The card shows which round it is on.</li>
               </ol>

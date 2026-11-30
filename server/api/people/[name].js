@@ -63,7 +63,7 @@ export default async function handler(req, res) {
         if (t.archived) continue
         // Work they reviewed and comments they wrote count even on tasks they don't own.
         for (const l of (t.qa?.log || [])) {
-          if (l.by === name && Date.parse(l.at || 0) >= cutoff) extra.reviewed30[l.verdict === 'pass' ? 'pass' : 'rework']++
+          if (l.by === name && Date.parse(l.at || 0) >= cutoff && (l.verdict === 'pass' || l.verdict === 'rework')) extra.reviewed30[l.verdict]++
         }
         for (const u of (Array.isArray(t.updates) ? t.updates : [])) {
           if (u?.author === name && Date.parse(u.createdAt || 0) >= cutoff) extra.comments30++

@@ -9,6 +9,7 @@ const ACTION_META = {
   archived:       { icon: '📦', verb: 'archived this task' },
   restored:       { icon: '♻️', verb: 'restored this task' },
   qa_passed:      { icon: '✅', verb: 'passed QA review' },
+  qa_dev_passed:  { icon: '🧪', verb: 'passed it on the dev environment' },
   qa_rework:      { icon: '↩️', verb: 'sent it back for rework' },
 }
 
@@ -57,7 +58,7 @@ function HistoryEntry({ entry }) {
             ))}
           </ul>
         )}
-        {(entry.action === 'qa_rework' || entry.action === 'qa_passed') && entry.meta?.note && (
+        {(entry.action === 'qa_rework' || entry.action === 'qa_passed' || entry.action === 'qa_dev_passed') && entry.meta?.note && (
           <div className="thist-comment">“{entry.meta.note}”</div>
         )}
         {entry.action === 'commented' && entry.meta?.text && (

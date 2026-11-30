@@ -6972,6 +6972,7 @@ html[data-mode="dark"] .task-assignee-avatar { filter: brightness(1.55) saturate
 .qa-chip { font-size: 11px; font-weight: 500; padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); text-transform: capitalize; }
 .qa-chip--round { background: var(--tint-amber-bg); color: var(--tint-amber-fg); border-color: transparent; text-transform: none; }
 .qa-chip--high, .qa-chip--critical { background: var(--tint-red-bg); color: var(--tint-red-fg); border-color: transparent; }
+.qa-chip--devpass { background: var(--tint-green-bg); color: var(--tint-green-fg); border-color: transparent; text-transform: none; }
 .qa-chip--sprint { background: var(--tint-violet-bg); color: var(--tint-violet-fg); border-color: transparent; text-transform: none; }
 .qa-card-meta { display: flex; flex-wrap: wrap; gap: 4px; font-size: 12px; color: var(--muted); }
 .qa-card-story { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text); }
@@ -7463,6 +7464,7 @@ button.qa-card-name { background: none; border: none; padding: 0; text-align: le
 .qa-modal-verdict { font-weight: 600; }
 .qa-modal-verdict--pass { color: var(--tint-green-fg); }
 .qa-modal-verdict--rework { color: var(--tint-amber-fg); }
+.qa-modal-verdict--dev-pass { color: var(--tint-green-fg); }
 .qa-modal-error { margin: 0 20px 8px; }
 .qa-modal-foot { flex-shrink: 0; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 20px; border-top: 1px solid var(--border); }
 .qa-modal-foot .sprint-edit-full { margin: 0; }

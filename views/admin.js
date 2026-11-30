@@ -42,6 +42,7 @@ const ACTION_LABELS = {
   board_reorder: 'Reordered board',
   restore_positions: 'Restored task order',
   qa_pass: 'Passed QA',
+  qa_dev_pass: 'Passed on dev',
   qa_rework: 'Sent back from QA',
   create_epic: 'Created epic',
   update_epic: 'Updated epic',

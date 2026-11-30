@@ -6,10 +6,12 @@ const { isLeadUser } = require('../../../../lib/roles')
 const { qaQueue, qaVerdict, notifyVerdict, QaError } = require('../../../../lib/qa-store')
 
 // The QA board (lib/qa-store.js).
-//   GET   stories waiting for QA, sent back for rework, passed in the last 14 days.
+//   GET   stories waiting for QA, passed on dev (still in review), sent back for rework,
+//         passed in the last 14 days.
 //         Anyone who can see the project's tasks.
-//   POST  { taskId, version, verdict: 'pass'|'rework', note, allowUnmet }
-//         needs qa:review. Pass → Done; rework → Rework on the current sprint.
+//   POST  { taskId, version, verdict: 'pass'|'dev-pass'|'rework', note, allowUnmet }
+//         needs qa:review. Pass → Done; dev-pass → stays in review, flagged as passed
+//         on the dev environment; rework → Rework on the current sprint.
 export default async function handler(req, res) {
   const { slug } = req.query
   if (!await requireProjectAccess(slug, req, res)) return
@@ -44,12 +46,13 @@ export default async function handler(req, res) {
     const { task, before, cascaded, placement, note } = out
     const v = typeof body.version === 'string' && body.version ? body.version : null
     const verdict = body.verdict
+    const kind = { pass: 'passed', 'dev-pass': 'dev_passed', rework: 'rework' }[verdict]
     await Promise.all([
-      recordTaskUpdate(slug, v, task.id, actor, before, { status: task.status }),
-      recordTaskHistory(slug, v, task.id, { action: verdict === 'pass' ? 'qa_passed' : 'qa_rework', actor, meta: { note: note || null } }),
+      verdict === 'dev-pass' ? null : recordTaskUpdate(slug, v, task.id, actor, before, { status: task.status }),
+      recordTaskHistory(slug, v, task.id, { action: `qa_${kind}`, actor, meta: { note: note || null } }),
       ...cascaded.map(c => recordTaskUpdate(slug, v, c.id, actor, c.before, { status: 'done' })),
     ])
-    await logAudit(req, verdict === 'pass' ? 'qa_pass' : 'qa_rework', 'task', {
+    await logAudit(req, { pass: 'qa_pass', 'dev-pass': 'qa_dev_pass', rework: 'qa_rework' }[verdict], 'task', {
       slug, version: v, taskId: task.id, title: task.title, note: note || undefined,
       sprint: placement?.sprint?.id, cascadedTaskIds: cascaded.length ? cascaded.map(c => c.id) : undefined,
     })

@@ -142,7 +142,7 @@ async function route(req, res) {
     const parentAfterSave = 'parentId' in updates ? updates.parentId : before.parentId;
     const enteringReview = 'status' in updates && updates.status === QA_STATUS && before.status !== QA_STATUS && !parentAfterSave;
     if (enteringReview) {
-      updates.qa = { ...(before.qa || {}), state: 'review', submittedBy: getAuditUser(req)?.name || null, submittedAt: new Date().toISOString() };
+      updates.qa = { ...(before.qa || {}), state: 'review', devPass: null, submittedBy: getAuditUser(req)?.name || null, submittedAt: new Date().toISOString() };
     }
     const cascaded = [];
     let task;

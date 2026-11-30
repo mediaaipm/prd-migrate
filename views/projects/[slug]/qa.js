@@ -11,15 +11,19 @@ import { subtaskStatusLabel } from '../../../lib/subtask-status'
 
 // The QA board (lib/qa-store.js). Three lists, one URL each (`?tab=`):
 //   review  — stories a dev moved to QA Review, oldest first
+//   devPassed — still in QA Review but passed on the dev environment; awaiting Pass QA
 //   rework  — stories QA sent back; they sit in the current sprint's Rework column
 //   passed  — passed in the last 14 days
-// Everyone who can see tasks sees the board; the Pass / Send back buttons need
+// Everyone who can see tasks sees the board; the Pass / Dev pass / Send back buttons need
 // qa:review (QA, team lead, manager, admin by default). The server re-checks all of it.
+// Dev pass = passed on the development environment: the story stays in QA Review but
+// moves to the Dev passed tab, where it waits for the final Pass QA.
 // "Open card" opens the story in a modal here (QaCardModal); the full task page is one
 // link further.
 const TABS = [
   { key: 'review', label: 'Waiting for QA' },
   { key: 'rework', label: 'Sent back' },
+  { key: 'devPassed', label: 'Dev passed' },
   { key: 'passed', label: 'Passed' },
 ]
 
@@ -44,6 +48,7 @@ function taskApi(slug, item) {
 // only card access, the server's structure guard keeps authoring to editors), sub-tasks,
 // attachments, comments and the QA history. The verdict buttons sit in the footer.
 function QaCardModal({ item, slug, id, cardHref, tab, actions, error, onClose, onChanged }) {
+  const waiting = tab === 'review' || tab === 'devPassed'
   const [full, setFull] = useState(null)
   const [acceptance, setAcceptance] = useState(item.acceptance)
   const [acError, setAcError] = useState('')
@@ -96,7 +101,8 @@ function QaCardModal({ item, slug, id, cardHref, tab, actions, error, onClose, o
 
         <div className="qa-modal-body">
           <div className="qa-card-chips">
-            {rounds > 0 && <span className="qa-chip qa-chip--round">Round {rounds + (tab === 'review' ? 1 : 0)}</span>}
+            {item.qa?.devPass && <span className="qa-chip qa-chip--devpass" title={`Passed on the dev environment by ${item.qa.devPass.by} · ${ago(item.qa.devPass.at)}`}>Passed on dev</span>}
+            {rounds > 0 && <span className="qa-chip qa-chip--round">Round {rounds + (waiting ? 1 : 0)}</span>}
             {item.points != null && <span className="qa-chip">{item.points} pts</span>}
             {item.priority && <span className={`qa-chip qa-chip--${item.priority}`}>{item.priority}</span>}
             {item.sprint && <span className="qa-chip qa-chip--sprint">{item.sprint.name}</span>}
@@ -185,7 +191,7 @@ function QaCardModal({ item, slug, id, cardHref, tab, actions, error, onClose, o
                 {[...log].reverse().map((l, i) => (
                   <li key={i}>
                     <div className="qa-modal-log-head">
-                      <span className={`qa-modal-verdict qa-modal-verdict--${l.verdict}`}>{l.verdict === 'pass' ? 'Passed' : 'Sent back'}</span>
+                      <span className={`qa-modal-verdict qa-modal-verdict--${l.verdict}`}>{l.verdict === 'pass' ? 'Passed' : l.verdict === 'dev-pass' ? 'Passed on dev' : 'Sent back'}</span>
                       {' '}by <strong><PersonLink name={l.by} /></strong> · {ago(l.at)}
                     </div>
                     {l.note && <div className="qa-modal-log-text">{l.note}</div>}
@@ -219,6 +225,7 @@ function QaCard({ item, slug, tab, prefix, canReview, currentUser, onDone, onCha
   const mine = !!currentUser?.name && item.assignees.includes(currentUser.name)
   const us = item.userStory
   const lastRework = [...(item.qa?.log || [])].reverse().find(l => l.verdict === 'rework')
+  const waiting = tab === 'review' || tab === 'devPassed' // still in QA Review — verdicts allowed
 
   async function send(verdict, allowUnmet = false) {
     setBusy(true); setError('')
@@ -249,7 +256,9 @@ function QaCard({ item, slug, tab, prefix, canReview, currentUser, onDone, onCha
     send('pass')
   }
 
-  const canVerdict = tab === 'review' && canReview
+  const canVerdict = waiting && canReview
+  const blockedOwn = mine && !currentUser?.isLead && !currentUser?.isAdmin
+  const devPassed = item.qa?.devPass
   const actions = canVerdict && mode === 'rework' ? (
     <div className="qa-card-rework">
       <textarea
@@ -273,12 +282,20 @@ function QaCard({ item, slug, tab, prefix, canReview, currentUser, onDone, onCha
     <div className="qa-card-actions">
       {!open && <button className="btn-ghost" onClick={() => setOpen(true)}>Open card</button>}
       {canVerdict && <button className="btn-ghost" onClick={() => setMode('rework')} disabled={busy}>Send back…</button>}
+      {canVerdict && !devPassed && (
+        <button
+          className="btn-ghost"
+          onClick={() => send('dev-pass')}
+          disabled={busy || blockedOwn}
+          title={blockedOwn ? 'You are on this story — someone else has to pass it' : 'Passed on the development environment — stays here for the final QA pass'}
+        >Dev pass</button>
+      )}
       {canVerdict && (
         <button
           className="btn-primary"
           onClick={pass}
-          disabled={busy || (mine && !currentUser?.isLead && !currentUser?.isAdmin)}
-          title={mine && !currentUser?.isLead && !currentUser?.isAdmin ? 'You are on this story — someone else has to pass it' : undefined}
+          disabled={busy || blockedOwn}
+          title={blockedOwn ? 'You are on this story — someone else has to pass it' : undefined}
         >{busy ? 'Saving…' : 'Pass QA'}</button>
       )}
     </div>
@@ -292,7 +309,8 @@ function QaCard({ item, slug, tab, prefix, canReview, currentUser, onDone, onCha
           <button type="button" className="qa-card-name" onClick={() => setOpen(true)}>{item.title}</button>
         </div>
         <div className="qa-card-chips">
-          {rounds > 0 && <span className="qa-chip qa-chip--round" title="Times sent back">Round {rounds + (tab === 'review' ? 1 : 0)}</span>}
+          {item.qa?.devPass && <span className="qa-chip qa-chip--devpass" title={`Passed on the dev environment by ${item.qa.devPass.by} · ${ago(item.qa.devPass.at)}`}>Passed on dev</span>}
+          {rounds > 0 && <span className="qa-chip qa-chip--round" title="Times sent back">Round {rounds + (waiting ? 1 : 0)}</span>}
           {item.points != null && <span className="qa-chip" title="Story points">{item.points} pts</span>}
           {item.priority && <span className={`qa-chip qa-chip--${item.priority}`}>{item.priority}</span>}
           {item.sprint && <span className="qa-chip qa-chip--sprint" title={`Sprint (${item.sprint.status})`}>{item.sprint.name}</span>}
@@ -301,8 +319,8 @@ function QaCard({ item, slug, tab, prefix, canReview, currentUser, onDone, onCha
 
       <div className="qa-card-meta">
         <span>{item.assignees.length ? item.assignees.map((n, i) => <span key={n}>{i > 0 && ', '}<PersonLink name={n} /></span>) : 'Unassigned'}</span>
-        {tab === 'review' && item.qa?.submittedAt && <span>· handed over {ago(item.qa.submittedAt)}{item.qa.submittedBy ? <> by <PersonLink name={item.qa.submittedBy} /></> : ''}</span>}
-        {tab !== 'review' && item.qa?.at && <span>· {tab === 'passed' ? 'passed' : 'sent back'} {ago(item.qa.at)} by <PersonLink name={item.qa.by} /></span>}
+        {waiting && item.qa?.submittedAt && <span>· handed over {ago(item.qa.submittedAt)}{item.qa.submittedBy ? <> by <PersonLink name={item.qa.submittedBy} /></> : ''}</span>}
+        {!waiting && item.qa?.at && <span>· {tab === 'passed' ? 'passed' : 'sent back'} {ago(item.qa.at)} by <PersonLink name={item.qa.by} /></span>}
         <span>· sub-tasks {item.subtasks.done}/{item.subtasks.total}</span>
       </div>
 
@@ -329,7 +347,7 @@ function QaCard({ item, slug, tab, prefix, canReview, currentUser, onDone, onCha
         <div className="qa-card-ac qa-card-ac--none">No acceptance criteria written for this story.</div>
       )}
 
-      {(tab === 'rework' || (tab === 'review' && lastRework)) && (tab === 'rework' ? item.qa?.note : lastRework?.note) && (
+      {(tab === 'rework' || (waiting && lastRework)) && (tab === 'rework' ? item.qa?.note : lastRework?.note) && (
         <blockquote className="qa-card-note">
           <span>{tab === 'rework' ? 'Reason' : 'Last sent back'}:</span> {tab === 'rework' ? item.qa.note : lastRework.note}
         </blockquote>
@@ -383,7 +401,9 @@ export default function ProjectQa({ currentUser }) {
   function onDone(result) {
     load()
     if (!result) return
-    if (result.verdict === 'pass') {
+    if (result.verdict === 'dev-pass') {
+      setFlash(`Passed “${result.title}” on dev — it is under Dev passed now, waiting for the final QA pass. The people on it were notified.`)
+    } else if (result.verdict === 'pass') {
       setFlash(`Passed “${result.title}” — now Done${result.closedSubtasks ? `, ${result.closedSubtasks} open sub-task${result.closedSubtasks === 1 ? '' : 's'} closed` : ''}.`)
     } else {
       const where = result.sprint
@@ -396,7 +416,7 @@ export default function ProjectQa({ currentUser }) {
   const list = (data && data[tab]) || []
   const people = useMemo(() => {
     const s = new Set()
-    for (const k of ['review', 'rework', 'passed']) for (const i of (data?.[k] || [])) i.assignees.forEach(a => s.add(a))
+    for (const k of ['review', 'devPassed', 'rework', 'passed']) for (const i of (data?.[k] || [])) i.assignees.forEach(a => s.add(a))
     return [...s].sort()
   }, [data])
   const shown = useMemo(() => {
@@ -411,7 +431,7 @@ export default function ProjectQa({ currentUser }) {
       <main className="page page--full">
         <PageHeader
           title="QA Review"
-          subtitle="Stories devs moved to QA Review. Pass them to Done, or send them back — they land in the Rework column of the current sprint."
+          subtitle="Stories devs moved to QA Review. Dev pass marks one passed on the dev environment; Pass QA moves it to Done; Send back lands it in the Rework column of the current sprint."
         />
 
         <div className="epic-filters" role="tablist">
@@ -434,7 +454,7 @@ export default function ProjectQa({ currentUser }) {
         {data && !data.hasReviewColumn && (
           <div className="qa-warning">This project's board has no <strong>In Review</strong> column, so nothing can be handed to QA. A superadmin can add a column with the key <code>in-review</code> under Tasks → Board → columns.</div>
         )}
-        {data && !data.canReview && tab === 'review' && (
+        {data && !data.canReview && (tab === 'review' || tab === 'devPassed') && (
           <div className="qa-hint">You can follow the queue. Verdicts are given by QA, team leads, managers and admins.</div>
         )}
 
@@ -458,6 +478,7 @@ export default function ProjectQa({ currentUser }) {
                 {list.length
                   ? 'Nothing matches that filter.'
                   : tab === 'review' ? 'Nothing is waiting for QA. A story shows up here when it is moved to QA Review.'
+                    : tab === 'devPassed' ? 'Nothing has passed on the dev environment yet. Dev pass a story under Waiting for QA and it moves here.'
                     : tab === 'rework' ? 'Nothing has been sent back.'
                       : 'Nothing passed QA in the last 14 days.'}
               </div>
