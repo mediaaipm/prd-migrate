@@ -53,7 +53,7 @@ Visibility perms (`project:view`, `version:view`, `proposal:view`, `task:view`, 
 | `lib/require-superadmin.js` | Super-admin gate |
 | `lib/roles.js` | Role list, labels, `ceilingFor()`, `isLeadUser()` (superadmin/admin/manager/teamlead: add stories, skip the status blocklist) |
 | `lib/qa-store.js` | QA review: queue, verdict (pass → Done, rework → `need-rework` + current sprint), Rework column, QA notifications |
-| `views/projects/[slug]/qa.js` | QA board — Waiting / Sent back / Passed; verdict API `server/api/projects/[slug]/qa.js`. "Open card" = in-page `QaCardModal` (full task via task GET, `subtaskList` from the queue, acceptance ticks via task PUT, verdict buttons in its footer) — never navigate away |
+| `views/projects/[slug]/qa.js` | QA board — Waiting / Sent back / Dev passed / Passed; search, person filter and *Sort by* (`SORTS`/`sortItems()`, `?sort=`, kept across tabs; "oldest/newest" = the moment each tab is about, `whenOf()`); verdict API `server/api/projects/[slug]/qa.js`. "Open card" = in-page `QaCardModal` (full task via task GET, `subtaskList` from the queue, acceptance ticks via task PUT, verdict buttons in its footer) — never navigate away |
 | `lib/permissions.js` | Permission catalogue + labels + role defaults (`PERMS_VERSION`) |
 | `lib/role-policy.js` | Per-role, per-project ceiling (`role-policy`, `role-policy:{slug}`) |
 | `lib/user-access.js` | Merged personal + group grant for one account (the resolver) |

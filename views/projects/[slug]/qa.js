@@ -27,6 +27,45 @@ const TABS = [
   { key: 'passed', label: 'Passed' },
 ]
 
+// Sort options for every tab (`?sort=`). "Default" is each tab's own order: Waiting
+// oldest hand-over first, Dev passed oldest dev pass first, Sent back / Passed newest
+// verdict first. "When" means the moment that tab is about (whenOf).
+const SORTS = [
+  { key: '', label: 'Default order' },
+  { key: 'oldest', label: 'Oldest first' },
+  { key: 'newest', label: 'Newest first' },
+  { key: 'priority', label: 'Priority (high first)' },
+  { key: 'points', label: 'Points (high first)' },
+  { key: 'rounds', label: 'Most rounds' },
+  { key: 'sprint', label: 'Sprint' },
+  { key: 'assignee', label: 'Assignee A–Z' },
+  { key: 'title', label: 'Title A–Z' },
+]
+const PRIORITY_RANK = { critical: 0, high: 1, medium: 2, low: 3 }
+
+function whenOf(item, tab) {
+  const at = tab === 'review' ? (item.qa?.submittedAt || item.updatedAt)
+    : tab === 'devPassed' ? item.qa?.devPass?.at
+      : item.qa?.at
+  return Date.parse(at || 0) || 0
+}
+
+function sortItems(list, sort, tab) {
+  if (!sort) return list
+  const byTitle = (a, b) => (a.title || '').localeCompare(b.title || '')
+  const cmp = {
+    oldest: (a, b) => whenOf(a, tab) - whenOf(b, tab),
+    newest: (a, b) => whenOf(b, tab) - whenOf(a, tab),
+    priority: (a, b) => (PRIORITY_RANK[a.priority] ?? 2) - (PRIORITY_RANK[b.priority] ?? 2) || whenOf(a, tab) - whenOf(b, tab),
+    points: (a, b) => (b.points ?? -1) - (a.points ?? -1) || byTitle(a, b),
+    rounds: (a, b) => (Number(b.qa?.rounds) || 0) - (Number(a.qa?.rounds) || 0) || whenOf(a, tab) - whenOf(b, tab),
+    sprint: (a, b) => (a.sprint ? 0 : 1) - (b.sprint ? 0 : 1) || (a.sprint?.name || '').localeCompare(b.sprint?.name || '', undefined, { numeric: true }) || whenOf(a, tab) - whenOf(b, tab),
+    assignee: (a, b) => (a.assignees.length ? 0 : 1) - (b.assignees.length ? 0 : 1) || (a.assignees[0] || '').localeCompare(b.assignees[0] || '') || byTitle(a, b),
+    title: byTitle,
+  }[sort]
+  return cmp ? [...list].sort(cmp) : list
+}
+
 function ago(iso) {
   const t = Date.parse(iso || '')
   if (!t) return ''
@@ -365,8 +404,9 @@ function QaCard({ item, slug, tab, prefix, canReview, currentUser, onDone, onCha
 
 export default function ProjectQa({ currentUser }) {
   const router = useRouter()
-  const { slug, tab: tabParam } = router.query
+  const { slug, tab: tabParam, sort: sortParam } = router.query
   const tab = TABS.some(t => t.key === tabParam) ? tabParam : 'review'
+  const sort = SORTS.some(s => s.key === sortParam) ? sortParam : ''
   const [project, setProject] = useState(null)
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
@@ -394,9 +434,15 @@ export default function ProjectQa({ currentUser }) {
     apiFetch(`/api/projects/${slug}`).then(r => (r.ok ? r.json() : null)).then(p => { if (p) setProject(p) }).catch(() => {})
   }, [router.isReady, slug])
 
-  function go(next) {
-    router.push(`/projects/${slug}/qa${next === 'review' ? '' : `?tab=${next}`}`)
+  function qaUrl(nextTab, nextSort) {
+    const q = new URLSearchParams()
+    if (nextTab !== 'review') q.set('tab', nextTab)
+    if (nextSort) q.set('sort', nextSort)
+    const s = q.toString()
+    return `/projects/${slug}/qa${s ? `?${s}` : ''}`
   }
+  function go(next) { router.push(qaUrl(next, sort)) }
+  function setSort(next) { router.replace(qaUrl(tab, next)) }
 
   function onDone(result) {
     load()
@@ -421,9 +467,9 @@ export default function ProjectQa({ currentUser }) {
   }, [data])
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return list.filter(i => (!person || i.assignees.includes(person))
-      && (!q || i.title.toLowerCase().includes(q) || String(i.seq ?? '').includes(q) || (i.description || '').toLowerCase().includes(q)))
-  }, [list, query, person])
+    return sortItems(list.filter(i => (!person || i.assignees.includes(person))
+      && (!q || i.title.toLowerCase().includes(q) || String(i.seq ?? '').includes(q) || (i.description || '').toLowerCase().includes(q))), sort, tab)
+  }, [list, query, person, sort, tab])
 
   return (
     <>
@@ -471,6 +517,12 @@ export default function ProjectQa({ currentUser }) {
                     {people.map(p => <option key={p} value={p}>{p}</option>)}
                   </select>
                 )}
+                <label className="qa-sort">
+                  <span>Sort by</span>
+                  <select className="form-input" value={sort} onChange={e => setSort(e.target.value)} aria-label="Sort by">
+                    {SORTS.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
+                  </select>
+                </label>
               </div>
             )}
             {shown.length === 0 ? (

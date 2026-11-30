@@ -272,6 +272,7 @@ export default function Guide({ currentUser }) {
                 <li><strong>Pass QA</strong> moves it to <em>Done</em> (any open sub-tasks close with it). Unmet acceptance criteria ask for confirmation first.</li>
                 <li><strong>Send back</strong> needs a note saying what to fix. The story moves to the <em>Rework</em> column of the current sprint (pulled in from a later sprint if needed), the note is added to its comments, and the people on it are notified. The note shows as <em>↩ QA: …</em> wherever the story is listed — task board, list view, sprint board, sprint planning, epics, My tasks, people pages — at the top of the card when opened, and on its sub-tasks. It stays while the dev works on the fix — even after moving the story out of Rework to In progress — and goes once the story is handed back to QA Review or done.</li>
                 <li>The dev fixes it and moves it to <em>QA Review</em> again. The card shows which round it is on.</li>
+                <li>Each tab can be searched, filtered by person and sorted — <em>Sort by</em> oldest or newest, priority, points, most rounds, sprint, assignee or title. The choice stays in the link (<code>?sort=</code>), across tabs.</li>
               </ol>
               <Tip>Verdicts are given by QA, team leads, managers and admins. A QA who is assigned to a story cannot pass it themselves. Devs cannot move a story to Rework or Done on their own — that comes from QA.</Tip>
             </Section>
