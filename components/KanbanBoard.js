@@ -28,6 +28,7 @@ import { makeChecklistItem, checklistProgress, MAX_CHECKLIST_TEXT } from '../lib
 import { makeAcceptanceItem, acceptanceProgress, unmetAcceptance, MAX_ACCEPTANCE_TEXT, MAX_ACCEPTANCE_ITEMS } from '../lib/task-acceptance'
 import { USER_STORY_PARTS, MAX_USER_STORY_TEXT, blankUserStory } from '../lib/user-story'
 import PersonLink from './PersonLink'
+import { reworkNote } from '../lib/qa-note'
 
 const PRIORITY_ORDER = ['critical', 'high', 'medium', 'low']
 const PRIORITY_COLOR = { low: '#64748b', medium: '#f59e0b', high: '#dc2626', critical: '#9f1239' }
@@ -2151,6 +2152,8 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
     const descendants = getDescendantsOf(task.id)
     const doneDescendants = descendants.filter(c => c.status === 'done').length
     const overdue = isOverdue(task.dueDate)
+    // Sent back from QA: the story's note, on the story and on its sub-tasks.
+    const qaBack = reworkNote(task, id => taskById[id])
     // A swimlane card is a drop target even though it renders as a child: the cell
     // is its column, so reordering inside it is the same gesture as reordering a
     // top-level card in the plain board.
@@ -2179,6 +2182,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
         task.dueDate ? `${overdue ? 'OVERDUE ' : 'Due '}${formatDate(task.dueDate)}` : '',
         task.priority ? `${PRIORITY_LABEL[task.priority]} priority` : '',
         descendants.length ? `${doneDescendants}/${descendants.length} sub-tasks done` : '',
+        qaBack ? `Sent back from QA: ${qaBack.note}` : '',
       ].filter(Boolean).join('\n')
       return (
         <div key={task.id} className={groupClass}>
@@ -2215,6 +2219,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
               )}
             </div>
             <div className="kanban-card-title">{task.title}</div>
+            {qaBack && <div className="card-qa-note">↩ QA: {qaBack.note}</div>}
             {/* Labels sit below the title, not above it: the title is what you
                 scan for, and a row of colour on top of every card would win that
                 fight every time. */}
@@ -2297,6 +2302,11 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
             )}
           </div>
           <div className="kanban-card-title">{task.title}</div>
+          {qaBack && (
+            <div className="card-qa-note" title={`${qaBack.fromStory ? 'Story sent back' : 'Sent back'} from QA by ${qaBack.by || 'QA'}: ${qaBack.note}`}>
+              ↩ QA: {qaBack.note}
+            </div>
+          )}
           <div className="kanban-card-meta">
             {/* Medium is the default — a chip on every card says nothing. */}
             {task.priority && task.priority !== 'medium' && (
@@ -3309,13 +3319,18 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
               <div className="task-modal-main">
                 {/* Where the story stands with QA (lib/qa-store.js) — the reason it came
                     back is the first thing a dev needs when they reopen it. */}
-                {!editingTask.parentId && editingTask.status === 'need-rework' && editingTask.qa?.note && (
-                  <div className="task-qa-banner task-qa-banner--rework" role="status">
-                    <strong>Sent back from QA{editingTask.qa.rounds > 1 ? ` (round ${editingTask.qa.rounds})` : ''}</strong>
-                    <span>{editingTask.qa.note}</span>
-                    <span className="task-qa-banner-meta">{editingTask.qa.by} · {fmtWhen(editingTask.qa.at)} · fix it, then move it to QA Review again</span>
-                  </div>
-                )}
+                {(() => {
+                  // A sub-task shows its story's note — that is where the fix happens.
+                  const back = reworkNote(editingTask, id => taskById[id])
+                  if (!back) return null
+                  return (
+                    <div className="task-qa-banner task-qa-banner--rework" role="status">
+                      <strong>{back.fromStory ? `Story “${back.storyTitle}” sent back from QA` : 'Sent back from QA'}{back.rounds > 1 ? ` (round ${back.rounds})` : ''}</strong>
+                      <span>{back.note}</span>
+                      <span className="task-qa-banner-meta">{back.by} · {fmtWhen(back.at)} · {back.fromStory ? 'fix it, then the story goes back to QA Review' : 'fix it, then move it to QA Review again'}</span>
+                    </div>
+                  )
+                })()}
                 {!editingTask.parentId && editingTask.status === 'in-review' && (
                   <div className="task-qa-banner task-qa-banner--review" role="status">
                     <strong>Waiting for QA review</strong>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { apiFetch } from '../lib/api-fetch'
 import { useEpics, epicMap } from '../lib/epics'
+import { reworkNote } from '../lib/qa-note'
 import { addStoriesToSprint, removeStoriesFromSprint, dateRange, pointsOf, SPRINT_STATUS } from '../lib/sprints'
 
 // Sprint planning: unplanned stories on the left, the chosen sprint on the right.
@@ -138,6 +139,7 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, init
                 <span className="task-number">{t.number}</span>
                 <span className="planner-title">{t.title}</span>
                 {Number(t.carryOver) > 0 && <span className={`carry-badge${t.carryOver > 1 ? ' carry-badge--hot' : ''}`} title={`Carried over ${t.carryOver}×`}>↻ {t.carryOver}</span>}
+                {reworkNote(t, () => null) && <span className="planner-qa" title={`Sent back from QA: ${t.qa.note}`}>↩ QA: {t.qa.note}</span>}
                 {epic && <span className="epic-chip" style={{ '--status-color': epic.color }}>◆ {epic.name}</span>}
                 <span className="epic-task-status">{(t.status || 'todo').replace(/-/g, ' ')}</span>
                 <span className="planner-pts">{subtreePoints[t.id] || 1}p</span>
@@ -192,6 +194,7 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, init
                 <span className="planner-title">{s.title}</span>
                 {carriedIn && <span className="carry-badge" title="Carried in from the previous sprint">carried in</span>}
                 {Number(s.carryOver) > 0 && <span className={`carry-badge${s.carryOver > 1 ? ' carry-badge--hot' : ''}`}>↻ {s.carryOver}</span>}
+                {reworkNote(s, () => null) && <span className="planner-qa" title={`Sent back from QA: ${s.qa.note}`}>↩ QA: {s.qa.note}</span>}
                 {epic && <span className="epic-chip" style={{ '--status-color': epic.color }}>◆ {epic.name}</span>}
                 <span className="epic-task-status">{(s.status || 'todo').replace(/-/g, ' ')}</span>
                 <span className="planner-pts">{subtreePoints[s.id] || pointsOf(s)}p</span>

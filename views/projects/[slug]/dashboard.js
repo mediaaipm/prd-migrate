@@ -7,6 +7,7 @@ import PageHeader from '../../../components/PageHeader'
 import { apiFetch } from '../../../lib/api-fetch'
 import { useColumns, labelForStatus } from '../../../lib/kanban-columns'
 import { Burndown, HistoryColumns, Sparkline, StackBar } from '../../../components/InsightsCharts'
+import { useTaskPeek, usePeekOpen, peekClick, PeekContext } from '../../../components/TaskPeekModal'
 
 // Insights — the project at a glance, built to answer five questions in order:
 // how far along are we, is the sprint on track, how is QA going, what needs
@@ -53,11 +54,12 @@ function Card({ title, sub, count, tone, action, children, className = '' }) {
   )
 }
 
-// One task line that opens the task where it lives.
+// One task line; a click opens the card in place (TaskPeekModal), Cmd/Ctrl-click the task page.
 function TaskLine({ slug, item, right }) {
   const href = `/projects/${slug}/tasks?${item.version ? `version=${encodeURIComponent(item.version)}&` : ''}task=${encodeURIComponent(item.id)}`
+  const openTask = usePeekOpen()
   return (
-    <Link href={href} className="ins-line">
+    <Link href={href} className="ins-line" onClick={peekClick(openTask, { slug, version: item.version, id: item.id })}>
       <span className="ins-line-main">
         <span className="ins-line-title">
           {item.number && <span className="ins-line-id">{item.number}</span>}
@@ -113,6 +115,7 @@ export default function ProjectInsights() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [tab, setTab] = useState('overdue')
+  const [peek, openTask] = useTaskPeek()
 
   useEffect(() => {
     if (!slug) return
@@ -162,7 +165,7 @@ export default function ProjectInsights() {
   const firstPassPct = qa && qa.passed ? Math.round((qa.firstPass / qa.passed) * 100) : null
 
   return (
-    <>
+    <PeekContext.Provider value={openTask}>
       <Nav projectName={project.name} />
       <main className="page page--full ins-page">
         <PageHeader title="Insights" subtitle="How the project is going, and what needs attention." />
@@ -449,7 +452,8 @@ export default function ProjectInsights() {
           )}
         </div>
       </main>
-    </>
+      {peek}
+    </PeekContext.Provider>
   )
 }
 

@@ -7,6 +7,7 @@ import PersonLink from '../components/PersonLink'
 import { apiFetch } from '../lib/api-fetch'
 import { onSync } from '../lib/submit-queue'
 import { DEFAULT_COLUMNS, labelForStatus } from '../lib/kanban-columns'
+import { useTaskPeek, usePeekOpen, peekClick, PeekContext } from '../components/TaskPeekModal'
 import { roleLabel } from '../lib/roles'
 
 // My tasks — everything assigned to the signed-in account, across every project it can
@@ -77,6 +78,7 @@ export function taskHref(item) {
 }
 
 export function Row({ item, project, today }) {
+  const openTask = usePeekOpen()
   const cols = project?.columns || DEFAULT_COLUMNS
   const col = cols.find(c => c.status === item.status)
   const id = item.seq != null ? (project?.prefix ? `${project.prefix}-${item.seq}` : `#${item.seq}`) : ''
@@ -86,7 +88,7 @@ export function Row({ item, project, today }) {
     <li className={`my-row${item.status === 'done' ? ' my-row--done' : ''}`}>
       <span className="my-status" style={{ '--status-color': col?.color || '#94a3b8' }}>{col?.label || labelForStatus(item.status)}</span>
       <div className="my-main">
-        <Link href={taskHref(item)} className="my-title">
+        <Link href={taskHref(item)} className="my-title" onClick={peekClick(openTask, { slug: item.project, version: item.version, id: item.id, prefix: project?.prefix })}>
           {id && <span className="my-id">{id}</span>}
           <span className="my-title-text">{item.title}</span>
         </Link>
@@ -218,6 +220,7 @@ export default function MyTasks({ currentUser }) {
   }, [view])
   useEffect(() => { if (currentUser) { setData(null); load() } }, [currentUser, load])
   useEffect(() => onSync(load), [load])
+  const [peek, openTask] = useTaskPeek(load)
   // Teams page links here with ?lead= / ?person= preselected.
   useEffect(() => {
     setLead(typeof router.query.lead === 'string' ? router.query.lead : '')
@@ -291,7 +294,7 @@ export default function MyTasks({ currentUser }) {
   )
 
   return (
-    <>
+    <PeekContext.Provider value={openTask}>
       <Nav />
       <main className="page page--full">
         <PageHeader
@@ -388,6 +391,7 @@ export default function MyTasks({ currentUser }) {
           </section>
         ))}
       </main>
-    </>
+      {peek}
+    </PeekContext.Provider>
   )
 }

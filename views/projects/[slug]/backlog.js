@@ -11,6 +11,7 @@ import { scopeUserToProject } from '../../../lib/scoped-user'
 import { hasPerm, isNestingCapped } from '../../../lib/client-permissions'
 import { useEpics, epicMap, setStoryEpic, updateStory, notifyEpicsChanged } from '../../../lib/epics'
 import { useSprints, addStoriesToSprint } from '../../../lib/sprints'
+import { useTaskPeek, peekClick } from '../../../components/TaskPeekModal'
 
 // The backlog: every story (root task) still in the `backlog` status, across all
 // versions, grouped by epic. New stories land here — the task POST defaults a root
@@ -55,6 +56,8 @@ export default function ProjectBacklog({ currentUser }) {
   }, [slug])
 
   useEffect(() => { load() }, [load])
+  // A story opens as a card here (TaskPeekModal), not on the task page.
+  const [peek, openTask] = useTaskPeek(load)
 
   useEffect(() => {
     if (!router.isReady || !slug) return
@@ -201,7 +204,7 @@ export default function ProjectBacklog({ currentUser }) {
                 <div key={`${s.version || ''}:${s.id}`} className="backlog-row">
                   <span className={`backlog-priority backlog-priority--${s.priority || 'medium'}`} title={`${s.priority || 'medium'} priority`} />
                   <span className="task-number">{s.number}</span>
-                  <Link href={storyHref(slug, s)} className="backlog-title">{s.title}</Link>
+                  <Link href={storyHref(slug, s)} className="backlog-title" onClick={peekClick(openTask, { slug, version: s.version, id: s.id })}>{s.title}</Link>
                   {s.version && <span className="epic-version">v{s.version}</span>}
                   {Number(s.carryOver) > 0 && (
                     <span className={`carry-badge${s.carryOver > 1 ? ' carry-badge--hot' : ''}`} title={`Carried over from ${s.carryOver} sprint${s.carryOver > 1 ? 's' : ''}`}>↻ {s.carryOver}</span>
@@ -247,6 +250,7 @@ export default function ProjectBacklog({ currentUser }) {
           </section>
         ))}
       </main>
+      {peek}
     </>
   )
 }

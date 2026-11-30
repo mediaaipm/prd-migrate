@@ -4,6 +4,7 @@ const { hasPermission, visibleProjects } = require('../../../lib/require-permiss
 const { getSessionUser } = require('../../../lib/session')
 const { allProfiles, canViewPerson } = require('../../../lib/team')
 const { DAY, assigneesOf, parseDue, doneAt, blank, count, finish } = require('../../../lib/person-stats')
+const { reworkNote } = require('../../../lib/qa-note')
 
 // GET /api/people/{name}[?project=slug] — one person's performance (views/people/[name].js).
 //
@@ -24,6 +25,7 @@ function item(t, slug, version, byId) {
     points: t.points ?? null, dueDate: t.dueDate || null, isStory: !t.parentId,
     story: t.parentId && story !== t ? { id: story.id, title: story.title } : null,
     doneAt: t.status === 'done' ? new Date(doneAt(t)).toISOString() : null,
+    qaNote: t.status === 'done' ? null : (reworkNote(t, id => byId.get(id))?.note || null),
   }
 }
 

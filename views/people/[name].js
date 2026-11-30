@@ -8,6 +8,7 @@ import { onSync } from '../../lib/submit-queue'
 import { DEFAULT_COLUMNS, labelForStatus } from '../../lib/kanban-columns'
 import { roleLabel } from '../../lib/roles'
 import { Sparkline, StackBar, WeeklyBars } from '../../components/InsightsCharts'
+import { useTaskPeek, PeekContext } from '../../components/TaskPeekModal'
 import { Row } from '../my-tasks'
 
 // A person's performance (/people/{name}, GET /api/people/{name}). Every name in the app
@@ -71,6 +72,7 @@ export default function Person({ currentUser }) {
   }, [name, project])
   useEffect(() => { if (currentUser) { setData(null); load() } }, [currentUser, load])
   useEffect(() => onSync(load), [load])
+  const [peek, openTask] = useTaskPeek(load)
 
   const today = useMemo(() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime() }, [])
   const projectBySlug = useMemo(() => new Map((data?.byProject || []).map(p => [p.slug, p])), [data])
@@ -93,7 +95,7 @@ export default function Person({ currentUser }) {
   const reviewed = data ? data.reviewed30.pass + data.reviewed30.rework : 0
 
   return (
-    <>
+    <PeekContext.Provider value={openTask}>
       <Nav />
       <main className="page page--full ins-page">
         <PageHeader
@@ -213,6 +215,7 @@ export default function Person({ currentUser }) {
           </>
         )}
       </main>
-    </>
+      {peek}
+    </PeekContext.Provider>
   )
 }

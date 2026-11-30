@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from '../../../lib/router-compat'
 import Link from 'next/link'
+import { useTaskPeek, peekClick } from '../../../components/TaskPeekModal'
 import Nav from '../../../components/Nav'
 import PageHeader from '../../../components/PageHeader'
 import { apiFetch } from '../../../lib/api-fetch'
@@ -204,6 +205,8 @@ function EpicDetailModal({ slug, epicId, epicsById, canLink, canManage, onEdit, 
   function load() {
     return fetchEpic(slug, epicId).then(setData).catch(e => setError(e.message))
   }
+  // A story opens as a card on top of this one (TaskPeekModal).
+  const [peek, openTask] = useTaskPeek(load)
   useEffect(() => { load() }, [slug, epicId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function unlink(story) {
@@ -218,6 +221,7 @@ function EpicDetailModal({ slug, epicId, epicsById, canLink, canManage, onEdit, 
   const p = epic?.progress
 
   return (
+    <>
     <div className="kanban-modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose() }}>
       <div className="kanban-modal epic-detail-modal" style={{ '--status-color': epic?.color || '#94a3b8' }}>
         <div className="kanban-modal-header epic-detail-header">
@@ -267,9 +271,10 @@ function EpicDetailModal({ slug, epicId, epicsById, canLink, canManage, onEdit, 
             {stories.map(s => (
               <div key={`${s.version || ''}:${s.id}`} className="epic-story-row">
                 <span className="task-number">{s.number}</span>
-                <Link href={storyHref(slug, s)} className="epic-story-title">{s.title}</Link>
+                <Link href={storyHref(slug, s)} className="epic-story-title" onClick={peekClick(openTask, { slug, version: s.version, id: s.id })}>{s.title}</Link>
                 {s.version && <span className="epic-version">v{s.version}</span>}
                 <TaskStatusChip status={s.status} />
+                {s.qaNote && <span className="planner-qa" title={`Sent back from QA: ${s.qaNote}`}>↩ QA: {s.qaNote}</span>}
                 <span className="epic-muted epic-story-subs" title="Sub-tasks done">
                   {s.subtasks ? `${s.subtasksDone}/${s.subtasks} sub-tasks` : 'no sub-tasks'}
                 </span>
@@ -280,6 +285,8 @@ function EpicDetailModal({ slug, epicId, epicsById, canLink, canManage, onEdit, 
         </div>
       </div>
     </div>
+    {peek}
+    </>
   )
 }
 

@@ -20,6 +20,7 @@ import { attSrc, coverSrc } from '../lib/attachment-src'
 import { withRev, assigneesUrl } from '../lib/config-cache'
 import { statusOptions } from '../lib/subtask-status'
 import MoreMenu from './MoreMenu'
+import { reworkNote } from '../lib/qa-note'
 
 // Statuses come from the kanban columns, so a column added on the board shows up here
 // too. Built-in ones keep their globals.css pill class; custom ones are coloured inline.
@@ -166,7 +167,7 @@ function findDescendant(node, id) {
   return null
 }
 
-function TaskNode({ node, apiBase, onRefresh, depth = 0, assignees = [], currentUser, dnd, taskAcl, taskPrefix, onContextMenu, columns = [], categories = [], catById = {}, inheritedCategory = '', labels = [], focusId, expandSignal, epics = [], epicById = {} }) {
+function TaskNode({ node, apiBase, onRefresh, depth = 0, assignees = [], currentUser, dnd, taskAcl, taskPrefix, onContextMenu, columns = [], categories = [], catById = {}, inheritedCategory = '', inheritedQa = null, labels = [], focusId, expandSignal, epics = [], epicById = {} }) {
   const [expanded, setExpanded] = useState(true)
   const [copied, setCopied] = useState(false)
   const rowRef = useRef(null)
@@ -433,6 +434,8 @@ function TaskNode({ node, apiBase, onRefresh, depth = 0, assignees = [], current
   // whole subtree instead of stranding children on the old rail.
   const ownCategory = node.category || ''
   const effCategory = ownCategory || inheritedCategory
+  // Sent back from QA: a story in Rework shows its note; its sub-tasks inherit it.
+  const qaBack = reworkNote(node, () => null) || inheritedQa
   const catDef = effCategory ? catById[effCategory] : null
 
   // Every descendant of this story, flattened, each carrying the category it
@@ -541,6 +544,11 @@ function TaskNode({ node, apiBase, onRefresh, depth = 0, assignees = [], current
                 {Number(node.carryOver) > 0 && (
                   <span className="tl-meta-item tl-meta-item--warn" title="Sprints this story was carried through">↻ {node.carryOver}</span>
                 )}
+              </div>
+            )}
+            {qaBack && localStatus !== 'done' && (
+              <div className="card-qa-note tl-qa-note" title={`${qaBack.fromStory || node.parentId ? 'Story sent back' : 'Sent back'} from QA by ${qaBack.by || 'QA'}: ${qaBack.note}`}>
+                ↩ QA: {qaBack.note}
               </div>
             )}
           </div>
@@ -819,6 +827,13 @@ function TaskNode({ node, apiBase, onRefresh, depth = 0, assignees = [], current
               />
             ) : (
               <div className="task-detail">
+                {qaBack && localStatus !== 'done' && (
+                  <div className="task-qa-banner task-qa-banner--rework" role="status">
+                    <strong>{node.parentId ? `Story “${qaBack.storyTitle}” sent back from QA` : 'Sent back from QA'}{qaBack.rounds > 1 ? ` (round ${qaBack.rounds})` : ''}</strong>
+                    <span>{qaBack.note}</span>
+                    {qaBack.by && <span className="task-qa-banner-meta">{qaBack.by}</span>}
+                  </div>
+                )}
                 <div className="task-detail-title">{node.title}</div>
                 <div className="task-detail-grid">
                   <div className="task-detail-field">
@@ -879,7 +894,7 @@ function TaskNode({ node, apiBase, onRefresh, depth = 0, assignees = [], current
       {expanded && hasChildren && (
         <div className="task-children">
           {node.children.map(child => (
-            <TaskNode key={child.id} node={child} apiBase={apiBase} onRefresh={onRefresh} depth={depth + 1} assignees={assignees} currentUser={currentUser} dnd={dnd} taskAcl={taskAcl} taskPrefix={taskPrefix} onContextMenu={onContextMenu} columns={columns} categories={categories} catById={catById} inheritedCategory={effCategory} labels={labels} focusId={focusId} expandSignal={expandSignal} epics={epics} epicById={epicById} />
+            <TaskNode key={child.id} node={child} apiBase={apiBase} onRefresh={onRefresh} depth={depth + 1} assignees={assignees} currentUser={currentUser} dnd={dnd} taskAcl={taskAcl} taskPrefix={taskPrefix} onContextMenu={onContextMenu} columns={columns} categories={categories} catById={catById} inheritedCategory={effCategory} inheritedQa={qaBack} labels={labels} focusId={focusId} expandSignal={expandSignal} epics={epics} epicById={epicById} />
           ))}
         </div>
       )}

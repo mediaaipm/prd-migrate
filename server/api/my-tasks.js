@@ -4,6 +4,7 @@ const { hasPermission, visibleProjects } = require('../../lib/require-permission
 const { getSessionUser } = require('../../lib/session')
 const { getTeam } = require('../../lib/team')
 const { doneAt } = require('../../lib/person-stats')
+const { reworkNote } = require('../../lib/qa-note')
 
 // GET /api/my-tasks — every task assigned to the signed-in account, across the
 // projects it can see (assignedProjects + project:view + task:view, per project).
@@ -67,7 +68,8 @@ export default async function handler(req, res) {
           isStory: !t.parentId,
           story: t.parentId && story !== t ? { id: story.id, title: story.title } : null,
           assignees: list,
-          qaNote: t.status === 'need-rework' ? (t.qa?.note || null) : null,
+          // the story's note for its sub-tasks too (lib/qa-note.js); not on done work
+          qaNote: t.status === 'done' ? null : (reworkNote(t, id => byId.get(id))?.note || null),
           updatedAt: t.updatedAt || t.createdAt || null,
           // completion stamp, else QA pass time, else last edit (lib/person-stats.js)
           doneAt: t.status === 'done' ? new Date(doneAt(t)).toISOString() : null,

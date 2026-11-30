@@ -13,6 +13,7 @@ import { useColumns, columnsWithTaskStatuses } from '../lib/kanban-columns'
 import { useCategories, categoriesWithTaskValues } from '../lib/categories'
 import { unmetAcceptance, acceptanceProgress } from '../lib/task-acceptance'
 import PersonLink from './PersonLink'
+import { reworkNote } from '../lib/qa-note'
 
 const PRIORITY_COLOR = { low: '#64748b', medium: '#f59e0b', high: '#dc2626', critical: '#9f1239' }
 const PRIORITY_LABEL = { low: 'Low', medium: 'Med', high: 'High', critical: 'Crit' }
@@ -343,6 +344,7 @@ export default function SprintBoard({ slug, tasks, allTasks, currentUser, taskAc
     const movable = canMove(task)
     const draggableCard = movable && !task.parentId
     const names = assigneeNames(task)
+    const qaBack = reworkNote(task, id => projectById.get(id))
     return (
       <div key={task.id} className="sprint-card-group">
         <div
@@ -389,6 +391,11 @@ export default function SprintBoard({ slug, tasks, allTasks, currentUser, taskAc
             ))}
           </div>
           <div className="sprint-card-title">{task.title}</div>
+          {qaBack && (
+            <div className="card-qa-note" title={`${qaBack.fromStory ? 'Story sent back' : 'Sent back'} from QA by ${qaBack.by || 'QA'}: ${qaBack.note}`}>
+              ↩ QA: {qaBack.note}
+            </div>
+          )}
           <div className="sprint-card-meta">
             {Number(task.carryOver) > 0 && (
               <span className={`carry-badge${Number(task.carryOver) > 1 ? ' carry-badge--hot' : ''}`} title={`Carried over from ${task.carryOver} earlier sprint${task.carryOver > 1 ? 's' : ''}`}>↻ {task.carryOver}</span>
@@ -502,6 +509,17 @@ export default function SprintBoard({ slug, tasks, allTasks, currentUser, taskAc
             <button className="kanban-modal-close" onClick={() => setEditingId(null)} title="Close (Esc)">✕</button>
           </div>
           <div className="sprint-edit-body">
+            {(() => {
+              const back = reworkNote(editing, id => projectById.get(id))
+              if (!back) return null
+              return (
+                <div className="task-qa-banner task-qa-banner--rework" role="status">
+                  <strong>{back.fromStory ? `Story “${back.storyTitle}” sent back from QA` : 'Sent back from QA'}{back.rounds > 1 ? ` (round ${back.rounds})` : ''}</strong>
+                  <span>{back.note}</span>
+                  {back.by && <span className="task-qa-banner-meta">{back.by}</span>}
+                </div>
+              )
+            })()}
             {canEditCard ? (
               // The same composer the list and the board use, so a story is edited
               // with the same fields wherever it is opened from. Keyed by task id so
