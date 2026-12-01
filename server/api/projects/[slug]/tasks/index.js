@@ -38,7 +38,7 @@ async function handler(req, res) {
       const merged = groups.flatMap(g =>
         stripTasksMedia(g.tasks, slug, g.version).map(t => ({ ...t, version: g.version })));
       const slim = req.query.fields === 'picker'
-        ? merged.map(t => ({ id: t.id, number: t.number, title: t.title, parentId: t.parentId, status: t.status, points: t.points, epicId: t.epicId || null, archived: !!t.archived, priority: t.priority, carryOver: t.carryOver || 0, version: t.version }))
+        ? merged.map(t => ({ id: t.id, seq: t.seq ?? null, number: t.number, title: t.title, parentId: t.parentId, status: t.status, points: t.points, epicId: t.epicId || null, archived: !!t.archived, priority: t.priority, carryOver: t.carryOver || 0, version: t.version }))
         : merged;
       return sendJsonCached(req, res, slim);
     }

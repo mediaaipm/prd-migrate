@@ -8,6 +8,7 @@ import { apiFetch } from '../lib/api-fetch'
 import { onSync } from '../lib/submit-queue'
 import { DEFAULT_COLUMNS, labelForStatus } from '../lib/kanban-columns'
 import { useTaskPeek, usePeekOpen, peekClick, PeekContext } from '../components/TaskPeekModal'
+import AddTaskModal from '../components/AddTaskModal'
 import { roleLabel } from '../lib/roles'
 
 // My tasks — everything assigned to the signed-in account, across every project it can
@@ -85,16 +86,18 @@ export function Row({ item, project, today }) {
   const due = parseDue(item.dueDate)
   const tone = item.status === 'done' || due == null ? '' : due < today ? ' my-due--late' : due <= today + 2 * 86400000 ? ' my-due--soon' : ''
   return (
-    <li className={`my-row${item.status === 'done' ? ' my-row--done' : ''}`}>
+    <li className={`my-row${item.status === 'done' ? ' my-row--done' : ''}${item.isStory ? '' : ' my-row--sub'}`}>
       <span className="my-status" style={{ '--status-color': col?.color || '#94a3b8' }}>{col?.label || labelForStatus(item.status)}</span>
       <div className="my-main">
         <Link href={taskHref(item)} className="my-title" onClick={peekClick(openTask, { slug: item.project, version: item.version, id: item.id, prefix: project?.prefix })}>
+          {/* Story or sub-task, at a glance (same badge as the board's card modal). */}
+          <span className={`task-kind task-kind--${item.isStory ? 'story' : 'sub'}`}>{item.isStory ? 'Story' : 'Sub-task'}</span>
           {id && <span className="my-id">{id}</span>}
           <span className="my-title-text">{item.title}</span>
         </Link>
         <div className="my-meta">
+          {item.story && <span className="my-story" title={`Parent story: ${item.story.title}`}>↳ in <strong>{item.story.title}</strong></span>}
           <span className="my-project">{project?.name || item.project}</span>
-          {item.story && <span className="my-story" title="Story">› {item.story.title}</span>}
           {item.version && <span className="my-version">v{item.version}</span>}
           {item.qaNote && <span className="my-qa-note" title={item.qaNote}>↩ QA: {item.qaNote}</span>}
         </div>
@@ -207,6 +210,8 @@ export default function MyTasks({ currentUser }) {
   const [project, setProject] = useState('')
   const [person, setPerson] = useState('')
   const [lead, setLead] = useState('')
+  const [adding, setAdding] = useState(false)
+  const [added, setAdded] = useState('') // flash after "Add task"
 
   const load = useCallback(async () => {
     try {
@@ -304,8 +309,26 @@ export default function MyTasks({ currentUser }) {
               ? 'Every team\'s tasks, in the projects you can see.'
               : 'Tasks assigned to the people who report to you, in the projects you can see.')
             : 'Everything assigned to you, across all your projects.'}
-          actions={viewSwitch}
+          actions={<>{viewSwitch}<button className="btn-primary" onClick={() => setAdding(true)}>+ Add task</button></>}
         />
+
+        {added && (
+          <div className="qa-flash" role="status">
+            {added}
+            <button className="qa-flash-close" onClick={() => setAdded('')} aria-label="Dismiss">✕</button>
+          </div>
+        )}
+        {adding && (
+          <AddTaskModal
+            currentUser={currentUser}
+            defaultProject={project}
+            onClose={() => setAdding(false)}
+            onCreated={t => {
+              setAdded(`Added “${t.title}”${(t.assignees || []).some(a => (typeof a === 'object' ? a?.name : a) === currentUser?.name) ? '' : ' — it is not assigned to you, so it won\'t show in this list'}.`)
+              load()
+            }}
+          />
+        )}
 
         {data && tab !== 'done' && (overdue > 0 || rework > 0) && (
           <div className="my-alerts">
