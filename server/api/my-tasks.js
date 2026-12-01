@@ -5,6 +5,7 @@ const { getSessionUser } = require('../../lib/session')
 const { getTeam } = require('../../lib/team')
 const { doneAt } = require('../../lib/person-stats')
 const { reworkNote } = require('../../lib/qa-note')
+const { sendJsonCached } = require('../../lib/etag')
 
 // GET /api/my-tasks — every task assigned to the signed-in account, across the
 // projects it can see (assignedProjects + project:view + task:view, per project).
@@ -86,7 +87,9 @@ export default async function handler(req, res) {
   }
 
   done.sort((a, b) => (Date.parse(b.doneAt || 0) || 0) - (Date.parse(a.doneAt || 0) || 0))
-  return res.status(200).json({
+  // ETag'd (lib/etag.js): the page reloads this after every sync, and most reloads
+  // find nothing changed — a 304 instead of the whole list again.
+  return sendJsonCached(req, res, {
     view,
     open, done: done.slice(0, view === 'team' ? MAX_DONE_TEAM : MAX_DONE), projects: projectsOut, doneDays: DONE_DAYS,
     team: team.map(m => ({ name: m.name, role: m.role || 'dev', lead: m.lead, direct: m.direct })),

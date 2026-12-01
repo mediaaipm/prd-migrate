@@ -1,4 +1,5 @@
 const { getTask, updateTask, deleteTask, reorderTask, moveTask, restorePositions, reorderBoard, listTasks } = require('../../../../../../../lib/task-store');
+const { getTaskWithFamily } = require('../../../../../../../lib/task-family');
 const { logAudit, getAuditUser } = require('../../../../../../../lib/audit-log');
 const { recordTaskUpdate } = require('../../../../../../../lib/task-history-store');
 const { notifyTaskChange } = require('../../../../../../../lib/notification-store');
@@ -39,6 +40,12 @@ async function route(req, res) {
   if (!await requireProjectAccess(slug, req, res)) return;
 
   if (req.method === 'GET') {
+    // ?family=1 — plus slim ancestors/children, for the in-place card (lib/task-family.js).
+    if (req.query.family) {
+      const found = await getTaskWithFamily(slug, version, taskId);
+      if (!found) return res.status(404).json({ error: 'Not found' });
+      return res.status(200).json({ ...stripTaskMedia(found.task, slug, version), family: found.family });
+    }
     const task = await getTask(slug, version, taskId);
     if (!task) return res.status(404).json({ error: 'Not found' });
     return res.status(200).json(stripTaskMedia(task, slug, version));

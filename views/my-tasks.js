@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo, useCallback, useDeferredValue, memo } from 'react'
 import Link from 'next/link'
 import { useRouter } from '../lib/router-compat'
 import Nav from '../components/Nav'
@@ -78,7 +78,8 @@ export function taskHref(item) {
   return `/projects/${item.project}/tasks?${item.version ? `version=${encodeURIComponent(item.version)}&` : ''}task=${encodeURIComponent(item.id)}`
 }
 
-export function Row({ item, project, today }) {
+// memo: a list re-renders on every keystroke in the search box; unchanged rows skip.
+export const Row = memo(function Row({ item, project, today }) {
   const openTask = usePeekOpen()
   const cols = project?.columns || DEFAULT_COLUMNS
   const col = cols.find(c => c.status === item.status)
@@ -107,7 +108,21 @@ export function Row({ item, project, today }) {
       <span className={`my-due${tone}`}>{shortDate(item.dueDate)}</span>
     </li>
   )
+})
+
+// name → the items that person is on (an item shared by two people is in both lists).
+function groupByAssignee(items) {
+  const out = new Map()
+  for (const i of items) for (const a of i.assignees) {
+    const l = out.get(a)
+    if (l) l.push(i); else out.set(a, [i])
+  }
+  return out
 }
+
+// Long groups render this many rows, then "Show more" — the team view and All open
+// can hold hundreds, and every row is DOM the browser has to lay out.
+const PAGE = 50
 
 // Team progress (My team view): one row per person — what they are on now, what waits,
 // what finished this week — plus a plain-text update to paste into chat or email.
@@ -144,18 +159,26 @@ function progressText(rows, total, today) {
 
 function TeamProgress({ members, open, done, today, person, onPerson }) {
   const [copied, setCopied] = useState(false)
-  const now = Date.now()
-  const rows = members.map(m => {
-    const mine = open.filter(i => i.assignees.includes(m.name))
-    const fin = done.filter(i => i.assignees.includes(m.name))
+  // One pass over the tasks into per-person buckets, then stats per person — instead
+  // of every member scanning every task. Recomputed only when the inputs change.
+  const { rows, total } = useMemo(() => {
+    const now = Date.now()
+    const openBy = groupByAssignee(open)
+    const doneBy = groupByAssignee(done)
     return {
-      member: m,
-      stats: progressOf(mine, fin, now, today),
-      now: mine.filter(i => phaseOf(i.status) === 'progress').sort(byDue),
-      doneWeek: fin.filter(i => Date.parse(i.doneAt || i.updatedAt || 0) >= now - WEEK),
+      rows: members.map(m => {
+        const mine = openBy.get(m.name) || []
+        const fin = doneBy.get(m.name) || []
+        return {
+          member: m,
+          stats: progressOf(mine, fin, now, today),
+          now: mine.filter(i => phaseOf(i.status) === 'progress').sort(byDue),
+          doneWeek: fin.filter(i => Date.parse(i.doneAt || i.updatedAt || 0) >= now - WEEK),
+        }
+      }),
+      total: progressOf(open, done, now, today),
     }
-  })
-  const total = progressOf(open, done, now, today)
+  }, [members, open, done, today])
   async function copy() {
     try { await navigator.clipboard.writeText(progressText(rows, total, today)); setCopied(true); setTimeout(() => setCopied(false), 2000) } catch { alert('Could not copy — your browser blocked the clipboard.') }
   }
@@ -223,8 +246,16 @@ export default function MyTasks({ currentUser }) {
       setError('Could not load tasks.')
     }
   }, [view])
-  useEffect(() => { if (currentUser) { setData(null); load() } }, [currentUser, load])
-  useEffect(() => onSync(load), [load])
+  // Keyed on the name, not the object: a fresh currentUser object for the same person
+  // must not blank and refetch the page.
+  const me = currentUser?.name
+  useEffect(() => { if (me) { setData(null); load() } }, [me, load])
+  // A burst of background saves (a drag, a status change cascading) reloads once.
+  useEffect(() => {
+    let t
+    const off = onSync(() => { clearTimeout(t); t = setTimeout(load, 400) })
+    return () => { clearTimeout(t); off() }
+  }, [load])
   const [peek, openTask] = useTaskPeek(load)
   // Teams page links here with ?lead= / ?person= preselected.
   useEffect(() => {
@@ -241,34 +272,37 @@ export default function MyTasks({ currentUser }) {
   const inTeam = m => !lead || m.lead === lead || m.name === lead
   const shown = useMemo(() => new Set(team.filter(inTeam).map(m => m.name)), [team, lead]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Typing stays responsive: the list filters on a deferred copy of the query.
+  const dq = useDeferredValue(q)
   const items = useMemo(() => {
-    const term = q.trim().toLowerCase()
+    const term = dq.trim().toLowerCase()
     const source = tab === 'done' ? data?.done : (data?.open || []).filter(i => tab === 'open' || phaseOf(i.status) === tab)
     return (source || []).filter(i =>
       (!project || i.project === project) &&
       (!person || i.assignees.includes(person)) &&
       (!isTeam || !lead || i.assignees.some(a => shown.has(a))) &&
       (!term || i.title.toLowerCase().includes(term) || (i.story?.title || '').toLowerCase().includes(term)))
-  }, [data, tab, q, project, person, isTeam, lead, shown])
+  }, [data, tab, dq, project, person, isTeam, lead, shown])
 
   const groups = useMemo(() => {
     if (isTeam) {
       // One section per team member — a task shared by two of them shows under both.
       // Members with nothing open still get a section, so the lead sees who is free.
       const members = team.filter(m => (!person || m.name === person) && inTeam(m))
+      const byPerson = groupByAssignee(items)
       return members.map(m => {
-        const mine = items.filter(i => i.assignees.includes(m.name))
-        mine.sort(tab === 'done' ? () => 0 : byDue)
+        const mine = [...(byPerson.get(m.name) || [])]
+        if (tab !== 'done') mine.sort(byDue)
         return {
           key: `p:${m.name}`, member: m, items: mine,
           overdue: tab !== 'done' ? mine.filter(i => bucketOf(i, today) === 'overdue').length : 0,
         }
-      }).filter(g => g.items.length || (!q && !project && (tab === 'progress' || tab === 'open')))
+      }).filter(g => g.items.length || (!dq && !project && (tab === 'progress' || tab === 'open')))
     }
     if (tab === 'done') return [{ key: 'done', label: `Done in the last ${data?.doneDays || 30} days`, items }]
     const sorted = [...items].sort(byDue)
     return BUCKETS.map(b => ({ ...b, items: sorted.filter(i => bucketOf(i, today) === b.key) })).filter(g => g.items.length)
-  }, [items, tab, today, data, isTeam, team, person, q, project, lead]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [items, tab, today, data, isTeam, team, person, dq, project, lead]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const counts = useMemo(() => {
     if (!data) return null
@@ -276,8 +310,17 @@ export default function MyTasks({ currentUser }) {
     for (const i of data.open) c[phaseOf(i.status)]++
     return c
   }, [data])
-  const overdue = data ? data.open.filter(i => bucketOf(i, today) === 'overdue').length : 0
-  const rework = data ? data.open.filter(i => i.status === 'need-rework').length : 0
+  const { overdue, rework } = useMemo(() => ({
+    overdue: data ? data.open.filter(i => bucketOf(i, today) === 'overdue').length : 0,
+    rework: data ? data.open.filter(i => i.status === 'need-rework').length : 0,
+  }), [data, today])
+  // Team progress inputs, memoised so the table does not recount on every keystroke.
+  const progressOpen = useMemo(() => (isTeam ? (data?.open || []).filter(i => (!project || i.project === project) && (!lead || i.assignees.some(a => shown.has(a)))) : []), [isTeam, data, project, lead, shown])
+  const progressDone = useMemo(() => (isTeam ? (data?.done || []).filter(i => (!project || i.project === project) && (!lead || i.assignees.some(a => shown.has(a)))) : []), [isTeam, data, project, lead, shown])
+  const progressMembers = useMemo(() => team.filter(inTeam), [team, lead]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Groups showing all their rows ("Show more" pressed); reset when the view changes.
+  const [expanded, setExpanded] = useState(() => new Set())
+  useEffect(() => { setExpanded(new Set()) }, [view, tab, dq, project, person, lead])
   const hasTeam = team.length > 0
 
   function go(next) {
@@ -339,9 +382,9 @@ export default function MyTasks({ currentUser }) {
 
         {isTeam && hasTeam && (
           <TeamProgress
-            members={team.filter(inTeam)}
-            open={(data.open || []).filter(i => (!project || i.project === project) && (!lead || i.assignees.some(a => shown.has(a))))}
-            done={(data.done || []).filter(i => (!project || i.project === project) && (!lead || i.assignees.some(a => shown.has(a))))}
+            members={progressMembers}
+            open={progressOpen}
+            done={progressDone}
             today={today}
             person={person}
             onPerson={setPerson}
@@ -405,9 +448,16 @@ export default function MyTasks({ currentUser }) {
               <h2 className="my-group-head">{g.label}<span className="my-group-count">{g.items.length}</span></h2>
             )}
             {g.items.length > 0 ? (
-              <ul className="my-list">
-                {g.items.map(i => <Row key={`${i.project}:${i.version || ''}:${i.id}`} item={i} project={projects.get(i.project)} today={today} />)}
-              </ul>
+              <>
+                <ul className="my-list">
+                  {(expanded.has(g.key) ? g.items : g.items.slice(0, PAGE)).map(i => <Row key={`${i.project}:${i.version || ''}:${i.id}`} item={i} project={projects.get(i.project)} today={today} />)}
+                </ul>
+                {g.items.length > PAGE && !expanded.has(g.key) && (
+                  <button type="button" className="btn-ghost btn-sm my-more" onClick={() => setExpanded(s => new Set(s).add(g.key))}>
+                    Show {g.items.length - PAGE} more
+                  </button>
+                )}
+              </>
             ) : (
               <div className="my-person-empty">{EMPTY[tab] || 'Nothing here.'}</div>
             )}

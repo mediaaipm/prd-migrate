@@ -67,12 +67,12 @@ export default function AddTaskModal({ currentUser, defaultProject = '', onClose
     apiFetch(`/api/projects/${slug}/labels`).then(r => (r.ok ? r.json() : [])).then(l => setLabels(Array.isArray(l) ? l : [])).catch(() => {})
   }, [slug, projects])
 
-  // Every list's stories (slim picker rows, each stamped with its version), so a dev
-  // finds their story without knowing which version tab it lives on.
+  // Every list's stories (slim picker rows, stories only, each stamped with its
+  // version), so a dev finds their story without knowing which version tab it lives on.
   useEffect(() => {
     setTasks(null); setUnder('')
     if (!slug) return
-    apiFetch(`/api/projects/${slug}/tasks?allVersions=1&fields=picker`).then(r => (r.ok ? r.json() : [])).then(l => setTasks(Array.isArray(l) ? l : [])).catch(() => setTasks([]))
+    apiFetch(`/api/projects/${slug}/tasks?allVersions=1&fields=picker&roots=1`).then(r => (r.ok ? r.json() : [])).then(l => setTasks(Array.isArray(l) ? l : [])).catch(() => setTasks([]))
   }, [slug])
 
   const scoped = useMemo(() => scopeUserToProject(currentUser, access), [currentUser, access])

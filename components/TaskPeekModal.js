@@ -9,8 +9,8 @@ import PersonLink from './PersonLink'
 
 // A task opened as a card, in place — My tasks, people pages, Insights, epics, backlog.
 // Clicking a task in a list never leaves the page; "Open in project ↗" is the way to
-// the board. Reads the task route + its list (for the story crumb, sub-tasks and the
-// QA note a sub-task inherits). Writes: status (server decides who may — assignees,
+// the board. One read: the task route with ?family=1 (slim ancestors + children,
+// lib/task-family.js) for the story crumb, sub-tasks and the QA note a sub-task inherits. Writes: status (server decides who may — assignees,
 // within the project ACL; editors anything) and acceptance ticks (card access).
 //
 // Use through useTaskPeek():
@@ -51,7 +51,6 @@ function ago(iso) {
 export default function TaskPeekModal({ slug, version = null, id, prefix = '', onClose, onChanged }) {
   const [currentId, setCurrentId] = useState(id)
   const [task, setTask] = useState(null)
-  const [list, setList] = useState(null)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const columns = useColumns(slug)
@@ -59,16 +58,10 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
 
   useEffect(() => { setCurrentId(id) }, [id])
 
-  const loadList = useCallback(() => {
-    apiFetch(taskUrl(slug, version)).then(r => (r.ok ? r.json() : null)).then(d => { if (Array.isArray(d)) setList(d) }).catch(() => {})
-  }, [slug, version])
-
-  useEffect(() => { loadList() }, [loadList])
-
   useEffect(() => {
     let live = true
     setTask(null); setError('')
-    apiFetch(taskUrl(slug, version, currentId))
+    apiFetch(`${taskUrl(slug, version, currentId)}?family=1`)
       .then(async r => {
         if (!live) return
         if (r.ok) setTask(await r.json())
@@ -87,10 +80,11 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
     return () => window.removeEventListener('keydown', onKey, true)
   }, [onClose])
 
-  const byId = useMemo(() => new Map((list || []).map(t => [t.id, t])), [list])
-  const kids = useMemo(() => (list || []).filter(t => t.parentId === currentId && !t.archived), [list, currentId])
+  const family = task?.family
+  const byId = useMemo(() => new Map((family?.ancestors || []).map(t => [t.id, t])), [family])
+  const kids = family?.children || []
   const parent = task?.parentId ? byId.get(task.parentId) : null
-  // The list copy of an ancestor carries its status/qa; the task itself is the fresh read.
+  // Ancestors carry their status/qa; the task itself is the fresh read.
   const qaBack = task ? reworkNote(task, pid => byId.get(pid)) : null
 
   async function put(patch) {
@@ -99,8 +93,8 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
       const res = await apiFetch(taskUrl(slug, version, currentId), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) })
       const d = await res.json().catch(() => ({}))
       if (!res.ok) { setError(d.error || 'Could not save.'); return false }
-      setTask(d && d.id ? d : t => ({ ...t, ...patch }))
-      loadList()
+      // The PUT answers with the task alone — keep the relatives already loaded.
+      setTask(t => (d && d.id ? { ...d, family: t?.family } : { ...t, ...patch }))
       onChanged?.()
       return true
     } catch {

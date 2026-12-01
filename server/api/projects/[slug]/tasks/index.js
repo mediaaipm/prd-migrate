@@ -35,8 +35,10 @@ async function handler(req, res) {
     // would be megabytes for a modal that renders a title and a checkbox.
     if (req.query.allVersions) {
       const groups = await listTasksByVersion(slug);
+      // `roots=1` (with fields=picker): stories only — the Add task story search.
+      const rootsOnly = !!req.query.roots && req.query.fields === 'picker';
       const merged = groups.flatMap(g =>
-        stripTasksMedia(g.tasks, slug, g.version).map(t => ({ ...t, version: g.version })));
+        stripTasksMedia(rootsOnly ? g.tasks.filter(t => !t.parentId && !t.archived) : g.tasks, slug, g.version).map(t => ({ ...t, version: g.version })));
       const slim = req.query.fields === 'picker'
         ? merged.map(t => ({ id: t.id, seq: t.seq ?? null, number: t.number, title: t.title, parentId: t.parentId, status: t.status, points: t.points, epicId: t.epicId || null, archived: !!t.archived, priority: t.priority, carryOver: t.carryOver || 0, version: t.version }))
         : merged;
