@@ -7,7 +7,8 @@ import PageHeader from '../../../components/PageHeader'
 import { apiFetch } from '../../../lib/api-fetch'
 import { onSync } from '../../../lib/submit-queue'
 import { USER_STORY_PARTS } from '../../../lib/user-story'
-import { subtaskStatusLabel } from '../../../lib/subtask-status'
+import { subtaskStatusDisplay } from '../../../lib/subtask-status'
+import { useColumns } from '../../../lib/kanban-columns'
 
 // The QA board (lib/qa-store.js). Three lists, one URL each (`?tab=`):
 //   review  — stories a dev moved to QA Review, oldest first
@@ -87,6 +88,7 @@ function taskApi(slug, item) {
 // only card access, the server's structure guard keeps authoring to editors), sub-tasks,
 // attachments, comments and the QA history. The verdict buttons sit in the footer.
 function QaCardModal({ item, slug, id, cardHref, tab, actions, error, onClose, onChanged }) {
+  const columns = useColumns(slug) // labels for sub-tasks still on an old column status
   const waiting = tab === 'review' || tab === 'devPassed'
   const [full, setFull] = useState(null)
   const [acceptance, setAcceptance] = useState(item.acceptance)
@@ -189,7 +191,7 @@ function QaCardModal({ item, slug, id, cardHref, tab, actions, error, onClose, o
               <ul className="qa-modal-subs">
                 {item.subtaskList.map(t => (
                   <li key={t.id} className={t.status === 'done' ? 'is-done' : ''}>
-                    <span className={`qa-modal-sub-status qa-modal-sub-status--${t.status === 'done' ? 'done' : t.status === 'todo' || t.status === 'backlog' ? 'todo' : 'doing'}`}>{subtaskStatusLabel(t.status)}</span>
+                    {(() => { const s = subtaskStatusDisplay(t.status, columns); return <span className={`qa-modal-sub-status qa-modal-sub-status--${s.tone}`}>{s.label}</span> })()}
                     <span className="qa-modal-sub-title">{t.title}</span>
                     {t.assignees.length > 0 && <span className="qa-modal-sub-who">{t.assignees.join(', ')}</span>}
                   </li>

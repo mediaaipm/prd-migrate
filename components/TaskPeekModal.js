@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import Link from 'next/link'
 import { apiFetch } from '../lib/api-fetch'
 import { useColumns, labelForStatus } from '../lib/kanban-columns'
-import { statusOptions, subtaskStatusLabel } from '../lib/subtask-status'
+import { statusOptions, subtaskStatusDisplay } from '../lib/subtask-status'
 import { USER_STORY_PARTS } from '../lib/user-story'
 import { reworkNote } from '../lib/qa-note'
 import PersonLink from './PersonLink'
@@ -215,7 +215,7 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
                   <ul className="qa-modal-subs">
                     {kids.map(k => (
                       <li key={k.id} className={k.status === 'done' ? 'is-done' : ''}>
-                        <span className={`qa-modal-sub-status qa-modal-sub-status--${k.status === 'done' ? 'done' : k.status === 'todo' || k.status === 'backlog' ? 'todo' : 'doing'}`}>{subtaskStatusLabel(k.status)}</span>
+                        {(() => { const s = subtaskStatusDisplay(k.status, columns); return <span className={`qa-modal-sub-status qa-modal-sub-status--${s.tone}`}>{s.label}</span> })()}
                         <button type="button" className="qa-modal-sub-title peek-sub-link" onClick={() => setCurrentId(k.id)}>{k.title}</button>
                         {names(k.assignees).length > 0 && <span className="qa-modal-sub-who">{names(k.assignees).join(', ')}</span>}
                       </li>

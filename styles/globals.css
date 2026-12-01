@@ -7474,6 +7474,9 @@ button.qa-card-name { background: none; border: none; padding: 0; text-align: le
 .qa-modal-sub-status--todo { background: var(--tint-slate-bg); color: var(--tint-slate-fg); }
 .qa-modal-sub-status--doing { background: var(--tint-blue-bg); color: var(--tint-blue-fg); }
 .qa-modal-sub-status--done { background: var(--tint-green-bg); color: var(--tint-green-fg); }
+.qa-modal-sub-status--review { background: var(--tint-violet-bg); color: var(--tint-violet-fg); }
+.qa-modal-sub-status--blocked { background: var(--tint-red-bg); color: var(--tint-red-fg); }
+.qa-modal-sub-status--rework { background: var(--tint-amber-bg); color: var(--tint-amber-fg); }
 .qa-modal-files a { font-size: 13px; color: var(--accent); overflow-wrap: anywhere; }
 .qa-modal-log li { padding: 8px 10px; background: var(--surface-2); border-radius: calc(var(--radius) - 4px); font-size: 13px; }
 .qa-modal-log-head { color: var(--muted); font-size: 12px; }
