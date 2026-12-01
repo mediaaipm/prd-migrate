@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, useDeferredValue, memo } from 'react'
+import { useState, useEffect, useMemo, useCallback, useDeferredValue, useRef, memo } from 'react'
 import Link from 'next/link'
 import { useRouter } from '../lib/router-compat'
 import Nav from '../components/Nav'
@@ -227,23 +227,35 @@ export default function MyTasks({ currentUser }) {
   const router = useRouter()
   const tab = TAB_KEYS.includes(router.query.tab) ? router.query.tab : 'progress'
   const view = router.query.view === 'team' ? 'team' : 'mine'
-  const [data, setData] = useState(null)
+  const [loaded, setData] = useState(null)
+  // A reply for the other view (in flight when Mine ↔ My team switched) is never shown:
+  // until the right one arrives, the page says Loading.
+  const data = loaded && loaded.view === view ? loaded : null
   const [error, setError] = useState('')
   const [q, setQ] = useState('')
-  const [project, setProject] = useState('')
-  const [person, setPerson] = useState('')
+  // The picked filters. What applies is derived below (`project`, `person`): a pick that
+  // the current view cannot offer — a project only the team works in, a person while
+  // on "Mine" — is ignored rather than silently emptying the list behind a hidden
+  // dropdown.
+  const [projectPick, setProject] = useState('')
+  const [personPick, setPerson] = useState('')
   const [lead, setLead] = useState('')
   const [adding, setAdding] = useState(false)
   const [added, setAdded] = useState('') // flash after "Add task"
 
+  // Only the newest request may set the page: switching Mine ↔ My team quickly must not
+  // let a slow earlier reply (the team one is the big one) land last.
+  const seq = useRef(0)
   const load = useCallback(async () => {
+    const mine = ++seq.current
     try {
       const res = await apiFetch(`/api/my-tasks${view === 'team' ? '?view=team' : ''}`)
       const d = await res.json().catch(() => ({}))
+      if (mine !== seq.current) return
       if (!res.ok) { setError(d.error || 'Could not load tasks.'); return }
       setError(''); setData(d)
     } catch {
-      setError('Could not load tasks.')
+      if (mine === seq.current) setError('Could not load tasks.')
     }
   }, [view])
   // Keyed on the name, not the object: a fresh currentUser object for the same person
@@ -262,9 +274,13 @@ export default function MyTasks({ currentUser }) {
     setLead(typeof router.query.lead === 'string' ? router.query.lead : '')
     setPerson(typeof router.query.person === 'string' ? router.query.person : '')
   }, [view, router.query.lead, router.query.person])
+  // Each view starts unfiltered by project.
+  useEffect(() => { setProject('') }, [view])
 
   const projects = useMemo(() => new Map((data?.projects || []).map(p => [p.slug, p])), [data])
   const team = data?.team || []
+  const project = projectPick && projects.has(projectPick) ? projectPick : ''
+  const person = view === 'team' && personPick && team.some(m => m.name === personPick) ? personPick : ''
   const today = dayStart(Date.now())
   const isTeam = view === 'team' && data?.view === 'team'
   // Managers see every team (lib/team.js) — let them narrow to one lead's team.
@@ -430,7 +446,7 @@ export default function MyTasks({ currentUser }) {
         )}
         {data && (view === 'mine' || hasTeam) && groups.length === 0 && (
           <div className="section-card epic-empty">
-            {q || project || person ? 'No tasks match.' : tab === 'done' ? 'Nothing finished recently.' : view === 'team' ? `Your team: ${EMPTY[tab].charAt(0).toLowerCase()}${EMPTY[tab].slice(1)}` : EMPTY[tab]}
+            {q || project || person ? <>No tasks match. <button type="button" className="btn-ghost btn-sm" onClick={() => { setQ(''); setProject(''); setPerson(''); setLead('') }}>Clear filters</button></> : tab === 'done' ? 'Nothing finished recently.' : view === 'team' ? `Your team: ${EMPTY[tab].charAt(0).toLowerCase()}${EMPTY[tab].slice(1)}` : EMPTY[tab]}
           </div>
         )}
 
