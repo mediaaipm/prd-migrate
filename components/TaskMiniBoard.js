@@ -40,7 +40,7 @@ export default function TaskMiniBoard({
 
   const live = typeof onMove === 'function'
   const mayMove = task => !live ? false : (canMove ? !!canMove(task) : true)
-  const mayLand = status => !statusAllowed || statusAllowed(status)
+  const mayLand = (status, task) => !statusAllowed || statusAllowed(status, task)
 
   const cellOf = (railId, status) =>
     cards.filter(c => c.category === railId && subtaskStatus(c.task.status) === status)
@@ -107,7 +107,7 @@ export default function TaskMiniBoard({
             // A lane the user may not set is marked while a card is in the air,
             // not permanently — the board must still read as one board when
             // nobody is dragging.
-            const barred = live && dragId && !mayLand(col.status)
+            const barred = live && dragId && !mayLand(col.status, cards.find(c => c.task.id === dragId)?.task)
             const hot = live && over === cellKey(rail.id, col.status) && !barred
             return (
               <div

@@ -320,6 +320,7 @@ export default function Guide({ currentUser }) {
                     <Row what="Hand a story to QA (QA Review)" r="dqtlmas" />
                     <Row what="Move your own work straight to Done (design work has no QA step)" r="gtlmas" />
                     <Row what="Add sub-tasks" r="dgqtlmas" />
+                    <Row what="Mark your sub-tasks Done" r="dgqtlmas" />
                     <Row what="Pass a story or send it back for rework" r="qtlmas" />
                     <Row what="Add stories" r="tlmas" />
                     <Row what="Plan sprints, manage epics" r="tlmas" />

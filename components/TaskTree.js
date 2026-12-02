@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
-import { isLeadUser, statusBlockedFor } from '../lib/roles'
+import { isLeadUser, statusBlockedFor, subtaskDoneOpen } from '../lib/roles'
 import { apiFetch } from '../lib/api-fetch'
 import { enqueue } from '../lib/submit-queue'
 import { taskDraft, taskCreateBody } from '../lib/task-draft'
@@ -237,10 +237,12 @@ function TaskNode({ node, apiBase, onRefresh, depth = 0, assignees = [], current
   const isPriv = isLeadUser(currentUser)
   const blockedForMe = statusBlockedFor(currentUser)
   // Project ACL: which statuses a non-admin assignee may set (task:update unrestricted).
-  const statusAllowed = status => {
-    if (!isPriv && blockedForMe(status)) return false
+  // `task` defaults to this row; Done stays open on a sub-task (lib/roles.js).
+  const statusAllowed = (status, task = node) => {
+    if (!isPriv && blockedForMe(status, task)) return false
     if (canEdit) return true
     if (taskAcl?.assigneeCanChangeStatus === false) return false
+    if (subtaskDoneOpen(status, task)) return true
     const list = taskAcl?.assigneeStatuses
     if (!Array.isArray(list)) return true
     return list.includes(status)
@@ -285,7 +287,7 @@ function TaskNode({ node, apiBase, onRefresh, depth = 0, assignees = [], current
     if (!task) return
     if ('status' in patch) {
       if (!cardIsMovable(task)) { alert('You can only move tasks you are assigned to.'); return }
-      if (!statusAllowed(patch.status)) { alert('You are not allowed to move tasks to this status.'); return }
+      if (!statusAllowed(patch.status, task)) { alert('You are not allowed to move tasks to this status.'); return }
     }
     if ('category' in patch && !canEdit) {
       alert('Only an admin can change a task’s category.')

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { isLeadUser, statusBlockedFor } from '../lib/roles'
+import { isLeadUser, statusBlockedFor, subtaskDoneOpen } from '../lib/roles'
 import { enqueue, onSync } from '../lib/submit-queue'
 import { taskDraft, taskCreateBody } from '../lib/task-draft'
 import AssigneeInput from './AssigneeInput'
@@ -161,10 +161,12 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
   const isPriv = isLeadUser(currentUser)
   const blockedForMe = statusBlockedFor(currentUser)
   // Project ACL: which statuses a non-admin assignee may set (admins unrestricted).
-  const statusAllowedForUser = status => {
-    if (!isPriv && blockedForMe(status)) return false
+  // `task` lets Done through on a sub-task (lib/roles.js subtaskDoneOpen).
+  const statusAllowedForUser = (status, task) => {
+    if (!isPriv && blockedForMe(status, task)) return false
     if (canEditAll) return true
     if (taskAcl?.assigneeCanChangeStatus === false) return false
+    if (subtaskDoneOpen(status, task)) return true
     const list = taskAcl?.assigneeStatuses
     if (!Array.isArray(list)) return true
     return list.includes(status)
@@ -1272,7 +1274,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
     const task = boardTasks.find(t => t.id === taskId)
     if (!task || task.status === newStatus) return
     if (!canChangeStatus(task)) return
-    if (!statusAllowedForUser(newStatus)) {
+    if (!statusAllowedForUser(newStatus, task)) {
       alert('You are not allowed to move tasks to this status.')
       return
     }
@@ -1558,7 +1560,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
         alert('You can only move tasks you are assigned to.')
         return
       }
-      if (!statusAllowedForUser(patch.status)) {
+      if (!statusAllowedForUser(patch.status, task)) {
         alert('You are not allowed to move tasks to this status.')
         return
       }
@@ -1655,7 +1657,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
     }
     if (!Object.keys(patch).length) return
 
-    if ('status' in patch && !statusAllowedForUser(patch.status)) {
+    if ('status' in patch && !statusAllowedForUser(patch.status, { parentId: patch.parentId ?? dragged.parentId })) {
       alert('You are not allowed to set this status.')
       return
     }
@@ -1861,7 +1863,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
         canSetStatus={canChangeStatus}
         statusAllowed={statusAllowedForUser}
         onSetStatus={(t, next) => {
-          if (!statusAllowedForUser(next)) { alert('You are not allowed to set this status.'); return }
+          if (!statusAllowedForUser(next, t)) { alert('You are not allowed to set this status.'); return }
           if (next === 'done' && !confirmAcceptance(t)) return
           enqueueUpdate(t.id, { status: next }, `Move “${t.title}”`)
         }}
@@ -3741,7 +3743,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
                 <div className="task-modal-field">
                   <span className="task-modal-field-label">Status</span>
                   <select className="form-input" value={editForm.status} onChange={e => setEditForm(p => ({ ...p, status: e.target.value }))}>
-                    {statusOptions(columns, { parentId: editingTask.parentId, status: editingTask.status }, s => !statusAllowedForUser(s)).map(c => (
+                    {statusOptions(columns, { parentId: editingTask.parentId, status: editingTask.status }, s => !statusAllowedForUser(s, editingTask)).map(c => (
                       <option key={c.status} value={c.status}>{c.label}</option>
                     ))}
                   </select>

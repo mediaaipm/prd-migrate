@@ -1,4 +1,4 @@
-const { normRole, restrictedStatusesFor, isQaStatus } = require('../../../../../lib/roles');
+const { normRole, restrictedStatusesFor, isQaStatus, subtaskDoneOpen } = require('../../../../../lib/roles');
 const { getSessionUser } = require('../../../../../lib/session');
 const { getTask, updateTask, deleteTask, reorderTask, moveTask, restorePositions, reorderBoard, listTasks } = require('../../../../../lib/task-store');
 const { getTaskWithFamily } = require('../../../../../lib/task-family');
@@ -68,7 +68,11 @@ async function route(req, res) {
     let allowed = canEditTask;
     if (!allowed && statusOnly && isAssignee(req, before)) {
       const project = await getProjectMeta(slug);
-      allowed = assigneeStatusAllowed(project?.taskAcl, updates.status);
+      // Done on a sub-task is open to its assignee even when the project's assignee
+      // list leaves Done out (that list guards stories); a project that turns assignee
+      // status changes off entirely still wins.
+      allowed = assigneeStatusAllowed(project?.taskAcl, updates.status)
+        || (project?.taskAcl?.assigneeCanChangeStatus !== false && subtaskDoneOpen(updates.status, before));
     }
     if (!allowed && sharedOnly) allowed = true;
     if (!allowed) return res.status(403).json({ error: 'Permission denied: task:update' });
@@ -106,10 +110,12 @@ async function route(req, res) {
       updates.acceptance = stampAcceptance(nextAcceptance, before.acceptance, actor);
     }
     // Per-project, superadmin-defined blocklist: regular users cannot move a task
+    // (Done on a sub-task is always open — subtaskDoneOpen in lib/roles.js.)
     // into these statuses. Leads are exempt; a designer may set Done but never the
     // QA statuses (restrictedStatusesFor in lib/roles.js). Only a *changed* status is
     // judged, so saving a card that already sits in such a status still works.
-    if ('status' in updates && updates.status !== before.status && !isPrivileged(req)) {
+    if ('status' in updates && updates.status !== before.status && !isPrivileged(req)
+        && !subtaskDoneOpen(updates.status, { parentId: 'parentId' in updates ? updates.parentId : before.parentId })) {
       const { userRestrictedStatuses } = await getEffectiveRolePolicy(slug);
       const role = getSessionUser(req)?.role;
       const designerSkip = normRole(role) === 'designer' && isQaStatus(updates.status);
