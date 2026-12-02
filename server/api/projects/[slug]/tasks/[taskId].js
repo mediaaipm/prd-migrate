@@ -1,3 +1,5 @@
+const { normRole, restrictedStatusesFor, isQaStatus } = require('../../../../../lib/roles');
+const { getSessionUser } = require('../../../../../lib/session');
 const { getTask, updateTask, deleteTask, reorderTask, moveTask, restorePositions, reorderBoard, listTasks } = require('../../../../../lib/task-store');
 const { getTaskWithFamily } = require('../../../../../lib/task-family');
 const { logAudit, getAuditUser } = require('../../../../../lib/audit-log');
@@ -104,11 +106,17 @@ async function route(req, res) {
       updates.acceptance = stampAcceptance(nextAcceptance, before.acceptance, actor);
     }
     // Per-project, superadmin-defined blocklist: regular users cannot move a task
-    // into these statuses. Admins/superadmin are exempt.
-    if ('status' in updates && !isPrivileged(req)) {
+    // into these statuses. Leads are exempt; a designer may set Done but never the
+    // QA statuses (restrictedStatusesFor in lib/roles.js). Only a *changed* status is
+    // judged, so saving a card that already sits in such a status still works.
+    if ('status' in updates && updates.status !== before.status && !isPrivileged(req)) {
       const { userRestrictedStatuses } = await getEffectiveRolePolicy(slug);
-      if (isStatusRestricted(userRestrictedStatuses, updates.status)) {
-        return res.status(403).json({ error: `Only an admin can move a task to "${updates.status}".` });
+      const role = getSessionUser(req)?.role;
+      const designerSkip = normRole(role) === 'designer' && isQaStatus(updates.status);
+      if (designerSkip || isStatusRestricted(restrictedStatusesFor(role, userRestrictedStatuses), updates.status)) {
+        return res.status(403).json({ error: designerSkip
+          ? 'Design work has no QA step — move it to Done instead.'
+          : `Only an admin can move a task to "${updates.status}".` });
       }
     }
     // Re-parenting is how the swimlane board moves a card between stories, so it

@@ -6,7 +6,8 @@ import { SUBTASK_STATUSES, subtaskStatus } from '../lib/subtask-status'
 // them set it right there.
 //
 // items: [{ task, depth }] in tree order (depth 0 = direct child of the story).
-export default function SubtaskList({ items, onOpen, onSetStatus, canSet, label }) {
+// statusAllowed(status): states this viewer can't set are left out (the current one stays).
+export default function SubtaskList({ items, onOpen, onSetStatus, canSet, label, statusAllowed }) {
   if (!items.length) return null
   const done = items.filter(i => i.task.status === 'done').length
   return (
@@ -32,7 +33,7 @@ export default function SubtaskList({ items, onOpen, onSetStatus, canSet, label 
                 onChange={e => onSetStatus(task, e.target.value)}
                 aria-label={`Status of “${task.title}”`}
               >
-                {SUBTASK_STATUSES.map(s => <option key={s.status} value={s.status}>{s.label}</option>)}
+                {SUBTASK_STATUSES.filter(s => s.status === state || !statusAllowed || statusAllowed(s.status)).map(s => <option key={s.status} value={s.status}>{s.label}</option>)}
               </select>
             ) : (
               <span className={`subtask-status subtask-status--${state} subtask-status--static`}>

@@ -2,10 +2,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import Link from 'next/link'
 import { apiFetch } from '../lib/api-fetch'
 import { useColumns, labelForStatus } from '../lib/kanban-columns'
+import { statusBlockedFor } from '../lib/roles'
 import { statusOptions, subtaskStatusDisplay } from '../lib/subtask-status'
 import { USER_STORY_PARTS } from '../lib/user-story'
 import { reworkNote } from '../lib/qa-note'
 import PersonLink from './PersonLink'
+import { useCurrentUser } from './AppShell'
 
 // A task opened as a card, in place — My tasks, people pages, Insights, epics, backlog.
 // Clicking a task in a list never leaves the page; "Open in project ↗" is the way to
@@ -49,6 +51,7 @@ function ago(iso) {
 }
 
 export default function TaskPeekModal({ slug, version = null, id, prefix = '', onClose, onChanged }) {
+  const me = useCurrentUser()
   const [currentId, setCurrentId] = useState(id)
   const [task, setTask] = useState(null)
   const [error, setError] = useState('')
@@ -113,7 +116,7 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
   const idLabel = task
     ? (!task.parentId && task.seq != null ? (prefix ? `${prefix}-${task.seq}` : `#${task.seq}`) : (task.number ? `#${task.number}` : ''))
     : ''
-  const options = task ? statusOptions(columns, task) : []
+  const options = task ? statusOptions(columns, task, statusBlockedFor(me)) : []
   const hasStatus = task && options.some(o => o.status === task.status)
   const us = task?.userStory
   const acceptance = Array.isArray(task?.acceptance) ? task.acceptance : []

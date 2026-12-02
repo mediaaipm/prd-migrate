@@ -139,8 +139,8 @@ export default function CellPeekModal({
                     title={editable ? 'Move to another column' : 'You cannot change this task’s status'}
                     onChange={e => onSetStatus(t, e.target.value)}
                   >
-                    {columns.map(c => (
-                      <option key={c.status} value={c.status} disabled={!statusAllowed?.(c.status)}>
+                    {columns.filter(c => c.status === t.status || !statusAllowed || statusAllowed(c.status)).map(c => (
+                      <option key={c.status} value={c.status}>
                         {c.label}
                       </option>
                     ))}

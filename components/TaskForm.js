@@ -1,5 +1,6 @@
 import { useState, useRef } from 'react'
 import PointsSelect from './PointsSelect'
+import { statusBlockedFor } from '../lib/roles'
 import { statusOptions, isSubtaskStatus, subtaskStatus } from '../lib/subtask-status'
 import AssigneeInput from './AssigneeInput'
 import AutoTextarea from './AutoTextarea'
@@ -252,7 +253,7 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
       {!isSubtask && storyFields}
       <div className="task-form-row">
         <select className="form-input" value={form.status} onChange={f('status')}>
-          {statusOptions(columns, isSubtask ? { parentId: true, status: arrivedStatus } : null).map(c => <option key={c.status} value={c.status}>{c.label}</option>)}
+          {statusOptions(columns, isSubtask ? { parentId: true, status: arrivedStatus } : { status: initial?.status }, statusBlockedFor(currentUser)).map(c => <option key={c.status} value={c.status}>{c.label}</option>)}
         </select>
         <select className="form-input" value={form.priority} onChange={f('priority')}>
           <option value="low">Low priority</option>

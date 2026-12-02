@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
-import { isLeadUser } from '../lib/roles'
+import { isLeadUser, statusBlockedFor } from '../lib/roles'
 import { apiFetch } from '../lib/api-fetch'
 import { enqueue } from '../lib/submit-queue'
 import { taskDraft, taskCreateBody } from '../lib/task-draft'
@@ -235,10 +235,10 @@ function TaskNode({ node, apiBase, onRefresh, depth = 0, assignees = [], current
   // Global superadmin blocklist: statuses a regular user may never set (any project).
   // Leads (admin, manager, team lead) are exempt. Mirrors isPrivileged() on the server.
   const isPriv = isLeadUser(currentUser)
-  const restrictedStatuses = new Set(currentUser?.restrictedStatuses || [])
+  const blockedForMe = statusBlockedFor(currentUser)
   // Project ACL: which statuses a non-admin assignee may set (task:update unrestricted).
   const statusAllowed = status => {
-    if (!isPriv && restrictedStatuses.has(status)) return false
+    if (!isPriv && blockedForMe(status)) return false
     if (canEdit) return true
     if (taskAcl?.assigneeCanChangeStatus === false) return false
     const list = taskAcl?.assigneeStatuses
@@ -564,7 +564,7 @@ function TaskNode({ node, apiBase, onRefresh, depth = 0, assignees = [], current
               onChange={e => setStatus(e.target.value)}
               aria-label={`Status of ${node.title}`}
             >
-              {statusOptions(columns, node).map(c => <option key={c.status} value={c.status} disabled={!statusAllowed(c.status)}>{c.label}</option>)}
+              {statusOptions(columns, node, s => !statusAllowed(s)).map(c => <option key={c.status} value={c.status}>{c.label}</option>)}
             </select>
           ) : (
             <span className="tl-status tl-status--static" style={{ '--status-color': column?.color || '#94a3b8' }}>{statusLabel}</span>
@@ -840,7 +840,7 @@ function TaskNode({ node, apiBase, onRefresh, depth = 0, assignees = [], current
                     <span className="task-detail-label">Status</span>
                     {canChangeStatus ? (
                       <select className="form-input" value={localStatus} onChange={e => setStatus(e.target.value)} style={{ maxWidth: 180, fontSize: 12 }}>
-                        {statusOptions(columns, node).map(c => <option key={c.status} value={c.status} disabled={!statusAllowed(c.status)}>{c.label}</option>)}
+                        {statusOptions(columns, node, s => !statusAllowed(s)).map(c => <option key={c.status} value={c.status}>{c.label}</option>)}
                       </select>
                     ) : (
                       <span {...statusPill} className={`${statusPill.className} task-detail-static`}>{statusLabel}</span>

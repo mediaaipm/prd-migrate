@@ -4,7 +4,7 @@ function getKv() { if (!_kv) _kv = new Redis({ url: process.env.UPSTASH_REDIS_RE
 const { logAudit } = require('../../../lib/audit-log')
 const { ALL_PERMISSIONS } = require('../../../lib/permissions')
 const { getGlobalRolePolicy } = require('../../../lib/role-policy')
-const { ceilingFor, isLeadRole } = require('../../../lib/roles')
+const { ceilingFor, isLeadRole, restrictedStatusesFor } = require('../../../lib/roles')
 const { findUsersByUsername } = require('../../../lib/user-lookup')
 const { getUserAccess } = require('../../../lib/user-access')
 const { hashPassword, verifyPassword } = require('../../../lib/password')
@@ -42,7 +42,7 @@ function buildUser(name, username, profile, access, policy) {
   // the server would reject anyway (enforcement lives in the task update handlers).
   if (role !== 'admin' && role !== 'superadmin') {
     user.viewerPerms = effective
-    user.restrictedStatuses = policy.userRestrictedStatuses || []
+    user.restrictedStatuses = restrictedStatusesFor(role, policy.userRestrictedStatuses)
   }
   return user
 }

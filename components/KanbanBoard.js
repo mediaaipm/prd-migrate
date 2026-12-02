@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { isLeadUser } from '../lib/roles'
+import { isLeadUser, statusBlockedFor } from '../lib/roles'
 import { enqueue, onSync } from '../lib/submit-queue'
 import { taskDraft, taskCreateBody } from '../lib/task-draft'
 import AssigneeInput from './AssigneeInput'
@@ -159,10 +159,10 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
   // Global superadmin blocklist: statuses a regular user may never set (any project).
   // Leads (admin, manager, team lead) are exempt. Mirrors isPrivileged() on the server.
   const isPriv = isLeadUser(currentUser)
-  const restrictedStatuses = new Set(currentUser?.restrictedStatuses || [])
+  const blockedForMe = statusBlockedFor(currentUser)
   // Project ACL: which statuses a non-admin assignee may set (admins unrestricted).
   const statusAllowedForUser = status => {
-    if (!isPriv && restrictedStatuses.has(status)) return false
+    if (!isPriv && blockedForMe(status)) return false
     if (canEditAll) return true
     if (taskAcl?.assigneeCanChangeStatus === false) return false
     const list = taskAcl?.assigneeStatuses
@@ -2377,6 +2377,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
           onOpen={openEdit}
           onSetStatus={setSubtaskStatus}
           canSet={canChangeStatus}
+          statusAllowed={statusAllowedForUser}
           label={t => (t.seq != null ? (taskPrefix ? `${taskPrefix}-${t.seq}` : `#${t.seq}`) : '')}
         />
 
@@ -3740,7 +3741,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
                 <div className="task-modal-field">
                   <span className="task-modal-field-label">Status</span>
                   <select className="form-input" value={editForm.status} onChange={e => setEditForm(p => ({ ...p, status: e.target.value }))}>
-                    {statusOptions(columns, { parentId: editingTask.parentId, status: editingTask.status }).map(c => (
+                    {statusOptions(columns, { parentId: editingTask.parentId, status: editingTask.status }, s => !statusAllowedForUser(s)).map(c => (
                       <option key={c.status} value={c.status}>{c.label}</option>
                     ))}
                   </select>

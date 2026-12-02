@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { isLeadUser } from '../lib/roles'
+import { isLeadUser, statusBlockedFor } from '../lib/roles'
 import { hasPerm } from '../lib/client-permissions'
 import { assigneesUrl } from '../lib/config-cache'
 import Link from 'next/link'
@@ -75,9 +75,9 @@ export default function SprintBoard({ slug, tasks, allTasks, currentUser, taskAc
   const canEditAll = !!currentUser?.isAdmin || (isLeadUser(currentUser) && hasPerm(currentUser, 'task:update'))
   const isMine = task => !!currentUser?.name && assigneeNames(task).includes(currentUser.name)
   const canMove = task => canEditAll || isMine(task)
-  const restrictedStatuses = new Set(currentUser?.restrictedStatuses || [])
+  const blockedForMe = statusBlockedFor(currentUser)
   const statusAllowedForUser = status => {
-    if (!isLeadUser(currentUser) && restrictedStatuses.has(status)) return false
+    if (blockedForMe(status)) return false
     if (canEditAll) return true
     if (taskAcl?.assigneeCanChangeStatus === false) return false
     const list = taskAcl?.assigneeStatuses
@@ -428,8 +428,8 @@ export default function SprintBoard({ slug, tasks, allTasks, currentUser, taskAc
               onChange={e => { e.stopPropagation(); moveTask(task, e.target.value) }}
               aria-label={`Move “${task.title}”`}
             >
-              {statusOptions(columns, task).map(c => (
-                <option key={c.status} value={c.status} disabled={!statusAllowedForUser(c.status)}>
+              {statusOptions(columns, task, s => !statusAllowedForUser(s)).map(c => (
+                <option key={c.status} value={c.status}>
                   {c.label}
                 </option>
               ))}
@@ -443,6 +443,7 @@ export default function SprintBoard({ slug, tasks, allTasks, currentUser, taskAc
             onOpen={openCard}
             onSetStatus={(t, status) => moveTask(t, status)}
             canSet={canMove}
+            statusAllowed={statusAllowedForUser}
             label={t => (t.seq != null ? (taskPrefix ? `${taskPrefix}-${t.seq}` : `#${t.seq}`) : '')}
           />
         )}
@@ -552,8 +553,8 @@ export default function SprintBoard({ slug, tasks, allTasks, currentUser, taskAc
                       value={editing.status || 'todo'}
                       onChange={e => moveTask(editing, e.target.value)}
                     >
-                      {statusOptions(columns, editing).map(c => (
-                        <option key={c.status} value={c.status} disabled={!statusAllowedForUser(c.status)}>
+                      {statusOptions(columns, editing, s => !statusAllowedForUser(s)).map(c => (
+                        <option key={c.status} value={c.status}>
                           {c.label}
                         </option>
                       ))}

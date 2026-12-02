@@ -52,7 +52,10 @@ function StatusBlocklistCard({ statuses, setStatuses, columns, scopeName }) {
   const cols = (Array.isArray(columns) && columns.length) ? columns : DEFAULT_COLUMNS
   const known = cols.map(c => c.status)
   const extra = statuses.filter(s => !known.includes(s))
+  // QA Review is never offered: it is how a dev hands a story to QA, so the server
+  // drops it from every blocklist (NEVER_RESTRICTED in lib/role-policy.js).
   const chips = [...cols.map(c => ({ status: c.status, label: c.label })), ...extra.map(s => ({ status: s, label: labelForStatus(s) }))]
+    .filter(c => c.status !== 'in-review')
 
   return (
     <section className="section-card" style={{ marginTop: 20 }}>
@@ -62,7 +65,7 @@ function StatusBlocklistCard({ statuses, setStatuses, columns, scopeName }) {
       </div>
       <div style={{ padding: '12px 16px 16px', display: 'flex', flexDirection: 'column', gap: 12 }}>
         <p style={{ margin: 0, fontSize: 12, color: 'var(--muted)' }}>
-          Regular users can move their tasks to any status <em>except</em> the ones selected below{scopeName ? <> — in <strong>{scopeName}</strong></> : ''}. Admins are never restricted.
+          Regular users can move their tasks to any status <em>except</em> the ones selected below{scopeName ? <> — in <strong>{scopeName}</strong></> : ''}. Admins are never restricted. QA Review is always open, so devs can hand work to QA.
         </p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {chips.map(c => {

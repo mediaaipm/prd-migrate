@@ -316,7 +316,9 @@ export default function Guide({ currentUser }) {
                   </thead>
                   <tbody>
                     <Row what="See projects, tasks, sprints, insights, the QA board" r="dgqtlmas" />
-                    <Row what="Change status of tasks assigned to you, hand a story to QA" r="dgqtlmas" />
+                    <Row what="Change status of tasks assigned to you" r="dgqtlmas" />
+                    <Row what="Hand a story to QA (QA Review)" r="dqtlmas" />
+                    <Row what="Move your own work straight to Done (design work has no QA step)" r="gtlmas" />
                     <Row what="Add sub-tasks" r="dgqtlmas" />
                     <Row what="Pass a story or send it back for rework" r="qtlmas" />
                     <Row what="Add stories" r="tlmas" />
@@ -334,7 +336,7 @@ export default function Guide({ currentUser }) {
                   </tbody>
                 </table>
               </div>
-              <p className="guide-note">This is the default. A super admin can change what each role may do — per project — so your access may differ.</p>
+              <p className="guide-note">This is the default. A super admin can change what each role may do — per project — so your access may differ. Status menus only list the statuses you can set; designers never see QA columns (QA Review, Rework, QA Ready, QA Prod).</p>
             </Section>
 
             {isAdmin && (
