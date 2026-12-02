@@ -345,7 +345,13 @@ export default function MyTasks({ currentUser }) {
     const t = next.tab ?? tab
     if (t !== 'progress') qs.set('tab', t)
     const s = qs.toString()
-    router.push(`/my-tasks${s ? `?${s}` : ''}`)
+    const url = `/my-tasks${s ? `?${s}` : ''}`
+    if (url === window.location.pathname + window.location.search) return
+    // Not router.push: that re-fetches the page from the server (RSC) on every query
+    // change, so on a slow or flaky connection a tab click looked dead — or never
+    // landed. The native history API updates the URL and useSearchParams at once (the
+    // App Router syncs with it), keeps Back/Forward working, and costs no request.
+    window.history.pushState(null, '', url)
   }
 
   const viewSwitch = (hasTeam || view === 'team') && (
