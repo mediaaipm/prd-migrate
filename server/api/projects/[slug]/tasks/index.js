@@ -1,4 +1,5 @@
 const { listTasks, listTasksByVersion, createTask, REPLAYED } = require('../../../../../lib/task-store');
+const { isRetired } = require('../../../../../lib/obsolete');
 const { logAudit, getAuditUser } = require('../../../../../lib/audit-log');
 const { recordTaskCreate } = require('../../../../../lib/task-history-store');
 const { requirePermission, requireProjectAccess } = require('../../../../../lib/require-permission');
@@ -38,7 +39,7 @@ async function handler(req, res) {
       // `roots=1` (with fields=picker): stories only — the Add task story search.
       const rootsOnly = !!req.query.roots && req.query.fields === 'picker';
       const merged = groups.flatMap(g =>
-        stripTasksMedia(rootsOnly ? g.tasks.filter(t => !t.parentId && !t.archived) : g.tasks, slug, g.version).map(t => ({ ...t, version: g.version })));
+        stripTasksMedia(rootsOnly ? g.tasks.filter(t => !t.parentId && !isRetired(t)) : g.tasks, slug, g.version).map(t => ({ ...t, version: g.version })));
       const slim = req.query.fields === 'picker'
         ? merged.map(t => ({ id: t.id, seq: t.seq ?? null, number: t.number, title: t.title, parentId: t.parentId, status: t.status, points: t.points, epicId: t.epicId || null, archived: !!t.archived, priority: t.priority, carryOver: t.carryOver || 0, version: t.version }))
         : merged;

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { isRetired } from '../lib/obsolete'
 import TaskForm, { blankForm } from './TaskForm'
 import { apiFetch } from '../lib/api-fetch'
 import { assigneesUrl, accessUrl } from '../lib/config-cache'
@@ -85,7 +86,7 @@ export default function AddTaskModal({ currentUser, defaultProject = '', onClose
 
   // Open stories, newest version first, newest story first within it.
   const allStories = useMemo(() => (tasks || [])
-    .filter(t => !t.parentId && !t.archived && t.status !== 'done')
+    .filter(t => !t.parentId && !isRetired(t) && t.status !== 'done')
     .sort((a, b) => String(b.version || '').localeCompare(String(a.version || ''), undefined, { numeric: true })
       || (Number(b.seq) || 0) - (Number(a.seq) || 0)), [tasks])
 

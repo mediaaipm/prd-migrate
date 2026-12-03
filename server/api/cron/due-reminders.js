@@ -1,4 +1,5 @@
 const { listProjects } = require('../../../lib/prd-store')
+const { isRetired } = require('../../../lib/obsolete')
 const { loadTasks } = require('../../../lib/task-store')
 const { addNotifications, listAdmins } = require('../../../lib/notification-store')
 
@@ -44,7 +45,7 @@ export default async function handler(req, res) {
   projects.forEach((p, i) => {
     const link = `/projects/${p.slug}/tasks`
     for (const t of lists[i]) {
-      if (t.archived || t.status === 'done' || !t.dueDate) continue
+      if (isRetired(t) || t.status === 'done' || !t.dueDate) continue
       const due = new Date(t.dueDate)
       const overdue = due < now
       const dueSoon = !overdue && due <= soon

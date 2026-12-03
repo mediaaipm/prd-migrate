@@ -1,4 +1,5 @@
 const { listProjects, getBoardColumns } = require('../../../lib/prd-store')
+const { isRetired } = require('../../../lib/obsolete')
 const { listTasksByVersion } = require('../../../lib/task-store')
 const { hasPermission, visibleProjects } = require('../../../lib/require-permission')
 const { getSessionUser } = require('../../../lib/session')
@@ -62,7 +63,7 @@ export default async function handler(req, res) {
     for (const { version, tasks } of groups) {
       const byId = new Map(tasks.map(t => [t.id, t]))
       for (const t of tasks) {
-        if (t.archived) continue
+        if (isRetired(t)) continue
         // Work they reviewed and comments they wrote count even on tasks they don't own.
         for (const l of (t.qa?.log || [])) {
           if (l.by === name && Date.parse(l.at || 0) >= cutoff && (l.verdict === 'pass' || l.verdict === 'rework')) extra.reviewed30[l.verdict]++

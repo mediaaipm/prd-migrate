@@ -1,4 +1,5 @@
 const { getProjectMeta } = require('../../../../lib/prd-store')
+const { isRetired } = require('../../../../lib/obsolete')
 const { listTasksByVersion } = require('../../../../lib/task-store')
 const { getSprints, todayISO } = require('../../../../lib/sprint-store')
 const { listEpics } = require('../../../../lib/epic-store')
@@ -79,7 +80,7 @@ export default async function handler(req, res) {
 
     const today = todayISO()
     const tasks = []
-    for (const g of groups) for (const t of g.tasks) if (!t.archived) tasks.push({ ...t, _version: g.version, _prefix: project.taskPrefix || '' })
+    for (const g of groups) for (const t of g.tasks) if (!isRetired(t)) tasks.push({ ...t, _version: g.version, _prefix: project.taskPrefix || '' })
     const byId = Object.fromEntries(tasks.map(t => [t.id, t]))
     const stories = tasks.filter(t => !t.parentId)
     const open = tasks.filter(t => t.status !== 'done')

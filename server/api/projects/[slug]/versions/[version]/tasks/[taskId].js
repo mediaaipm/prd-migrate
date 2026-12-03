@@ -1,4 +1,4 @@
-const { normRole, restrictedStatusesFor, isQaStatus, subtaskDoneOpen } = require('../../../../../../../lib/roles');
+const { normRole, restrictedStatusesFor, isQaStatus, subtaskDoneOpen, storyObsoleteBarred } = require('../../../../../../../lib/roles');
 const { getSessionUser } = require('../../../../../../../lib/session');
 const { getTask, updateTask, deleteTask, reorderTask, moveTask, restorePositions, reorderBoard, listTasks } = require('../../../../../../../lib/task-store');
 const { getTaskWithFamily } = require('../../../../../../../lib/task-family');
@@ -88,6 +88,11 @@ async function route(req, res) {
         return res.status(403).json({ error: 'Only a task editor can add, reword or remove acceptance criteria.' });
       }
       updates.acceptance = stampAcceptance(nextAcceptance, before.acceptance, actor);
+    }
+    // Obsolete on a story is a lead's call — whatever the project blocklist says.
+    if ('status' in updates && updates.status !== before.status
+        && storyObsoleteBarred(getSessionUser(req), updates.status, { parentId: 'parentId' in updates ? updates.parentId : before.parentId })) {
+      return res.status(403).json({ error: 'Only a team lead, manager or admin can mark a story obsolete.' });
     }
     // Per-project, superadmin-defined blocklist: regular users cannot move a task
     // (Done on a sub-task is always open — subtaskDoneOpen in lib/roles.js.)

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { isRetired } from '../../../lib/obsolete'
 import { useRouter } from '../../../lib/router-compat'
 import Link from 'next/link'
 import { useTaskPeek, peekClick } from '../../../components/TaskPeekModal'
@@ -135,7 +136,7 @@ function LinkStoriesPanel({ slug, epic, epicsById, onDone, onCancel }) {
   useEffect(() => {
     apiFetch(`/api/projects/${slug}/tasks?allVersions=1&fields=picker`)
       .then(r => (r.ok ? r.json() : []))
-      .then(list => setStories((Array.isArray(list) ? list : []).filter(t => !t.parentId && !t.archived && t.epicId !== epic.id)))
+      .then(list => setStories((Array.isArray(list) ? list : []).filter(t => !t.parentId && !isRetired(t) && t.epicId !== epic.id)))
       .catch(() => setStories([]))
   }, [slug, epic.id])
 

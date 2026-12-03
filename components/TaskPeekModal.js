@@ -214,10 +214,10 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
 
               {kids.length > 0 && (
                 <section className="qa-modal-sec">
-                  <h3>Sub-tasks <span className="qa-modal-count">{kids.filter(k => k.status === 'done').length}/{kids.length} done</span></h3>
+                  <h3>Sub-tasks <span className="qa-modal-count">{kids.filter(k => k.status === 'done').length}/{kids.filter(k => k.status !== 'obsolete').length} done</span></h3>
                   <ul className="qa-modal-subs">
                     {kids.map(k => (
-                      <li key={k.id} className={k.status === 'done' ? 'is-done' : ''}>
+                      <li key={k.id} className={k.status === 'done' || k.status === 'obsolete' ? 'is-done' : ''}>
                         {(() => { const s = subtaskStatusDisplay(k.status, columns); return <span className={`qa-modal-sub-status qa-modal-sub-status--${s.tone}`}>{s.label}</span> })()}
                         <button type="button" className="qa-modal-sub-title peek-sub-link" onClick={() => setCurrentId(k.id)}>{k.title}</button>
                         {names(k.assignees).length > 0 && <span className="qa-modal-sub-who">{names(k.assignees).join(', ')}</span>}

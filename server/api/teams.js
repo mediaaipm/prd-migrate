@@ -1,4 +1,5 @@
 const { listProjects } = require('../../lib/prd-store')
+const { isRetired } = require('../../lib/obsolete')
 const { listTasksByVersion } = require('../../lib/task-store')
 const { hasPermission, visibleProjects } = require('../../lib/require-permission')
 const { getSessionUser } = require('../../lib/session')
@@ -56,7 +57,7 @@ export default async function handler(req, res) {
   for (const { p, groups } of lists) {
     for (const { version, tasks } of groups) {
       for (const t of tasks) {
-        if (t.archived) continue
+        if (isRetired(t)) continue
         const who = assigneesOf(t).filter(n => people.has(n))
         if (!who.length) continue
         const key = `${p.slug}:${version || ''}:${t.id}`

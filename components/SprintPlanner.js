@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { isRetired } from '../lib/obsolete'
 import { apiFetch } from '../lib/api-fetch'
 import { useEpics, epicMap } from '../lib/epics'
 import { reworkNote } from '../lib/qa-note'
@@ -36,7 +37,7 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, init
   const loadTasks = useCallback(() => {
     return apiFetch(`/api/projects/${slug}/tasks?allVersions=1&fields=picker`)
       .then(r => (r.ok ? r.json() : []))
-      .then(list => setTasks(Array.isArray(list) ? list.filter(t => !t.archived) : []))
+      .then(list => setTasks(Array.isArray(list) ? list.filter(t => !isRetired(t)) : []))
       .catch(() => setTasks([]))
   }, [slug])
   useEffect(() => { loadTasks() }, [loadTasks, sprints])

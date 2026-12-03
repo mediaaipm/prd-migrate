@@ -12,7 +12,7 @@ const PRIORITY_LABEL = { low: 'Low', medium: 'Med', high: 'High', critical: 'Cri
 const CELL_VISIBLE = 1
 
 // The swimlane board for a single story: rails are categories (Frontend, Backend,
-// QA…), columns are the three sub-task states (Not started / In progress / Done —
+// QA…), columns are the four sub-task states (Not started / In progress / In review / Done —
 // lib/subtask-status.js), cards are every descendant of the story flattened one
 // level deep. An old sub-task still holding a board-column status sits in the state
 // it counts as.
@@ -233,7 +233,8 @@ export default function TaskMiniBoard({
           isOverdue={d => !!d && d < new Date().toISOString().slice(0, 10)}
           subCount={t => {
             const kids = descendantsOf(t)
-            return { done: kids.filter(k => k.status === 'done').length, total: kids.length }
+            const live = kids.filter(k => k.status !== 'obsolete')
+            return { done: live.filter(k => k.status === 'done').length, total: live.length }
           }}
           onOpen={t => { setPeek(null); onOpen?.(t) }}
           onClose={() => setPeek(null)}

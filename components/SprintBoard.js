@@ -336,7 +336,7 @@ export default function SprintBoard({ slug, tasks, allTasks, currentUser, taskAc
     // another column, or it was never added to the sprint. Either way it is the one
     // thing about a loose sub-task you cannot guess, and it opens on click.
     const crumbParent = d === 0 && task.parentId ? projectById.get(task.parentId) : null
-    const kids = kidsOf.get(task.id) || []
+    const kids = (kidsOf.get(task.id) || []).filter(k => k.status !== 'obsolete')
     const doneKids = kids.filter(k => k.status === 'done').length
     const subs = sprintSubtasks(task.id)
     const ac = acceptanceProgress(task)

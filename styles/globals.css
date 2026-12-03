@@ -6507,6 +6507,9 @@ html[data-mode="dark"] {
 .subtask-status--todo { background: var(--tint-slate-bg); color: var(--tint-slate-fg); }
 .subtask-status--in-progress { background: var(--tint-amber-bg); color: var(--tint-amber-fg); }
 .subtask-status--done { background: var(--tint-green-bg); color: var(--tint-green-fg); }
+.subtask-status--obsolete { background: var(--surface-2); color: var(--muted); }
+.subtask-row--obsolete .subtask-row-text { text-decoration: line-through; color: var(--muted); }
+.subtask-status--in-review { background: var(--tint-violet-bg); color: var(--tint-violet-fg); }
 .subtask-status:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--ring); }
 
 /* A story shown only because a sub-task under it matches the filters. */

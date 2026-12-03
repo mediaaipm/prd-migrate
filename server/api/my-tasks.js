@@ -1,4 +1,5 @@
 const { listProjects, getBoardColumns } = require('../../lib/prd-store')
+const { isRetired } = require('../../lib/obsolete')
 const { listTasksByVersion } = require('../../lib/task-store')
 const { hasPermission, visibleProjects } = require('../../lib/require-permission')
 const { getSessionUser } = require('../../lib/session')
@@ -49,7 +50,7 @@ export default async function handler(req, res) {
     for (const { version, tasks } of groups) {
       const byId = new Map(tasks.map(t => [t.id, t]))
       for (const t of tasks) {
-        if (t.archived) continue
+        if (isRetired(t)) continue
         const list = names(t.assignees).concat(t.assignee && typeof t.assignee === 'string' ? [t.assignee] : [])
         if (!list.some(n => who.has(n))) continue
         // Walk up to the story (root task) for context and its epic.

@@ -91,7 +91,7 @@ function fmtWhen(iso) {
 
 // A one-line note under the due date: late, due soon, or nothing.
 function dueState(due, status) {
-  if (!due || status === 'done') return null
+  if (!due || status === 'done' || status === 'obsolete') return null
   const day = String(due).slice(0, 10)
   const today = new Date(); const t = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
   const diff = Math.round((Date.parse(`${day}T00:00:00`) - Date.parse(`${t}T00:00:00`)) / 86400000)
@@ -1857,7 +1857,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
         isOverdue={isOverdue}
         labelById={labelById}
         subCount={t => {
-          const kids = getDescendantsOf(t.id)
+          const kids = getDescendantsOf(t.id).filter(k => k.status !== 'obsolete')
           return { done: kids.filter(k => k.status === 'done').length, total: kids.length }
         }}
         canSetStatus={canChangeStatus}
@@ -1973,8 +1973,10 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
             const collapsed = collapsedLanes.has(root.id)
             const expanded = expandedLanes.has(root.id)
             const hidden = laneHiddenCount(cards)
-            const done = cards.filter(t => t.status === 'done').length
-            const pct = cards.length ? Math.round((done / cards.length) * 100) : 0
+            // Obsolete work is out of the lane's progress (lib/obsolete.js).
+            const live = cards.filter(t => t.status !== 'obsolete')
+            const done = live.filter(t => t.status === 'done').length
+            const pct = live.length ? Math.round((done / live.length) * 100) : 0
             const rootCol = columns.find(c => c.status === root.status)
             return (
               <div className="swim-lane" key={root.id}>
@@ -2151,7 +2153,8 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
   function renderTaskCard(task, col, { depth = 0, orphan = false, flat = false, swim = null } = {}) {
     const isChild = depth > 0 || orphan
     const parent = task.parentId ? taskById[task.parentId] : null
-    const descendants = getDescendantsOf(task.id)
+    // Counted without obsolete sub-tasks (lib/obsolete.js): they are neither open nor done.
+    const descendants = getDescendantsOf(task.id).filter(c => c.status !== 'obsolete')
     const doneDescendants = descendants.filter(c => c.status === 'done').length
     const overdue = isOverdue(task.dueDate)
     // Sent back from QA: the story's note, on the story and on its sub-tasks.
@@ -3508,20 +3511,21 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
                 {(() => {
                   const kids = directChildren(editingTask.id)
                   if (!kids.length) return null
-                  const doneCount = kids.filter(k => k.status === 'done').length
-                  const pct = Math.round((doneCount / kids.length) * 100)
+                  const live = kids.filter(k => k.status !== 'obsolete')
+                  const doneCount = live.filter(k => k.status === 'done').length
+                  const pct = live.length ? Math.round((doneCount / live.length) * 100) : 0
                   return (
                     <div className="task-modal-section">
                       <div className="task-modal-section-title">
                         Sub-tasks
-                        <span className="kanban-subtask-count">{doneCount}/{kids.length}</span>
+                        <span className="kanban-subtask-count">{doneCount}/{live.length}</span>
                         <span className="task-modal-progress" title={`${pct}% done`}>
                           <span className="task-modal-progress-fill" style={{ width: `${pct}%` }} />
                         </span>
                       </div>
                       <div className="kanban-subtask-list">
                         {kids.map(child => {
-                          const done = child.status === 'done'
+                          const done = child.status === 'done' || child.status === 'obsolete'
                           return (
                             <div key={child.id} className={`kanban-subtask-row${done ? ' kanban-subtask-row--done' : ''}`}>
                               <button
@@ -3889,7 +3893,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
                   {editingTask.completedAt && <><dt>Completed</dt><dd>{fmtWhen(editingTask.completedAt)}</dd></>}
                   {Number(editingTask.carryOver) > 0 && <><dt>Carried over</dt><dd>{editingTask.carryOver}× between sprints</dd></>}
                   {editingTask.qa?.log?.length > 0 && <><dt>QA</dt><dd>{editingTask.qa.state === 'passed' ? 'Passed' : editingTask.qa.state === 'rework' ? 'Sent back' : editingTask.qa.devPass ? 'In review · passed on dev' : 'In review'}{editingTask.qa.rounds ? ` · ${editingTask.qa.rounds} rework round${editingTask.qa.rounds === 1 ? '' : 's'}` : ''}</dd></>}
-                  <dt>Sub-tasks</dt><dd>{(() => { const k = descendantsUnder(editingTask.id); return k.length ? `${k.filter(x => x.status === 'done').length} of ${k.length} done` : 'None' })()}</dd>
+                  <dt>Sub-tasks</dt><dd>{(() => { const k = descendantsUnder(editingTask.id).filter(x => x.status !== 'obsolete'); return k.length ? `${k.filter(x => x.status === 'done').length} of ${k.length} done` : 'None' })()}</dd>
                 </dl>
               </aside>
             </div>

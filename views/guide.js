@@ -214,7 +214,8 @@ export default function Guide({ currentUser }) {
                 </div>
                 <div className="guide-pair-card">
                   <strong>Sub-task</strong>
-                  <p>The steps that build a story. A sub-task has only three statuses — <em>{subStates}</em> — set from the sub-task's row, not by dragging.</p>
+                  <p>The steps that build a story. A sub-task has only five statuses — <em>{subStates}</em> — set from the sub-task's row, not by dragging. <em>In review</em> on a sub-task means it is built and waiting on a check; it does not go to the QA board (only the story does).</p>
+                  <p><strong>Obsolete</strong> — for a story or sub-task that turned out not to be needed. It is closed but not done: it leaves My tasks, progress bars, sprint scope and carry-over, Insights, people stats and reminders, and sits in the <em>Obsolete</em> column at the end of the board so it can be reopened. A story marked Obsolete takes its open sub-tasks with it (done ones stay done). Only team leads, managers and admins can mark a <em>story</em> obsolete; anyone who can move a sub-task can mark it obsolete.</p>
                   <div className="guide-states">
                     {SUBTASK_STATUSES.map(st => <span key={st.status} className={`subtask-status subtask-status--${st.status} subtask-status--static`}>{st.label}</span>)}
                   </div>
@@ -320,7 +321,8 @@ export default function Guide({ currentUser }) {
                     <Row what="Hand a story to QA (QA Review)" r="dqtlmas" />
                     <Row what="Move your own work straight to Done (design work has no QA step)" r="gtlmas" />
                     <Row what="Add sub-tasks" r="dgqtlmas" />
-                    <Row what="Mark your sub-tasks Done" r="dgqtlmas" />
+                    <Row what="Mark your sub-tasks Done or Obsolete" r="dgqtlmas" />
+                    <Row what="Mark a story Obsolete (not needed)" r="tlmas" />
                     <Row what="Pass a story or send it back for rework" r="qtlmas" />
                     <Row what="Add stories" r="tlmas" />
                     <Row what="Plan sprints, manage epics" r="tlmas" />

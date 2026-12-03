@@ -86,7 +86,8 @@ function nameToAvatarTheme(name) {
 function getDescendantStats(node) {
   let total = 0, done = 0
   function walk(n) {
-    n.children?.forEach(c => { total++; if (c.status === 'done') done++; walk(c) })
+    // Obsolete sub-tasks are neither open nor done (lib/obsolete.js).
+    n.children?.forEach(c => { if (c.status !== 'obsolete') { total++; if (c.status === 'done') done++ } walk(c) })
   }
   walk(node)
   return { total, done }
@@ -456,7 +457,7 @@ function TaskNode({ node, apiBase, onRefresh, depth = 0, assignees = [], current
   const hasMeta = (!node.parentId && node.epicId) || effCategory || (hasChildren && descTotal > 0) || coverSrc(node)
     || (node.attachments?.length > 0) || (node.updates?.length > 0) || Number(node.carryOver) > 0
   const dueTone = (() => {
-    if (!node.dueDate || localStatus === 'done') return null
+    if (!node.dueDate || localStatus === 'done' || localStatus === 'obsolete') return null
     const d = new Date(); const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
     const due = String(node.dueDate).slice(0, 10)
     if (due < today) return 'late'
@@ -470,7 +471,7 @@ function TaskNode({ node, apiBase, onRefresh, depth = 0, assignees = [], current
       <div
         ref={rowRef}
         data-task-id={node.id}
-        className={`task-row task-row--${localStatus}${localStatus === 'done' ? ' task-row-done' : ''}${dropZone ? ` task-row--drop-${dropZone}` : ''}${isFocused ? ' task-row--focused' : ''}`}
+        className={`task-row task-row--${localStatus}${localStatus === 'done' || localStatus === 'obsolete' ? ' task-row-done' : ''}${dropZone ? ` task-row--drop-${dropZone}` : ''}${isFocused ? ' task-row--focused' : ''}`}
         onContextMenu={onContextMenu ? e => onContextMenu(e, node) : undefined}
         draggable={!!dnd}
         onDragStart={dnd ? e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', node.id); dnd.onDragStart(node.id) } : undefined}
