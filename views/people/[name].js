@@ -10,14 +10,11 @@ import { roleLabel } from '../../lib/roles'
 import { Sparkline, StackBar, WeeklyBars } from '../../components/InsightsCharts'
 import { useTaskPeek, PeekContext } from '../../components/TaskPeekModal'
 import { Row } from '../my-tasks'
-import McpTokens from '../../components/McpTokens'
 
 // A person's performance (/people/{name}, GET /api/people/{name}). Every name in the app
 // links here through components/PersonLink.js. Who may open it is decided on the server
 // (lib/team.js canViewPerson); numbers cover only the projects the viewer can see.
 // `?project=<slug>` narrows to one project.
-// Your own page also carries the MCP section (API tokens for AI assistants,
-// components/McpTokens.js) — never someone else's.
 
 function Stat({ label, value, sub, tone, trend }) {
   return (
@@ -114,12 +111,6 @@ export default function Person({ currentUser }) {
 
         {error && <div className="section-card epic-empty">{error}</div>}
 
-        {isMe && (
-          <section id="mcp" className="person-mcp">
-            <h2 className="my-group-head">MCP — connect an AI assistant</h2>
-            <McpTokens compact />
-          </section>
-        )}
         {!data && !error && (
           <div className="ins-top">{[0, 1, 2, 3, 4].map(i => <span key={i} className="skeleton ins-skel-stat" />)}</div>
         )}

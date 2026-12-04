@@ -1,12 +1,10 @@
 import { useState, useEffect, useCallback } from 'react'
-import Link from 'next/link'
 import { apiFetch } from '../lib/api-fetch'
 
 // The MCP section: personal API tokens for /api/mcp (lib/api-tokens.js) — create,
 // list, revoke — plus setup snippets for the common MCP clients. A token acts as this
 // account with its current permissions and is shown once. Rendered on the MCP page
-// (views/settings/tokens.js) and on the signed-in person's own profile
-// (views/people/[name].js); `compact` drops the long setup block there.
+// (views/settings/tokens.js) only — account menu → API tokens (MCP).
 // The list also holds connector sign-ins (OAuth, lib/oauth.js) — kind 'oauth' —
 // which the person revokes the same way.
 function when(iso) {
@@ -26,7 +24,7 @@ function Copy({ text, label = 'Copy' }) {
   )
 }
 
-export default function McpTokens({ compact = false }) {
+export default function McpTokens() {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [label, setLabel] = useState('')
@@ -128,9 +126,7 @@ export default function McpTokens({ compact = false }) {
           <h2 className="tok-h">Connect with a token</h2>
           <p className="tok-note tok-warn">A token is you. Use it only in a tool on your own machine — never in a connector or config other people use.</p>
           <p className="tok-note">Server URL: <code>{url}</code> · Streamable HTTP · header <code>Authorization: Bearer &lt;token&gt;</code>{fresh ? '' : ' — create a token above and these fill in with it'}.</p>
-          {compact && !fresh ? (
-            <p className="tok-note"><Link href="/settings/tokens">Setup for Claude Code, Cursor and Claude Desktop →</Link></p>
-          ) : snippets.map(s => (
+          {snippets.map(s => (
             <div key={s.name} className="tok-snippet">
               <div className="tok-snippet-head"><span>{s.name}</span><Copy text={s.text} /></div>
               <pre className="tok-pre">{s.text}</pre>

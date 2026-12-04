@@ -55,7 +55,7 @@ export default function OAuthAuthorize({ currentUser }) {
               <li>Create and edit tasks, change status, comment, give QA verdicts, plan sprints</li>
               <li>It cannot delete anything or change admin settings</li>
             </ul>
-            <p>You will be sent back to <strong>{info.redirectHost}</strong>. Only allow this if you just started connecting from there. Not you? Sign out first. You can disconnect any time from your profile → MCP.</p>
+            <p>You will be sent back to <strong>{info.redirectHost}</strong>. Only allow this if you just started connecting from there. Not you? Sign out first. You can disconnect any time from your account menu → API tokens (MCP).</p>
             <div className="oauth-actions">
               <button className="btn-ghost" disabled={busy} onClick={() => decide(false)}>Deny</button>
               <button className="btn-primary" disabled={busy} onClick={() => decide(true)}>{busy ? 'Connecting…' : 'Allow'}</button>

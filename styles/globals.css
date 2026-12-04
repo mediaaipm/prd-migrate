@@ -7267,8 +7267,6 @@ html[data-mode="dark"] .task-assignee-avatar { filter: brightness(1.55) saturate
   .my-board-col { scroll-snap-align: start; }
 }
 /* API tokens page (views/settings/tokens.js) */
-.person-mcp { margin: 16px 0 20px; }
-.person-mcp .tok-card:first-of-type, .person-mcp .tok-fresh { margin-top: 8px; }
 .tok-card { margin-top: 16px; padding: 16px; }
 .tok-form { display: flex; gap: 8px; flex-wrap: wrap; }
 .tok-form .form-input:first-child { flex: 1 1 260px; }
