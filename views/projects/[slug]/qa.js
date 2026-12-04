@@ -9,6 +9,7 @@ import { onSync } from '../../../lib/submit-queue'
 import { USER_STORY_PARTS } from '../../../lib/user-story'
 import { subtaskStatusDisplay } from '../../../lib/subtask-status'
 import { useColumns } from '../../../lib/kanban-columns'
+import { useTaskPeek } from '../../../components/TaskPeekModal'
 
 // The QA board (lib/qa-store.js). Three lists, one URL each (`?tab=`):
 //   review  — stories a dev moved to QA Review, oldest first
@@ -21,6 +22,8 @@ import { useColumns } from '../../../lib/kanban-columns'
 // moves to the Dev passed tab, where it waits for the final Pass QA.
 // "Open card" opens the story in a modal here (QaCardModal); the full task page is one
 // link further.
+// The header switch (`?view=subtasks`) swaps stories for sub-tasks in In review (old QA
+// columns count): read-only — sub-tasks get no verdict — opened as a TaskPeekModal card.
 const TABS = [
   { key: 'review', label: 'Waiting for QA' },
   { key: 'rework', label: 'Sent back' },
@@ -42,10 +45,12 @@ const SORTS = [
   { key: 'assignee', label: 'Assignee A–Z' },
   { key: 'title', label: 'Title A–Z' },
 ]
+const PAGE = 50 // cards rendered per page; *Show more* adds the next
 const PRIORITY_RANK = { critical: 0, high: 1, medium: 2, low: 3 }
 
 function whenOf(item, tab) {
-  const at = tab === 'review' ? (item.qa?.submittedAt || item.updatedAt)
+  const at = tab === 'subtasks' ? item.updatedAt
+    : tab === 'review' ? (item.qa?.submittedAt || item.updatedAt)
     : tab === 'devPassed' ? item.qa?.devPass?.at
       : item.qa?.at
   return Date.parse(at || 0) || 0
@@ -404,10 +409,54 @@ function QaCard({ item, slug, tab, prefix, canReview, currentUser, onDone, onCha
   )
 }
 
+function taskId(item, prefix) {
+  return item.seq != null ? (prefix ? `${prefix}-${item.seq}` : `#${item.seq}`) : (item.number ? `#${item.number}` : '')
+}
+
+// One sub-task in In review. Clicking it (or its story) opens the card in place.
+function SubtaskQaCard({ item, slug, prefix, columns, openTask }) {
+  const id = taskId(item, prefix)
+  const s = subtaskStatusDisplay(item.status, columns)
+  const open = target => openTask({ slug, version: item.version, id: target, prefix })
+  return (
+    <article className="qa-card qa-card--subtask">
+      <header className="qa-card-head">
+        <div className="qa-card-title">
+          {id && <span className="qa-card-id">{id}</span>}
+          <button type="button" className="qa-card-name" onClick={() => open(item.id)}>{item.title}</button>
+        </div>
+        <div className="qa-card-chips">
+          <span className={`qa-modal-sub-status qa-modal-sub-status--${s.tone}`}>{s.label}</span>
+          {item.points != null && <span className="qa-chip" title="Story points">{item.points} pts</span>}
+          {item.priority && <span className={`qa-chip qa-chip--${item.priority}`}>{item.priority}</span>}
+          {item.sprint && <span className="qa-chip qa-chip--sprint" title={`Sprint (${item.sprint.status})`}>{item.sprint.name}</span>}
+        </div>
+      </header>
+      <div className="qa-card-meta">
+        <span>{item.assignees.length ? item.assignees.map((n, i) => <span key={n}>{i > 0 && ', '}<PersonLink name={n} /></span>) : 'Unassigned'}</span>
+        {item.updatedAt && <span>· updated {ago(item.updatedAt)}</span>}
+      </div>
+      {item.story && (
+        <div className="qa-card-meta qa-sub-story">
+          <span>Story:</span>
+          <button type="button" className="qa-card-name qa-sub-story-link" onClick={() => open(item.story.id)}>
+            {taskId(item.story, prefix) && <span className="qa-card-id">{taskId(item.story, prefix)}</span>} {item.story.title}
+          </button>
+        </div>
+      )}
+      <div className="qa-card-actions">
+        <button className="btn-ghost" onClick={() => open(item.id)}>Open card</button>
+      </div>
+    </article>
+  )
+}
+
 export default function ProjectQa({ currentUser }) {
   const router = useRouter()
-  const { slug, tab: tabParam, sort: sortParam } = router.query
-  const tab = TABS.some(t => t.key === tabParam) ? tabParam : 'review'
+  const { slug, tab: tabParam, sort: sortParam, view: viewParam } = router.query
+  const subView = viewParam === 'subtasks'
+  const storyTab = TABS.some(t => t.key === tabParam) ? tabParam : 'review'
+  const tab = subView ? 'subtasks' : storyTab
   const sort = SORTS.some(s => s.key === sortParam) ? sortParam : ''
   const [project, setProject] = useState(null)
   const [data, setData] = useState(null)
@@ -416,6 +465,8 @@ export default function ProjectQa({ currentUser }) {
   const [query, setQuery] = useState('')
   const [person, setPerson] = useState('')
   const [flash, setFlash] = useState('')
+  const columns = useColumns(slug)
+  const [limit, setLimit] = useState(PAGE)
 
   const load = useCallback(() => {
     if (!slug) return Promise.resolve()
@@ -428,6 +479,7 @@ export default function ProjectQa({ currentUser }) {
       .catch(() => setError('Could not load the QA board.'))
   }, [slug])
   useEffect(() => { load() }, [load])
+  const [peek, openTask] = useTaskPeek(load)
   // A card moved anywhere else (board, list, sprint) can enter or leave review.
   useEffect(() => onSync(item => { if (item.optimistic?.entity === 'task') load() }), [load])
 
@@ -436,15 +488,17 @@ export default function ProjectQa({ currentUser }) {
     apiFetch(`/api/projects/${slug}`).then(r => (r.ok ? r.json() : null)).then(p => { if (p) setProject(p) }).catch(() => {})
   }, [router.isReady, slug])
 
-  function qaUrl(nextTab, nextSort) {
+  function qaUrl(nextTab, nextSort, nextSub = subView) {
     const q = new URLSearchParams()
+    if (nextSub) q.set('view', 'subtasks')
     if (nextTab !== 'review') q.set('tab', nextTab)
     if (nextSort) q.set('sort', nextSort)
     const s = q.toString()
     return `/projects/${slug}/qa${s ? `?${s}` : ''}`
   }
   function go(next) { router.push(qaUrl(next, sort)) }
-  function setSort(next) { router.replace(qaUrl(tab, next)) }
+  function setSort(next) { router.replace(qaUrl(storyTab, next)) }
+  function setView(sub) { if (sub !== subView) { setQuery(''); router.push(qaUrl(storyTab, sort, sub)) } }
 
   function onDone(result) {
     load()
@@ -464,14 +518,18 @@ export default function ProjectQa({ currentUser }) {
   const list = (data && data[tab]) || []
   const people = useMemo(() => {
     const s = new Set()
-    for (const k of ['review', 'devPassed', 'rework', 'passed']) for (const i of (data?.[k] || [])) i.assignees.forEach(a => s.add(a))
+    for (const k of subView ? ['subtasks'] : ['review', 'devPassed', 'rework', 'passed']) for (const i of (data?.[k] || [])) i.assignees.forEach(a => s.add(a))
     return [...s].sort()
-  }, [data])
+  }, [data, subView])
+  // A person picked in one view may not exist in the other.
+  useEffect(() => { if (person && data && !people.includes(person)) setPerson('') }, [people, person, data])
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase()
     return sortItems(list.filter(i => (!person || i.assignees.includes(person))
-      && (!q || i.title.toLowerCase().includes(q) || String(i.seq ?? '').includes(q) || (i.description || '').toLowerCase().includes(q))), sort, tab)
+      && (!q || i.title.toLowerCase().includes(q) || String(i.seq ?? '').includes(q) || (i.description || '').toLowerCase().includes(q)
+        || (i.story?.title || '').toLowerCase().includes(q))), sort, tab)
   }, [list, query, person, sort, tab])
+  useEffect(() => { setLimit(PAGE) }, [tab, query, person, sort])
 
   return (
     <>
@@ -479,17 +537,29 @@ export default function ProjectQa({ currentUser }) {
       <main className="page page--full">
         <PageHeader
           title="QA Review"
-          subtitle="Stories devs moved to QA Review. Dev pass marks one passed on the dev environment; Pass QA moves it to Done; Send back lands it in the Rework column of the current sprint."
+          subtitle={subView
+            ? 'Sub-tasks devs marked In review. Open one to check it; the verdict stays on its story.'
+            : 'Stories devs moved to QA Review. Dev pass marks one passed on the dev environment; Pass QA moves it to Done; Send back lands it in the Rework column of the current sprint.'}
+          actions={(
+            <div className="my-view-switch" role="tablist" aria-label="Show">
+              <button role="tab" aria-selected={!subView} className={!subView ? 'is-on' : ''} onClick={() => setView(false)}>
+                User stories{data && <span className="my-view-count">{(data.review || []).length + (data.devPassed || []).length}</span>}
+              </button>
+              <button role="tab" aria-selected={subView} className={subView ? 'is-on' : ''} onClick={() => setView(true)}>
+                Sub-tasks{data && <span className="my-view-count">{(data.subtasks || []).length}</span>}
+              </button>
+            </div>
+          )}
         />
 
-        <div className="epic-filters" role="tablist">
+        {!subView && <div className="epic-filters" role="tablist">
           {TABS.map(t => (
             <button key={t.key} role="tab" aria-selected={tab === t.key} className={`epic-filter${tab === t.key ? ' is-on' : ''}`} onClick={() => go(t.key)}>
               {t.label}
               {data && <span className="epic-filter-count">{(data[t.key] || []).length}</span>}
             </button>
           ))}
-        </div>
+        </div>}
 
         {forbidden && <div className="section-card epic-empty">You don't have access to tasks in this project.</div>}
         {error && <div className="kanban-col-error">{error}</div>}
@@ -512,7 +582,7 @@ export default function ProjectQa({ currentUser }) {
           <>
             {(list.length > 0) && (
               <div className="qa-toolbar">
-                <input className="form-input" placeholder="Search stories…" value={query} onChange={e => setQuery(e.target.value)} />
+                <input className="form-input" placeholder={subView ? 'Search sub-tasks…' : 'Search stories…'} value={query} onChange={e => setQuery(e.target.value)} />
                 {people.length > 0 && (
                   <select className="form-input" value={person} onChange={e => setPerson(e.target.value)} aria-label="Filter by person">
                     <option value="">Everyone</option>
@@ -531,6 +601,7 @@ export default function ProjectQa({ currentUser }) {
               <div className="section-card epic-empty">
                 {list.length
                   ? 'Nothing matches that filter.'
+                  : tab === 'subtasks' ? 'No sub-task is in review. One shows up here when its status is set to In review.'
                   : tab === 'review' ? 'Nothing is waiting for QA. A story shows up here when it is moved to QA Review.'
                     : tab === 'devPassed' ? 'Nothing has passed on the dev environment yet. Dev pass a story under Waiting for QA and it moves here.'
                     : tab === 'rework' ? 'Nothing has been sent back.'
@@ -538,7 +609,9 @@ export default function ProjectQa({ currentUser }) {
               </div>
             ) : (
               <div className="qa-list">
-                {shown.map(item => (
+                {subView ? shown.slice(0, limit).map(item => (
+                  <SubtaskQaCard key={`${item.version || ''}:${item.id}`} item={item} slug={slug} prefix={project?.taskPrefix || ''} columns={columns} openTask={openTask} />
+                )) : shown.slice(0, limit).map(item => (
                   <QaCard
                     key={`${item.version || ''}:${item.id}`}
                     item={item}
@@ -551,11 +624,15 @@ export default function ProjectQa({ currentUser }) {
                     onChanged={load}
                   />
                 ))}
+                {shown.length > limit && (
+                  <button className="btn-ghost" onClick={() => setLimit(l => l + PAGE)}>Show more ({shown.length - limit} left)</button>
+                )}
               </div>
             )}
           </>
         )}
       </main>
+      {peek}
     </>
   )
 }

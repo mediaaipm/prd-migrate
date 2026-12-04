@@ -7234,6 +7234,31 @@ html[data-mode="dark"] .task-assignee-avatar { filter: brightness(1.55) saturate
   .my-due { grid-row: 2; }
   .my-priority, .my-pts { display: none; }
 }
+/* My tasks — board layout (components/MyTasksBoard.js) */
+.my-board { display: grid; grid-template-columns: repeat(4, minmax(240px, 1fr)); gap: 12px; margin-top: 16px; overflow-x: auto; align-items: start; }
+.my-board-col { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; min-height: 120px; transition: background .12s, border-color .12s, opacity .12s; }
+.my-board-col.is-target { border-style: dashed; border-color: var(--accent); }
+.my-board-col.is-over { background: var(--hover); }
+.my-board-col.is-closed { opacity: .55; }
+.my-board-head { margin: 2px 2px 8px; }
+.my-board-note { margin-left: auto; font-weight: 400; text-transform: none; letter-spacing: 0; }
+.my-board-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.my-board-empty { font-size: 12.5px; color: var(--muted); padding: 8px 4px; }
+.my-board-error { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }
+.my-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; cursor: grab; display: flex; flex-direction: column; gap: 4px; }
+.my-card:hover { border-color: var(--muted); }
+.my-card.is-dragging { opacity: .4; }
+.my-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.my-card-title { font-size: 13.5px; font-weight: 500; color: var(--text); text-decoration: none; overflow-wrap: anywhere; line-height: 1.35; }
+.my-card-title:hover { text-decoration: underline; }
+.my-card-story { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.my-card-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--muted); }
+.my-card-meta .my-priority, .my-card-meta .my-pts, .my-card-meta .my-due { font-size: 12px; text-align: left; }
+.my-card-people { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 640px) {
+  .my-board { grid-template-columns: repeat(4, 82vw); scroll-snap-type: x mandatory; }
+  .my-board-col { scroll-snap-align: start; }
+}
 .my-progress { margin-top: 16px; }
 .my-progress-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .my-progress-head .my-group-head { margin: 0; }
@@ -7474,6 +7499,8 @@ button.qa-card-name { background: none; border: none; padding: 0; text-align: le
 .qa-modal-subs li.is-done .qa-modal-sub-title { color: var(--muted); text-decoration: line-through; }
 .qa-modal-sub-who { font-size: 12px; color: var(--muted); flex-shrink: 0; }
 .qa-modal-sub-status { flex-shrink: 0; font-size: 11px; font-weight: 500; padding: 1px 8px; border-radius: 999px; }
+.qa-sub-story { align-items: center; }
+.qa-sub-story-link { font-size: 12px; font-weight: 500; color: var(--text); display: inline-flex; gap: 6px; align-items: center; }
 .qa-modal-sub-status--todo { background: var(--tint-slate-bg); color: var(--tint-slate-fg); }
 .qa-modal-sub-status--doing { background: var(--tint-blue-bg); color: var(--tint-blue-fg); }
 .qa-modal-sub-status--done { background: var(--tint-green-bg); color: var(--tint-green-fg); }

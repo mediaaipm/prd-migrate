@@ -10,11 +10,19 @@ import { DEFAULT_COLUMNS, labelForStatus } from '../lib/kanban-columns'
 import { useTaskPeek, usePeekOpen, peekClick, PeekContext } from '../components/TaskPeekModal'
 import AddTaskModal from '../components/AddTaskModal'
 import { roleLabel } from '../lib/roles'
+import dynamic from 'next/dynamic'
+
+// Board layout (`?layout=board`) — loaded only when picked.
+const MyTasksBoard = dynamic(() => import('../components/MyTasksBoard'), { ssr: false, loading: () => <div className="section-card epic-empty">Loading…</div> })
 
 // My tasks — everything assigned to the signed-in account, across every project it can
 // see (GET /api/my-tasks). Open work is grouped by when it is due; Done shows the last
 // 30 days. A row opens the task in its project. Tabs split open work by phase
 // (`phaseOf`): In progress (default), To do, In review, plus Done and All open.
+//
+// Layout (`?layout=board`): the same tasks as a board — To do / In progress / In review /
+// Done columns (components/MyTasksBoard.js); drag a card to change its status. The status
+// tabs are the columns there, so they hide; search and filters still apply.
 //
 // My team (`?view=team`, shown to anyone with people reporting to them — lib/team.js):
 // the same lists for the whole team, grouped by person, limited to projects the lead
@@ -227,6 +235,7 @@ export default function MyTasks({ currentUser }) {
   const router = useRouter()
   const tab = TAB_KEYS.includes(router.query.tab) ? router.query.tab : 'progress'
   const view = router.query.view === 'team' ? 'team' : 'mine'
+  const board = router.query.layout === 'board'
   const [loaded, setData] = useState(null)
   // A reply for the other view (in flight when Mine ↔ My team switched) is never shown:
   // until the right one arrives, the page says Loading.
@@ -290,15 +299,21 @@ export default function MyTasks({ currentUser }) {
 
   // Typing stays responsive: the list filters on a deferred copy of the query.
   const dq = useDeferredValue(q)
-  const items = useMemo(() => {
+  const keep = useMemo(() => {
     const term = dq.trim().toLowerCase()
-    const source = tab === 'done' ? data?.done : (data?.open || []).filter(i => tab === 'open' || phaseOf(i.status) === tab)
-    return (source || []).filter(i =>
+    return i =>
       (!project || i.project === project) &&
       (!person || i.assignees.includes(person)) &&
       (!isTeam || !lead || i.assignees.some(a => shown.has(a))) &&
-      (!term || i.title.toLowerCase().includes(term) || (i.story?.title || '').toLowerCase().includes(term)))
-  }, [data, tab, dq, project, person, isTeam, lead, shown])
+      (!term || i.title.toLowerCase().includes(term) || (i.story?.title || '').toLowerCase().includes(term))
+  }, [dq, project, person, isTeam, lead, shown])
+  const items = useMemo(() => {
+    if (board) return []
+    const source = tab === 'done' ? data?.done : (data?.open || []).filter(i => tab === 'open' || phaseOf(i.status) === tab)
+    return (source || []).filter(keep)
+  }, [data, tab, keep, board])
+  const boardOpen = useMemo(() => (board ? (data?.open || []).filter(keep) : []), [board, data, keep])
+  const boardDone = useMemo(() => (board ? (data?.done || []).filter(keep) : []), [board, data, keep])
 
   const groups = useMemo(() => {
     if (isTeam) {
@@ -342,6 +357,7 @@ export default function MyTasks({ currentUser }) {
   function go(next) {
     const qs = new URLSearchParams()
     if ((next.view ?? view) === 'team') qs.set('view', 'team')
+    if (next.board ?? board) qs.set('layout', 'board')
     const t = next.tab ?? tab
     if (t !== 'progress') qs.set('tab', t)
     const s = qs.toString()
@@ -414,15 +430,19 @@ export default function MyTasks({ currentUser }) {
         )}
 
         <div className="my-toolbar">
-          <div className="epic-filters my-tabs" role="tablist" aria-label="Status">
+          {board ? <span /> : <div className="epic-filters my-tabs" role="tablist" aria-label="Status">
             {TABS.map(t => (
               <button key={t.key} role="tab" aria-selected={tab === t.key} className={`epic-filter${tab === t.key ? ' is-on' : ''}`} onClick={() => go({ tab: t.key })}>
                 {t.label}
                 {counts && <span className="epic-filter-count">{counts[t.key]}</span>}
               </button>
             ))}
-          </div>
+          </div>}
           <div className="my-filters">
+            <div className="my-view-switch" role="tablist" aria-label="Layout">
+              <button role="tab" aria-selected={!board} className={!board ? 'is-on' : ''} onClick={() => go({ board: false })}>List</button>
+              <button role="tab" aria-selected={board} className={board ? 'is-on' : ''} onClick={() => go({ board: true })}>Board</button>
+            </div>
             <input className="my-search" type="search" placeholder="Search tasks" value={q} onChange={e => setQ(e.target.value)} aria-label="Search tasks" />
             {isTeam && leads.length > 1 && (
               <select className="my-project-select" value={lead} onChange={e => { setLead(e.target.value); setPerson('') }} aria-label="Team">
@@ -450,13 +470,27 @@ export default function MyTasks({ currentUser }) {
         {data && view === 'team' && !hasTeam && (
           <div className="section-card epic-empty">{currentUser?.role === 'manager' ? 'No teams are set up yet.' : 'Nobody reports to you yet.'} An admin or manager sets each person's team lead under Admin → Users.</div>
         )}
-        {data && (view === 'mine' || hasTeam) && groups.length === 0 && (
+        {data && board && (view === 'mine' || hasTeam) && (
+          <MyTasksBoard
+            open={boardOpen}
+            done={boardDone}
+            projects={projects}
+            today={today}
+            currentUser={currentUser}
+            showPeople={isTeam}
+            phaseOf={phaseOf}
+            byDue={byDue}
+            dueOf={parseDue}
+            onChanged={load}
+          />
+        )}
+        {data && !board && (view === 'mine' || hasTeam) && groups.length === 0 && (
           <div className="section-card epic-empty">
             {q || project || person ? <>No tasks match. <button type="button" className="btn-ghost btn-sm" onClick={() => { setQ(''); setProject(''); setPerson(''); setLead('') }}>Clear filters</button></> : tab === 'done' ? 'Nothing finished recently.' : view === 'team' ? `Your team: ${EMPTY[tab].charAt(0).toLowerCase()}${EMPTY[tab].slice(1)}` : EMPTY[tab]}
           </div>
         )}
 
-        {groups.map(g => (
+        {!board && groups.map(g => (
           <section key={g.key} className={`my-group my-group--${g.member ? 'person' : g.key}`}>
             {g.member ? (
               <h2 className="my-group-head my-person-head">
