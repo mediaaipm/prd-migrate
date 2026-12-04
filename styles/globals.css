@@ -7287,6 +7287,18 @@ html[data-mode="dark"] .task-assignee-avatar { filter: brightness(1.55) saturate
 .tok-snippet { margin-top: 12px; }
 .tok-snippet-head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 500; color: var(--text); margin-bottom: 4px; }
 .tok-pre { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tok-kind { margin-left: 8px; font-size: 11px; font-weight: 500; padding: 1px 6px; border-radius: 999px; background: var(--tint-blue-bg); color: var(--tint-blue-fg); }
+.tok-warn { padding: 8px 10px; border-radius: 8px; background: var(--tint-amber-bg); color: var(--tint-amber-fg); }
+.tok-steps { margin: 10px 0 0; padding-left: 18px; font-size: 13px; color: var(--text); display: grid; gap: 6px; }
+.tok-steps code, .tok-note code { font-size: 12px; overflow-wrap: anywhere; }
+/* OAuth consent (views/oauth/authorize.js) */
+.oauth-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.oauth-card { width: 100%; max-width: 440px; padding: 24px; }
+.oauth-card h1 { font-size: 18px; font-weight: 600; margin: 0 0 6px; color: var(--text); }
+.oauth-card p { font-size: 13.5px; color: var(--muted); margin: 8px 0 0; }
+.oauth-card p strong { color: var(--text); }
+.oauth-list { margin: 12px 0 0; padding-left: 18px; font-size: 13.5px; color: var(--text); display: grid; gap: 4px; }
+.oauth-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
 .my-progress { margin-top: 16px; }
 .my-progress-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .my-progress-head .my-group-head { margin: 0; }

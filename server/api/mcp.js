@@ -1,11 +1,14 @@
 const { verifyToken, overRateLimit, bearerOf, RATE_PER_MINUTE } = require('../../lib/api-tokens')
+const { originOf } = require('../../lib/oauth')
 import { listTools, callTool } from '../mcp/tools.js'
 
 // POST /api/mcp — the task manager as an MCP server (Streamable HTTP, stateless,
 // JSON responses; JSON-RPC 2.0). Tools: server/mcp/tools.js.
 //
 // Auth: `Authorization: Bearer ptm_…` — a personal API token (lib/api-tokens.js,
-// created at /settings/tokens). This is the ONLY route that accepts a token; the
+// created at /settings/tokens) or an OAuth access token (lib/oauth.js: the connector
+// sign-in, each person approves for their own account). A 401 points the client at
+// the OAuth discovery document. This is the ONLY route that accepts a token; the
 // browser cookie is ignored here, so a page in someone's browser cannot drive it.
 // The token's account is re-read on every request (deleted account, password change,
 // expiry, revocation → 401) and each tool runs the app's own handlers as that account.
@@ -64,8 +67,9 @@ export default async function handler(req, res) {
 
   const auth = await verifyToken(bearerOf(req))
   if (!auth) {
-    res.setHeader('WWW-Authenticate', 'Bearer realm="task-manager", error="invalid_token"')
-    return res.status(401).json(rpcError(null, -32001, 'Missing, expired or revoked API token. Create one in the app under your account menu → API tokens.'))
+    const meta = `${originOf(req)}/.well-known/oauth-protected-resource/api/mcp`
+    res.setHeader('WWW-Authenticate', `Bearer realm="task-manager", resource_metadata="${meta}"${bearerOf(req) ? ', error="invalid_token"' : ''}`)
+    return res.status(401).json(rpcError(null, -32001, 'Missing, expired or revoked API token. Connect again (you will be asked to sign in), or create a token in the app under your account menu → API tokens.'))
   }
   if (await overRateLimit(auth.tokenId)) {
     res.setHeader('Retry-After', '60')

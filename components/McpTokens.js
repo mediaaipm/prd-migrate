@@ -7,6 +7,8 @@ import { apiFetch } from '../lib/api-fetch'
 // account with its current permissions and is shown once. Rendered on the MCP page
 // (views/settings/tokens.js) and on the signed-in person's own profile
 // (views/people/[name].js); `compact` drops the long setup block there.
+// The list also holds connector sign-ins (OAuth, lib/oauth.js) — kind 'oauth' —
+// which the person revokes the same way.
 function when(iso) {
   if (!iso) return '—'
   const d = new Date(iso)
@@ -97,7 +99,7 @@ export default function McpTokens({ compact = false }) {
                 <tbody>
                   {data.tokens.map(t => (
                     <tr key={t.id} className={t.expired ? 'is-expired' : ''}>
-                      <td>{t.label}</td>
+                      <td>{t.label}{t.kind === 'oauth' && <span className="tok-kind">Connected app</span>}</td>
                       <td>{when(t.createdAt)}</td>
                       <td>{t.expired ? 'Expired' : when(t.expiresAt)}</td>
                       <td>{t.lastUsedAt ? when(t.lastUsedAt) : 'Never'}</td>
@@ -107,12 +109,24 @@ export default function McpTokens({ compact = false }) {
                 </tbody>
               </table>
             )}
-            <p className="tok-note">Up to {data.max} tokens. A token stops working when it expires, when you revoke it, or when your password changes. Treat it like a password.</p>
+            <p className="tok-note">Up to {data.max} tokens and connected apps. A token stops working when it expires, when you revoke it, or when your password changes. Treat it like a password.</p>
           </section>
         )}
 
         <section className="section-card tok-card">
-          <h2 className="tok-h">Connect</h2>
+          <h2 className="tok-h">Connect with sign-in (recommended)</h2>
+          <p className="tok-note">Server URL: <code>{url}</code> <Copy text={url} label="Copy URL" /></p>
+          <ul className="tok-steps">
+            <li><strong>claude.ai / Claude Desktop</strong> — Settings → Connectors → Add custom connector → paste the URL. On a Team or Enterprise plan an owner adds it once for everyone.</li>
+            <li><strong>Then each person clicks Connect</strong> and signs in to the task manager with their own account. Claude then acts as that person, with their permissions — never as whoever added the connector.</li>
+            <li><strong>Claude Code</strong> — <code>claude mcp add --transport http task-manager {url}</code>, then run <code>/mcp</code> and choose Authenticate.</li>
+          </ul>
+          <p className="tok-note">Connected apps appear in the list above; revoke one to disconnect it.</p>
+        </section>
+
+        <section className="section-card tok-card">
+          <h2 className="tok-h">Connect with a token</h2>
+          <p className="tok-note tok-warn">A token is you. Use it only in a tool on your own machine — never in a connector or config other people use.</p>
           <p className="tok-note">Server URL: <code>{url}</code> · Streamable HTTP · header <code>Authorization: Bearer &lt;token&gt;</code>{fresh ? '' : ' — create a token above and these fill in with it'}.</p>
           {compact && !fresh ? (
             <p className="tok-note"><Link href="/settings/tokens">Setup for Claude Code, Cursor and Claude Desktop →</Link></p>

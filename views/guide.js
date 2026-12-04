@@ -314,14 +314,16 @@ export default function Guide({ currentUser }) {
 
             <Section s={sec('mcp')} hidden={hidden}>
               <p>Connect an AI assistant — Claude Code, Cursor, Claude Desktop — to the task manager, so you can ask it things like “what is on my plate this sprint?”, “add a sub-task under ENG-123”, or “summarise the QA queue”.</p>
+              <p><strong>Recommended — sign in (claude.ai, Claude Desktop, Claude Code):</strong></p>
               <ol>
-                <li>Your own profile (account menu → <em>My performance</em>) or account menu → <strong>API tokens (MCP)</strong> → <em>Create token</em>. Copy it — it is shown once.</li>
-                <li>Copy the setup for your assistant from the same page (the server URL is <code>/api/mcp</code> on this site, with the token as <code>Authorization: Bearer …</code>).</li>
+                <li>Add a custom connector with the server URL <code>/api/mcp</code> on this site (Settings → Connectors → Add custom connector). On a Claude Team or Enterprise plan an owner adds it once for the whole team. Claude Code: <code>claude mcp add --transport http task-manager &lt;URL&gt;</code>, then <code>/mcp</code> → Authenticate.</li>
+                <li>Each person clicks <em>Connect</em>, signs in to the task manager with their <strong>own</strong> account and clicks <em>Allow</em>. Claude then acts as that person — never as whoever added the connector.</li>
               </ol>
+              <p><strong>Or a token (tools on your own machine, e.g. Cursor):</strong> account menu → <strong>API tokens (MCP)</strong> → <em>Create token</em>, copy it (shown once) and the setup snippet from the same page. Never put your token in a connector or config other people use — anyone using it acts as you.</p>
               <ul>
                 <li>The assistant works <strong>as you</strong>, with your permissions — the same rules as the app (a dev cannot add a story, QA verdicts need QA rights, and so on). Changes show in history and notifications under your name.</li>
                 <li>It can read projects, tasks, My tasks, sprints, epics, the QA board, Insights, teams and people, and create and edit tasks, change status, comment, tick acceptance criteria, give QA verdicts, link epics and plan sprints. It cannot delete anything or change admin settings.</li>
-                <li>A token stops working when it expires (7 days to a year), when you revoke it, or when your password changes. Up to 10 per person. Treat it like a password.</li>
+                <li>Connected apps and tokens are listed on your profile and under API tokens (MCP); <em>Revoke</em> disconnects one at once. A password change disconnects all of them. A token also expires (7 days to a year); a connected app stays signed in while it is used at least once a month. Up to 10 per person.</li>
               </ul>
             </Section>
 

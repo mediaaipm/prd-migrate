@@ -9,7 +9,7 @@ export default function ApiTokens() {
     <>
       <Nav />
       <main className="page">
-        <PageHeader title="MCP — connect an AI assistant" subtitle="Create an API token, then add the task manager to Claude Code, Cursor or Claude Desktop. The assistant works as you, with your permissions." />
+        <PageHeader title="MCP — connect an AI assistant" subtitle="Connect Claude (each person signs in with their own account) or create a personal token. The assistant works as you, with your permissions." />
         <McpTokens />
       </main>
     </>
