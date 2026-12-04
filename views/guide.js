@@ -4,7 +4,7 @@ import {
   UserCheck,
   Users,
   Compass, FolderKanban, ListTree, KanbanSquare, Inbox, Timer, Hash, Layers, FileText,
-  BarChart3, Bell, ShieldCheck, Settings, HelpCircle, Search, ArrowUp, ArrowRight, X, ClipboardCheck,
+  BarChart3, Bell, ShieldCheck, Settings, HelpCircle, Search, ArrowUp, ArrowRight, X, ClipboardCheck, Bot,
 } from 'lucide-react'
 import Nav from '../components/Nav'
 import { isSuperAdmin, isNestingCapped } from '../lib/client-permissions'
@@ -32,6 +32,7 @@ const SECTIONS = [
   { id: 'versions', title: 'Project Version', icon: FileText },
   { id: 'insights', title: 'Insights', icon: BarChart3 },
   { id: 'notifications', title: 'Notifications and saving', icon: Bell },
+  { id: 'mcp', title: 'AI assistants (MCP)', icon: Bot },
   { id: 'roles', title: 'Who can do what', icon: ShieldCheck },
   { id: 'admin', title: 'For admins', icon: Settings, admin: true },
   { id: 'faq', title: 'Common questions', icon: HelpCircle },
@@ -308,6 +309,19 @@ export default function Guide({ currentUser }) {
                 <li>The bell shows when you are assigned, mentioned, or a task you are on changes or is running late. Click one to jump to the task.</li>
                 <li>Changes show on screen immediately and save in the background. The sync indicator tells you if anything is still saving — wait for it before closing the tab or signing out.</li>
                 <li>If you are offline or the server is busy, your changes wait and send themselves when it is back.</li>
+              </ul>
+            </Section>
+
+            <Section s={sec('mcp')} hidden={hidden}>
+              <p>Connect an AI assistant — Claude Code, Cursor, Claude Desktop — to the task manager, so you can ask it things like “what is on my plate this sprint?”, “add a sub-task under ENG-123”, or “summarise the QA queue”.</p>
+              <ol>
+                <li>Your own profile (account menu → <em>My performance</em>) or account menu → <strong>API tokens (MCP)</strong> → <em>Create token</em>. Copy it — it is shown once.</li>
+                <li>Copy the setup for your assistant from the same page (the server URL is <code>/api/mcp</code> on this site, with the token as <code>Authorization: Bearer …</code>).</li>
+              </ol>
+              <ul>
+                <li>The assistant works <strong>as you</strong>, with your permissions — the same rules as the app (a dev cannot add a story, QA verdicts need QA rights, and so on). Changes show in history and notifications under your name.</li>
+                <li>It can read projects, tasks, My tasks, sprints, epics, the QA board, Insights, teams and people, and create and edit tasks, change status, comment, tick acceptance criteria, give QA verdicts, link epics and plan sprints. It cannot delete anything or change admin settings.</li>
+                <li>A token stops working when it expires (7 days to a year), when you revoke it, or when your password changes. Up to 10 per person. Treat it like a password.</li>
               </ul>
             </Section>
 

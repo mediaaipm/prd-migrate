@@ -1,0 +1,523 @@
+// The MCP tools (server/api/mcp.js). Every tool runs the app's own API handlers
+// in-process as the token's account (runHandler in lib/route-adapter.js), so the
+// permission checks, the status blocklist, QA rules, cascades, locks, history and
+// audit entries are exactly those of the web app — nothing here decides access.
+//
+// Scope is day-to-day work: read everything the account can see; create and edit
+// tasks, statuses, comments, acceptance ticks, QA verdicts, epic links, sprint
+// planning; mark notifications read. No deletes, no admin (users, roles, groups,
+// columns, policies, snapshots), no sprint start/complete.
+//
+// Tasks are named by their key (ENG-123 — project prefix + seq) or their id; the
+// version a task lives in is found for the caller.
+import { runHandler } from '../../lib/route-adapter'
+import projectsIndex from '../api/projects/index.js'
+import projectOne from '../api/projects/[slug].js'
+import columnsH from '../api/projects/[slug]/columns.js'
+import labelsH from '../api/projects/[slug]/labels.js'
+import categoriesH from '../api/projects/[slug]/categories.js'
+import rootTasks from '../api/projects/[slug]/tasks/index.js'
+import versionTasks from '../api/projects/[slug]/versions/[version]/tasks/index.js'
+import rootTask from '../api/projects/[slug]/tasks/[taskId].js'
+import versionTask from '../api/projects/[slug]/versions/[version]/tasks/[taskId].js'
+import rootHistory from '../api/projects/[slug]/tasks/[taskId]/history.js'
+import versionHistory from '../api/projects/[slug]/versions/[version]/tasks/[taskId]/history.js'
+import myTasksH from '../api/my-tasks.js'
+import qaH from '../api/projects/[slug]/qa.js'
+import sprintH from '../api/projects/[slug]/sprint.js'
+import epicsH from '../api/projects/[slug]/epics/index.js'
+import dashboardH from '../api/projects/[slug]/dashboard.js'
+import teamsH from '../api/teams.js'
+import personH from '../api/people/[name].js'
+import notificationsH from '../api/notifications/index.js'
+import notificationOne from '../api/notifications/[id].js'
+
+class ToolError extends Error {}
+
+const LIMIT_MAX = 200
+const names = list => (Array.isArray(list) ? list : []).map(a => (typeof a === 'object' ? a?.name : a)).filter(Boolean)
+const clip = (s, n) => (typeof s === 'string' && s.length > n ? `${s.slice(0, n)}…` : s || '')
+
+// One tools/call = one context: caches the project list and each project's task index.
+function context(user) {
+  const cache = new Map()
+  async function call(handler, { method = 'GET', query = {}, body } = {}) {
+    const r = await runHandler(handler, { method, query, body, user })
+    if (r.status >= 400) {
+      const msg = (r.json && typeof r.json === 'object' && r.json.error) || (typeof r.json === 'string' && r.json) || `Request failed (${r.status})`
+      throw new ToolError(r.status === 403 ? `Not allowed: ${msg}` : msg)
+    }
+    return r.json
+  }
+  async function once(key, fn) {
+    if (!cache.has(key)) cache.set(key, fn())
+    return cache.get(key)
+  }
+  const projects = () => once('projects', () => call(projectsIndex))
+  async function project(slug) {
+    if (typeof slug !== 'string' || !slug) throw new ToolError('`project` is required (a slug from list_projects).')
+    const list = await projects()
+    const p = list.find(x => x.slug === slug) || list.find(x => (x.name || '').toLowerCase() === slug.toLowerCase())
+    if (!p) throw new ToolError(`No visible project "${slug}". Use list_projects.`)
+    return p
+  }
+  // Every task in the project, every version, slim (the picker shape).
+  const index = slug => once(`idx:${slug}`, () => call(rootTasks, { query: { slug, allVersions: '1', fields: 'picker' } }))
+  const full = slug => once(`full:${slug}`, () => call(rootTasks, { query: { slug, allVersions: '1' } }))
+  function keyOf(p, t) {
+    if (t.seq == null) return t.number ? `#${t.number}` : t.id
+    return p.taskPrefix ? `${p.taskPrefix}-${t.seq}` : `#${t.seq}`
+  }
+  // "ENG-123", "#123", "123" or a task id → { task (slim), version }.
+  async function resolve(slug, ref) {
+    if (ref == null || ref === '') throw new ToolError('`task` is required (key like ENG-123, or a task id).')
+    const p = await project(slug)
+    const list = await index(p.slug)
+    const s = String(ref).trim()
+    let t = list.find(x => x.id === s)
+    if (!t) {
+      const m = /^(?:([A-Za-z][A-Za-z0-9]*)-|#)?(\d+)$/.exec(s)
+      if (m) t = list.find(x => x.seq != null && String(x.seq) === m[2])
+    }
+    if (!t) throw new ToolError(`Task "${s}" not found in ${p.slug}.`)
+    return { p, t, version: t.version || null }
+  }
+  return { call, project, projects, index, full, resolve, keyOf }
+}
+
+const taskHandler = v => (v ? versionTask : rootTask)
+const taskQuery = (slug, t, v) => (v ? { slug, version: v, taskId: t.id } : { slug, taskId: t.id })
+
+function rowOf(ctx, p, t, byId) {
+  const parent = t.parentId && byId ? byId.get(t.parentId) : null
+  return {
+    key: ctx.keyOf(p, t),
+    id: t.id,
+    version: t.version || null,
+    title: t.title,
+    kind: t.parentId ? 'subtask' : 'story',
+    status: t.status,
+    priority: t.priority || null,
+    points: t.points ?? null,
+    assignees: names(t.assignees),
+    dueDate: t.dueDate || null,
+    parent: parent ? { key: ctx.keyOf(p, parent), title: parent.title } : (t.parentId || null),
+    epicId: t.epicId || null,
+  }
+}
+
+async function getTaskFull(ctx, slug, ref) {
+  const { p, t, version } = await ctx.resolve(slug, ref)
+  const task = await ctx.call(taskHandler(version), { query: { ...taskQuery(p.slug, t, version), family: '1' } })
+  return { p, t, version, task }
+}
+
+// ── tool definitions ────────────────────────────────────────────────────────────
+const S = {
+  project: { type: 'string', description: 'Project slug (from list_projects).' },
+  task: { type: 'string', description: 'Task key like ENG-123, or a task id.' },
+  status: { type: 'string', description: 'Status key, e.g. backlog, todo, in-progress, in-review (QA Review), need-rework, blocked, done, obsolete — or a custom column key from get_project. Sub-tasks take only todo, in-progress, in-review, done, obsolete.' },
+  priority: { type: 'string', enum: ['low', 'medium', 'high'] },
+  assignees: { type: 'array', items: { type: 'string' }, description: 'Display names, as shown in the app.' },
+  date: { type: 'string', description: 'YYYY-MM-DD' },
+  points: { type: 'number', description: 'Fibonacci: 1, 2, 3, 5, 8, 13, 21.' },
+}
+
+const TOOLS = [
+  {
+    name: 'whoami',
+    description: 'The account this token signs in as: name and role.',
+    inputSchema: { type: 'object', properties: {} },
+    annotations: { readOnlyHint: true },
+    run: async (_, ctx, user) => ({ name: user.name, username: user.username, role: user.role || 'dev', projects: (await ctx.projects()).length }),
+  },
+  {
+    name: 'list_projects',
+    description: 'Projects this account can see.',
+    inputSchema: { type: 'object', properties: {} },
+    annotations: { readOnlyHint: true },
+    run: async (_, ctx) => (await ctx.projects()).map(p => ({
+      slug: p.slug, name: p.name, status: p.status, priority: p.priority, taskPrefix: p.taskPrefix || '',
+      description: clip(p.description, 300), latestVersion: p.latestVersion || null,
+    })),
+  },
+  {
+    name: 'get_project',
+    description: 'One project: description, versions, board columns (status keys and labels), labels and categories.',
+    inputSchema: { type: 'object', properties: { project: S.project }, required: ['project'] },
+    annotations: { readOnlyHint: true },
+    run: async ({ project }, ctx) => {
+      const p = await ctx.project(project)
+      const soft = h => ctx.call(h, { query: { slug: p.slug } }).catch(() => null)
+      const [rec, columns, labels, categories] = await Promise.all([ctx.call(projectOne, { query: { slug: p.slug } }), soft(columnsH), soft(labelsH), soft(categoriesH)])
+      return {
+        slug: p.slug, name: rec.name, description: rec.description || '', status: rec.status, priority: rec.priority,
+        taskPrefix: rec.taskPrefix || '', members: rec.members || [],
+        versions: (rec.versions || []).map(v => (typeof v === 'object' ? v.version || v.tag || v.id : v)),
+        columns: (Array.isArray(columns) ? columns : columns?.columns || []).map(c => ({ status: c.status, label: c.label })),
+        labels: (Array.isArray(labels) ? labels : labels?.labels || []).map(l => ({ id: l.id, name: l.name })),
+        categories: (Array.isArray(categories) ? categories : categories?.categories || []).map(c => ({ id: c.id, name: c.name })),
+      }
+    },
+  },
+  {
+    name: 'search_tasks',
+    description: 'Find tasks in a project. Filters combine (AND). Archived tasks are skipped; obsolete and done are included unless filtered out.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: S.project,
+        query: { type: 'string', description: 'Words that must all appear in the title (or the key).' },
+        status: { type: 'array', items: { type: 'string' }, description: 'Only these statuses.' },
+        open_only: { type: 'boolean', description: 'Skip done and obsolete.' },
+        kind: { type: 'string', enum: ['story', 'subtask', 'any'] },
+        assignee: { type: 'string', description: 'Display name; "me" = this account.' },
+        parent: { type: 'string', description: 'Only sub-tasks of this story (key or id).' },
+        epic: { type: 'string', description: 'Epic id (from list_epics) — stories in it.' },
+        version: { type: 'string', description: 'Only this PRD version\'s list ("none" = the unversioned list).' },
+        limit: { type: 'number', description: `Default 50, max ${LIMIT_MAX}.` },
+      },
+      required: ['project'],
+    },
+    annotations: { readOnlyHint: true },
+    run: async (a, ctx, user) => {
+      const p = await ctx.project(a.project)
+      const all = (await ctx.full(p.slug)).filter(t => !t.archived)
+      const byId = new Map(all.map(t => [t.id, t]))
+      const words = String(a.query || '').toLowerCase().split(/\s+/).filter(Boolean)
+      const who = a.assignee === 'me' ? user.name : a.assignee
+      const statuses = Array.isArray(a.status) && a.status.length ? new Set(a.status) : null
+      let parentId = null
+      if (a.parent) parentId = (await ctx.resolve(p.slug, a.parent)).t.id
+      const hits = all.filter(t =>
+        (!statuses || statuses.has(t.status)) &&
+        (!a.open_only || (t.status !== 'done' && t.status !== 'obsolete')) &&
+        (!a.kind || a.kind === 'any' || (a.kind === 'story' ? !t.parentId : !!t.parentId)) &&
+        (!who || names(t.assignees).some(n => n.toLowerCase() === String(who).toLowerCase())) &&
+        (!parentId || t.parentId === parentId) &&
+        (!a.epic || t.epicId === a.epic) &&
+        (!a.version || (a.version === 'none' ? !t.version : t.version === a.version)) &&
+        (!words.length || words.every(w => `${ctx.keyOf(p, t)} ${t.title}`.toLowerCase().includes(w))))
+      const limit = Math.min(Math.max(Number(a.limit) || 50, 1), LIMIT_MAX)
+      return { total: hits.length, shown: Math.min(limit, hits.length), tasks: hits.slice(0, limit).map(t => rowOf(ctx, p, t, byId)) }
+    },
+  },
+  {
+    name: 'get_task',
+    description: 'One task in full: description, user story, acceptance criteria (with ids), checklist, recent comments, its story and sub-tasks.',
+    inputSchema: { type: 'object', properties: { project: S.project, task: S.task }, required: ['project', 'task'] },
+    annotations: { readOnlyHint: true },
+    run: async ({ project, task }, ctx) => {
+      const { p, version, task: t } = await getTaskFull(ctx, project, task)
+      const fam = t.family || {}
+      const slim = x => ({ key: ctx.keyOf(p, x), id: x.id, title: x.title, status: x.status, assignees: names(x.assignees) })
+      return {
+        key: ctx.keyOf(p, t), id: t.id, version, title: t.title, kind: t.parentId ? 'subtask' : 'story',
+        status: t.status, priority: t.priority, points: t.points ?? null, assignees: names(t.assignees),
+        startDate: t.startDate || null, dueDate: t.dueDate || null, epicId: t.epicId || null, category: t.category || null,
+        labelIds: t.labelIds || [], description: t.description || '', userStory: t.userStory || null,
+        acceptance: (t.acceptance || []).map(c => ({ id: c.id, text: c.text, done: !!c.done })),
+        checklist: (t.checklist || []).map(c => ({ id: c.id, text: c.text, done: !!c.done })),
+        qa: t.qa ? { state: t.qa.state, rounds: t.qa.rounds || 0, note: t.qa.note || null, devPass: !!t.qa.devPass } : null,
+        comments: (t.updates || []).slice(-20).map(u => ({ author: u.author, at: u.createdAt, text: u.text })),
+        attachments: (t.attachments || []).map(x => x?.name).filter(Boolean),
+        story: (fam.ancestors || []).length ? slim(fam.ancestors[0]) : null,
+        subtasks: (fam.children || []).map(slim),
+      }
+    },
+  },
+  {
+    name: 'create_task',
+    description: 'Create a story, or a sub-task under `parent`. Devs and QA can only add sub-tasks. A new story starts in backlog unless a status is given.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: S.project, title: { type: 'string' }, parent: { type: 'string', description: 'Story key/id — makes this a sub-task.' },
+        version: { type: 'string', description: 'PRD version list for a new story (default: the unversioned list). A sub-task always goes in its story\'s list.' },
+        description: { type: 'string' }, status: S.status, priority: S.priority, assignees: S.assignees,
+        startDate: S.date, dueDate: S.date, points: S.points,
+        labelIds: { type: 'array', items: { type: 'string' }, description: 'Label ids from get_project. Required when the project has labels.' }, category: { type: 'string', description: 'Category id.' },
+        epicId: { type: 'string', description: 'Stories only.' },
+        userStory: { type: 'object', properties: { role: { type: 'string' }, goal: { type: 'string' }, benefit: { type: 'string' } }, description: 'Stories only: As a <role> I want <goal> so that <benefit>.' },
+        acceptance: { type: 'array', items: { type: 'string' }, description: 'Stories only: acceptance criteria.' },
+      },
+      required: ['project', 'title'],
+    },
+    run: async (a, ctx) => {
+      const p = await ctx.project(a.project)
+      let version = a.version && a.version !== 'none' ? a.version : null
+      let parentId = null
+      if (a.parent) { const r = await ctx.resolve(p.slug, a.parent); parentId = r.t.id; version = r.version }
+      const body = { title: String(a.title || '').trim() }
+      if (!body.title) throw new ToolError('`title` is required.')
+      if (parentId) body.parentId = parentId
+      for (const k of ['description', 'status', 'priority', 'startDate', 'dueDate', 'points', 'category', 'epicId', 'userStory']) if (a[k] != null) body[k] = a[k]
+      if (Array.isArray(a.assignees)) body.assignees = a.assignees
+      if (Array.isArray(a.labelIds)) body.labelIds = a.labelIds
+      if (Array.isArray(a.acceptance)) body.acceptance = a.acceptance.map(text => ({ text: String(text) }))
+      const created = await ctx.call(version ? versionTasks : rootTasks, { method: 'POST', query: version ? { slug: p.slug, version } : { slug: p.slug }, body })
+      const t = created?.task || created
+      return { created: true, key: ctx.keyOf(p, t), id: t.id, version, title: t.title, status: t.status }
+    },
+  },
+  {
+    name: 'update_task',
+    description: 'Edit a task\'s fields. Send only what changes. To change status use set_status; to comment use add_comment.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: S.project, task: S.task, title: { type: 'string' }, description: { type: 'string' },
+        priority: S.priority, assignees: S.assignees, startDate: S.date, dueDate: S.date, points: S.points,
+        labelIds: { type: 'array', items: { type: 'string' } }, category: { type: 'string' },
+        userStory: { type: 'object', properties: { role: { type: 'string' }, goal: { type: 'string' }, benefit: { type: 'string' } } },
+      },
+      required: ['project', 'task'],
+    },
+    run: async (a, ctx) => {
+      const { p, t, version } = await ctx.resolve(a.project, a.task)
+      const body = {}
+      for (const k of ['title', 'description', 'priority', 'startDate', 'dueDate', 'points', 'category', 'userStory']) if (a[k] !== undefined) body[k] = a[k]
+      if (Array.isArray(a.assignees)) body.assignees = a.assignees
+      if (Array.isArray(a.labelIds)) body.labelIds = a.labelIds
+      if (!Object.keys(body).length) throw new ToolError('Nothing to change.')
+      const out = await ctx.call(taskHandler(version), { method: 'PUT', query: taskQuery(p.slug, t, version), body })
+      return { updated: true, key: ctx.keyOf(p, t), changed: Object.keys(body), status: out?.status ?? t.status }
+    },
+  },
+  {
+    name: 'set_status',
+    description: 'Move a task to a status. The app\'s rules apply: moving a story to in-review hands it to QA; Done/Rework on a story are usually QA verdicts (use qa_verdict); a story moved to done or obsolete closes its open sub-tasks.',
+    inputSchema: { type: 'object', properties: { project: S.project, task: S.task, status: S.status }, required: ['project', 'task', 'status'] },
+    run: async ({ project, task, status }, ctx) => {
+      const { p, t, version } = await ctx.resolve(project, task)
+      if (!status) throw new ToolError('`status` is required.')
+      await ctx.call(taskHandler(version), { method: 'PUT', query: taskQuery(p.slug, t, version), body: { status } })
+      return { key: ctx.keyOf(p, t), from: t.status, to: status }
+    },
+  },
+  {
+    name: 'add_comment',
+    description: 'Post a comment on a task (as this account).',
+    inputSchema: { type: 'object', properties: { project: S.project, task: S.task, text: { type: 'string' } }, required: ['project', 'task', 'text'] },
+    run: async ({ project, task, text }, ctx, user) => {
+      const body = String(text || '').trim()
+      if (!body) throw new ToolError('`text` is required.')
+      const { p, t, version, task: full } = await getTaskFull(ctx, project, task)
+      const prev = Array.isArray(full.updates) ? full.updates : []
+      const comment = { id: `upd-${Date.now()}`, text: body.slice(0, 5000), author: user.name, mentions: [], createdAt: new Date().toISOString() }
+      await ctx.call(taskHandler(version), { method: 'PUT', query: taskQuery(p.slug, t, version), body: { updates: [...prev, comment] } })
+      return { commented: true, key: ctx.keyOf(p, t) }
+    },
+  },
+  {
+    name: 'tick_acceptance',
+    description: 'Mark a story\'s acceptance criterion met or unmet. Pick it by `criterion_id` (from get_task) or 1-based `index`.',
+    inputSchema: { type: 'object', properties: { project: S.project, task: S.task, criterion_id: { type: 'string' }, index: { type: 'number' }, done: { type: 'boolean' } }, required: ['project', 'task', 'done'] },
+    run: async (a, ctx) => {
+      const { p, t, version, task: full } = await getTaskFull(ctx, a.project, a.task)
+      const list = Array.isArray(full.acceptance) ? full.acceptance : []
+      const at = a.criterion_id ? list.findIndex(c => c.id === a.criterion_id) : (Number(a.index) || 0) - 1
+      if (at < 0 || at >= list.length) throw new ToolError(`No such criterion. This task has ${list.length}.`)
+      const next = list.map((c, i) => (i === at ? { ...c, done: !!a.done } : c))
+      await ctx.call(taskHandler(version), { method: 'PUT', query: taskQuery(p.slug, t, version), body: { acceptance: next } })
+      return { key: ctx.keyOf(p, t), criterion: list[at].text, done: !!a.done, met: next.filter(c => c.done).length, total: next.length }
+    },
+  },
+  {
+    name: 'link_epic',
+    description: 'Put a story in an epic, or take it out (epic_id null). Stories only.',
+    inputSchema: { type: 'object', properties: { project: S.project, task: S.task, epic_id: { type: ['string', 'null'] } }, required: ['project', 'task', 'epic_id'] },
+    run: async ({ project, task, epic_id }, ctx) => {
+      const { p, t, version } = await ctx.resolve(project, task)
+      if (t.parentId) throw new ToolError('Only stories belong to an epic — a sub-task follows its story.')
+      await ctx.call(taskHandler(version), { method: 'PUT', query: taskQuery(p.slug, t, version), body: { epicId: epic_id || null } })
+      return { key: ctx.keyOf(p, t), epicId: epic_id || null }
+    },
+  },
+  {
+    name: 'task_history',
+    description: 'Change history of a task (who changed what, when).',
+    inputSchema: { type: 'object', properties: { project: S.project, task: S.task, limit: { type: 'number' } }, required: ['project', 'task'] },
+    annotations: { readOnlyHint: true },
+    run: async ({ project, task, limit }, ctx) => {
+      const { p, t, version } = await ctx.resolve(project, task)
+      const h = await ctx.call(version ? versionHistory : rootHistory, { query: taskQuery(p.slug, t, version) })
+      const list = Array.isArray(h) ? h : h?.history || []
+      return list.slice(0, Math.min(Number(limit) || 30, 100)).map(e => ({ at: e.timestamp, by: e.actor?.name || null, action: e.action, changes: (e.changes || []).map(c => `${c.label || c.field}: ${JSON.stringify(c.from)} → ${JSON.stringify(c.to)}`) }))
+    },
+  },
+  {
+    name: 'my_tasks',
+    description: 'Tasks assigned to this account across projects (view "mine"), or to the people who report to it (view "team"). Open work plus done in the last 30 days.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        view: { type: 'string', enum: ['mine', 'team'] },
+        phase: { type: 'string', enum: ['progress', 'todo', 'review', 'done', 'open'], description: 'progress = in progress/blocked/rework; todo = backlog/todo/up-next; review = QA columns; done = last 30 days; open = all open (default).' },
+        project: { type: 'string' }, person: { type: 'string', description: 'Team view: one person.' },
+        limit: { type: 'number' },
+      },
+    },
+    annotations: { readOnlyHint: true },
+    run: async (a, ctx) => {
+      const d = await ctx.call(myTasksH, { query: a.view === 'team' ? { view: 'team' } : {} })
+      const TODO = new Set(['backlog', 'todo', 'up-next']); const REVIEW = new Set(['in-review', 'review', 'qa-ready', 'qa-prod'])
+      const phase = s => (s === 'done' ? 'done' : !s || TODO.has(s) ? 'todo' : REVIEW.has(s) ? 'review' : 'progress')
+      const want = a.phase || 'open'
+      const src = want === 'done' ? d.done : d.open.filter(i => want === 'open' || phase(i.status) === want)
+      const pre = new Map((d.projects || []).map(p => [p.slug, p.prefix]))
+      const hits = src.filter(i => (!a.project || i.project === a.project) && (!a.person || i.assignees.includes(a.person)))
+      const limit = Math.min(Math.max(Number(a.limit) || 100, 1), LIMIT_MAX)
+      return {
+        total: hits.length,
+        team: a.view === 'team' ? (d.team || []).map(m => ({ name: m.name, role: m.role, lead: m.lead })) : undefined,
+        tasks: hits.slice(0, limit).map(i => ({
+          key: i.seq != null && pre.get(i.project) ? `${pre.get(i.project)}-${i.seq}` : i.id, id: i.id, project: i.project, version: i.version || null,
+          title: i.title, kind: i.isStory ? 'story' : 'subtask', status: i.status, priority: i.priority || null, points: i.points ?? null,
+          dueDate: i.dueDate || null, assignees: i.assignees, story: i.story?.title || null, qaNote: i.qaNote || null, doneAt: i.doneAt || undefined,
+        })),
+      }
+    },
+  },
+  {
+    name: 'qa_queue',
+    description: 'The QA board: stories waiting for QA, dev-passed, sent back, passed (14 days), and sub-tasks in review.',
+    inputSchema: { type: 'object', properties: { project: S.project, list: { type: 'string', enum: ['review', 'devPassed', 'rework', 'passed', 'subtasks', 'all'] } }, required: ['project'] },
+    annotations: { readOnlyHint: true },
+    run: async ({ project, list = 'all' }, ctx) => {
+      const p = await ctx.project(project)
+      const d = await ctx.call(qaH, { query: { slug: p.slug } })
+      const card = c => ({ key: ctx.keyOf(p, c), id: c.id, version: c.version || null, title: c.title, status: c.status, assignees: c.assignees, acceptance: `${c.acceptanceMet ?? 0}/${c.acceptanceTotal ?? 0}`, subtasks: c.subtasks ? `${c.subtasks.done}/${c.subtasks.total}` : undefined, rounds: c.qa?.rounds || 0, note: c.qa?.note || undefined, story: c.story?.title })
+      const keys = list === 'all' ? ['review', 'devPassed', 'rework', 'passed', 'subtasks'] : [list]
+      const out = { canReview: !!d.canReview }
+      for (const k of keys) out[k] = (d[k] || []).slice(0, LIMIT_MAX).map(card)
+      if (list === 'all') out.counts = Object.fromEntries(keys.map(k => [k, (d[k] || []).length]))
+      return out
+    },
+  },
+  {
+    name: 'qa_verdict',
+    description: 'QA verdict on a story in QA Review: pass (→ Done, closes open sub-tasks), dev-pass (passed on the dev environment, stays in review), rework (→ Rework with a required note). Needs the qa:review permission.',
+    inputSchema: { type: 'object', properties: { project: S.project, task: S.task, verdict: { type: 'string', enum: ['pass', 'dev-pass', 'rework'] }, note: { type: 'string' }, allow_unmet: { type: 'boolean', description: 'Pass even with unmet acceptance criteria.' } }, required: ['project', 'task', 'verdict'] },
+    run: async (a, ctx) => {
+      const { p, t, version } = await ctx.resolve(a.project, a.task)
+      const r = await ctx.call(qaH, { method: 'POST', query: { slug: p.slug }, body: { taskId: t.id, version, verdict: a.verdict, note: a.note || '', allowUnmet: a.allow_unmet === true } })
+      return { key: ctx.keyOf(p, t), ...r }
+    },
+  },
+  {
+    name: 'list_sprints',
+    description: 'Sprints of a project (planned, active, completed) with their stories.',
+    inputSchema: { type: 'object', properties: { project: S.project, status: { type: 'string', enum: ['planned', 'active', 'completed', 'open', 'all'] } }, required: ['project'] },
+    annotations: { readOnlyHint: true },
+    run: async ({ project, status = 'open' }, ctx) => {
+      const p = await ctx.project(project)
+      const [d, idx] = await Promise.all([ctx.call(sprintH, { query: { slug: p.slug } }), ctx.index(p.slug)])
+      const byId = new Map(idx.map(t => [t.id, t]))
+      const keep = s => status === 'all' || (status === 'open' ? s.status !== 'completed' : s.status === status)
+      return {
+        canManage: !!d.canManage,
+        sprints: (d.sprints || []).filter(keep).map(s => ({
+          id: s.id, name: s.name, status: s.status, startDate: s.startDate, endDate: s.endDate, goal: s.goal || '',
+          stories: (s.storyIds || []).map(id => byId.get(id)).filter(Boolean).map(t => ({ key: ctx.keyOf(p, t), title: t.title, status: t.status, points: t.points ?? null })),
+        })),
+      }
+    },
+  },
+  {
+    name: 'plan_sprint',
+    description: 'Add stories to a sprint or remove them (needs project:update). Sub-tasks ride along with their story.',
+    inputSchema: { type: 'object', properties: { project: S.project, sprint_id: { type: 'string' }, action: { type: 'string', enum: ['add', 'remove'] }, stories: { type: 'array', items: { type: 'string' }, description: 'Story keys or ids.' } }, required: ['project', 'sprint_id', 'action', 'stories'] },
+    run: async (a, ctx) => {
+      const p = await ctx.project(a.project)
+      const ids = []
+      for (const s of a.stories || []) { const r = await ctx.resolve(p.slug, s); if (r.t.parentId) throw new ToolError(`${s} is a sub-task — sprints plan stories.`); ids.push(r.t.id) }
+      if (!ids.length) throw new ToolError('`stories` is empty.')
+      await ctx.call(sprintH, { method: 'PATCH', query: { slug: p.slug, id: a.sprint_id }, body: { action: a.action === 'remove' ? 'removeStories' : 'addStories', storyIds: ids } })
+      return { sprint: a.sprint_id, [a.action === 'remove' ? 'removed' : 'added']: ids.length }
+    },
+  },
+  {
+    name: 'list_epics',
+    description: 'Epics of a project with progress.',
+    inputSchema: { type: 'object', properties: { project: S.project }, required: ['project'] },
+    annotations: { readOnlyHint: true },
+    run: async ({ project }, ctx) => {
+      const p = await ctx.project(project)
+      const d = await ctx.call(epicsH, { query: { slug: p.slug } })
+      return (d.epics || []).map(e => ({ id: e.id, name: e.name, status: e.status, owner: e.owner || null, targetDate: e.targetDate || null, description: clip(e.description, 300), progress: e.progress || undefined }))
+    },
+  },
+  {
+    name: 'project_insights',
+    description: 'Project Insights: progress, sprint, QA, workload and epic numbers (the Insights page data).',
+    inputSchema: { type: 'object', properties: { project: S.project }, required: ['project'] },
+    annotations: { readOnlyHint: true },
+    run: async ({ project }, ctx) => {
+      const p = await ctx.project(project)
+      return ctx.call(dashboardH, { query: { slug: p.slug } })
+    },
+  },
+  {
+    name: 'list_teams',
+    description: 'Teams this account can see (as a lead, manager or admin) with member stats.',
+    inputSchema: { type: 'object', properties: {} },
+    annotations: { readOnlyHint: true },
+    run: async (_, ctx) => ctx.call(teamsH),
+  },
+  {
+    name: 'person_stats',
+    description: 'A person\'s performance page: open/overdue, done in 30 days, on-time rate, QA first pass, cycle time. Self always; others if you lead them or are a manager/admin.',
+    inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'Display name; "me" = this account.' } }, required: ['name'] },
+    annotations: { readOnlyHint: true },
+    run: async ({ name }, ctx, user) => ctx.call(personH, { query: { name: name === 'me' ? user.name : name } }),
+  },
+  {
+    name: 'notifications',
+    description: 'This account\'s notifications, newest first.',
+    inputSchema: { type: 'object', properties: { unread_only: { type: 'boolean' }, limit: { type: 'number' } } },
+    annotations: { readOnlyHint: true },
+    run: async ({ unread_only, limit }, ctx) => {
+      const d = await ctx.call(notificationsH)
+      const list = Array.isArray(d) ? d : d?.notifications || []
+      return list.filter(n => !unread_only || !n.read).slice(0, Math.min(Number(limit) || 30, 100))
+    },
+  },
+  {
+    name: 'mark_notifications_read',
+    description: 'Mark one notification read (id), or all of them (all: true).',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, all: { type: 'boolean' } } },
+    run: async ({ id, all }, ctx) => {
+      if (all) { await ctx.call(notificationsH, { method: 'POST' }); return { read: 'all' } }
+      if (!id) throw new ToolError('Pass `id` or `all: true`.')
+      await ctx.call(notificationOne, { method: 'PATCH', query: { id } })
+      return { read: id }
+    },
+  },
+]
+
+const BY_NAME = new Map(TOOLS.map(t => [t.name, t]))
+
+export function listTools() {
+  return TOOLS.map(({ name, description, inputSchema, annotations }) => ({ name, description, inputSchema, ...(annotations ? { annotations } : {}) }))
+}
+
+export function isWriteTool(name) {
+  const t = BY_NAME.get(name)
+  return !!t && !t.annotations?.readOnlyHint
+}
+
+// → MCP CallToolResult. A refusal from the app is a tool error the model can read,
+// not a protocol error.
+export async function callTool(name, args, user) {
+  const tool = BY_NAME.get(name)
+  if (!tool) return { content: [{ type: 'text', text: `Unknown tool "${name}".` }], isError: true }
+  try {
+    const out = await tool.run(args && typeof args === 'object' ? args : {}, context(user), user)
+    return { content: [{ type: 'text', text: JSON.stringify(out, null, 1) }] }
+  } catch (e) {
+    if (e instanceof ToolError) return { content: [{ type: 'text', text: e.message }], isError: true }
+    console.error('[mcp] tool', name, e)
+    return { content: [{ type: 'text', text: 'The tool failed on the server. Try again; if it keeps failing, report it.' }], isError: true }
+  }
+}

@@ -1,0 +1,85 @@
+const { verifyToken, overRateLimit, bearerOf, RATE_PER_MINUTE } = require('../../lib/api-tokens')
+import { listTools, callTool } from '../mcp/tools.js'
+
+// POST /api/mcp — the task manager as an MCP server (Streamable HTTP, stateless,
+// JSON responses; JSON-RPC 2.0). Tools: server/mcp/tools.js.
+//
+// Auth: `Authorization: Bearer ptm_…` — a personal API token (lib/api-tokens.js,
+// created at /settings/tokens). This is the ONLY route that accepts a token; the
+// browser cookie is ignored here, so a page in someone's browser cannot drive it.
+// The token's account is re-read on every request (deleted account, password change,
+// expiry, revocation → 401) and each tool runs the app's own handlers as that account.
+const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
+const SERVER_INFO = { name: 'task-manager', title: 'Task Manager', version: '1.0.0' }
+const INSTRUCTIONS = [
+  'Task manager: projects → stories (root tasks) → sub-tasks; sprints plan stories; epics group stories; QA reviews stories.',
+  'Start with list_projects. Name tasks by key (e.g. ENG-123) or id. Use get_project for the status keys a project\'s board uses.',
+  'You act as the signed-in person with their permissions: a refusal ("Not allowed: …") is the app\'s rule — report it, do not work around it.',
+  'Devs/QA cannot create stories (only sub-tasks) and usually cannot move a story to Done or Rework — that is a QA verdict.',
+].join('\n')
+
+const rpcError = (id, code, message) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message } })
+const rpcResult = (id, result) => ({ jsonrpc: '2.0', id, result })
+
+async function dispatch(msg, user) {
+  if (!msg || typeof msg !== 'object' || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') {
+    return rpcError(msg?.id, -32600, 'Invalid Request')
+  }
+  const isNotification = !('id' in msg)
+  const { id, method, params } = msg
+  if (isNotification) return null // notifications/initialized, cancelled, … — nothing to answer
+
+  switch (method) {
+    case 'initialize': {
+      const asked = params?.protocolVersion
+      return rpcResult(id, {
+        protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
+        capabilities: { tools: { listChanged: false } },
+        serverInfo: SERVER_INFO,
+        instructions: INSTRUCTIONS,
+      })
+    }
+    case 'ping':
+      return rpcResult(id, {})
+    case 'tools/list':
+      return rpcResult(id, { tools: listTools() })
+    case 'tools/call': {
+      if (!params || typeof params.name !== 'string') return rpcError(id, -32602, 'params.name is required')
+      return rpcResult(id, await callTool(params.name, params.arguments || {}, user))
+    }
+    case 'resources/list':
+      return rpcResult(id, { resources: [] })
+    case 'prompts/list':
+      return rpcResult(id, { prompts: [] })
+    default:
+      return rpcError(id, -32601, `Method not found: ${method}`)
+  }
+}
+
+export default async function handler(req, res) {
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST')
+    return res.status(405).json(rpcError(null, -32000, 'Use POST. This server does not open an SSE stream.'))
+  }
+
+  const auth = await verifyToken(bearerOf(req))
+  if (!auth) {
+    res.setHeader('WWW-Authenticate', 'Bearer realm="task-manager", error="invalid_token"')
+    return res.status(401).json(rpcError(null, -32001, 'Missing, expired or revoked API token. Create one in the app under your account menu → API tokens.'))
+  }
+  if (await overRateLimit(auth.tokenId)) {
+    res.setHeader('Retry-After', '60')
+    return res.status(429).json(rpcError(null, -32002, `Rate limit: ${RATE_PER_MINUTE} requests per minute per token.`))
+  }
+
+  const body = req.body
+  if (typeof body !== 'object' || body === null) return res.status(400).json(rpcError(null, -32700, 'Parse error: send a JSON-RPC message as application/json.'))
+
+  if (Array.isArray(body)) {
+    if (!body.length) return res.status(400).json(rpcError(null, -32600, 'Empty batch'))
+    const out = (await Promise.all(body.slice(0, 20).map(m => dispatch(m, auth.user)))).filter(Boolean)
+    return out.length ? res.status(200).json(out) : res.status(202).end()
+  }
+  const out = await dispatch(body, auth.user)
+  return out ? res.status(200).json(out) : res.status(202).end()
+}

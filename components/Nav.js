@@ -8,7 +8,7 @@ import { isSuperAdmin, canView, hasPerm } from '../lib/client-permissions'
 import { useTheme, THEMES } from '../lib/theme'
 import { enqueue } from '../lib/submit-queue'
 import { useQueueState, LEAVE_WARNING } from '../lib/use-submit-queue'
-import { Bell, BookOpen, Check, ChevronDown, LogOut, Monitor, Palette, Gauge } from 'lucide-react'
+import { Bell, BookOpen, Check, ChevronDown, LogOut, Monitor, Palette, Gauge, KeyRound } from 'lucide-react'
 import { Button } from './ui/button'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from './ui/dropdown-menu'
 import { profileHref } from './PersonLink'
@@ -330,6 +330,9 @@ export default function Nav({ projectName }) {
                 <DropdownMenuSeparator />
                 {currentUser?.name && (
                   <DropdownMenuItem asChild><Link href={profileHref(currentUser.name)}><Gauge />My performance</Link></DropdownMenuItem>
+                )}
+                {currentUser?.name && (
+                  <DropdownMenuItem asChild><Link href="/settings/tokens"><KeyRound />API tokens (MCP)</Link></DropdownMenuItem>
                 )}
                 {isAdminUser && (
                   <DropdownMenuItem asChild><Link href="/admin">Admin</Link></DropdownMenuItem>

@@ -8,6 +8,7 @@ const { renameUser, RenameError } = require('../../../../lib/rename-user')
 const { hashPassword } = require('../../../../lib/password')
 const { removeUserFromAllGroups } = require('../../../../lib/group-store')
 const { allProfiles, brokenLinks } = require('../../../../lib/team')
+const { revokeAllTokens } = require('../../../../lib/api-tokens')
 
 function existingPerms(profile) {
   if (!profile.permissions) return ALL_PERMISSIONS
@@ -24,6 +25,7 @@ export default async function handler(req, res) {
     await getKv().srem('assignees', name)
     await getKv().del(`user:${name}`)
     await removeUserFromAllGroups(name)
+    await revokeAllTokens(name) // already dead (no account), but leave nothing behind
     await logAudit(req, 'delete_admin', 'user', { name })
     return res.status(204).end()
   }
@@ -38,7 +40,8 @@ export default async function handler(req, res) {
       try {
         const result = await renameUser(name, newName)
         target = result.name
-        if (result.renamed) await logAudit(req, 'update_admin', 'user', { name: target, renamedFrom: name })
+        // Tokens name the account; a renamed account starts without any.
+        if (result.renamed) { await revokeAllTokens(name); await logAudit(req, 'update_admin', 'user', { name: target, renamedFrom: name }) }
       } catch (err) {
         if (err instanceof RenameError) return res.status(err.status).json({ error: err.message })
         throw err
