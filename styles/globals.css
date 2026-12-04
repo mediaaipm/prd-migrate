@@ -7235,14 +7235,20 @@ html[data-mode="dark"] .task-assignee-avatar { filter: brightness(1.55) saturate
   .my-priority, .my-pts { display: none; }
 }
 /* My tasks — board layout (components/MyTasksBoard.js) */
-.my-board { display: grid; grid-template-columns: repeat(4, minmax(240px, 1fr)); gap: 12px; margin-top: 16px; overflow-x: auto; align-items: start; }
-.my-board-col { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; min-height: 120px; transition: background .12s, border-color .12s, opacity .12s; }
+.my-board { display: grid; grid-template-columns: repeat(4, minmax(240px, 1fr)); gap: 12px; margin-top: 16px; overflow-x: auto; align-items: start; padding-bottom: 4px; }
+/* Each column scrolls on its own; the header and "Show more" stay put. */
+.my-board-col {
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; min-height: 120px;
+  max-height: max(360px, calc(100vh - 270px)); max-height: max(360px, calc(100dvh - 270px)); display: flex; flex-direction: column;
+  transition: background .12s, border-color .12s, opacity .12s;
+}
+.my-board-col > .my-more { flex-shrink: 0; align-self: flex-start; }
 .my-board-col.is-target { border-style: dashed; border-color: var(--accent); }
 .my-board-col.is-over { background: var(--hover); }
 .my-board-col.is-closed { opacity: .55; }
-.my-board-head { margin: 2px 2px 8px; }
+.my-board-head { margin: 2px 2px 8px; flex-shrink: 0; }
 .my-board-note { margin-left: auto; font-weight: 400; text-transform: none; letter-spacing: 0; }
-.my-board-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.my-board-list { list-style: none; margin: 0 -6px 0 0; padding: 0 6px 2px 0; display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .my-board-empty { font-size: 12.5px; color: var(--muted); padding: 8px 4px; }
 .my-board-error { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }
 .my-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; cursor: grab; display: flex; flex-direction: column; gap: 4px; }
@@ -7257,6 +7263,7 @@ html[data-mode="dark"] .task-assignee-avatar { filter: brightness(1.55) saturate
 .my-card-people { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 640px) {
   .my-board { grid-template-columns: repeat(4, 82vw); scroll-snap-type: x mandatory; }
+  .my-board-col { max-height: calc(100dvh - 140px); }
   .my-board-col { scroll-snap-align: start; }
 }
 .my-progress { margin-top: 16px; }
