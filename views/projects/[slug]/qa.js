@@ -414,10 +414,24 @@ function taskId(item, prefix) {
 }
 
 // One sub-task in In review. Clicking it (or its story) opens the card in place.
-function SubtaskQaCard({ item, slug, prefix, columns, openTask }) {
+function SubtaskQaCard({ item, slug, prefix, columns, openTask, canReview, onChanged }) {
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
   const id = taskId(item, prefix)
   const s = subtaskStatusDisplay(item.status, columns)
   const open = target => openTask({ slug, version: item.version, id: target, prefix })
+  // Status-only PUT; the server lets qa:review close an in-review sub-task.
+  async function markDone() {
+    setBusy(true); setErr('')
+    const url = item.version
+      ? `/api/projects/${slug}/versions/${encodeURIComponent(item.version)}/tasks/${encodeURIComponent(item.id)}`
+      : `/api/projects/${slug}/tasks/${encodeURIComponent(item.id)}`
+    try {
+      const r = await apiFetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'done' }) })
+      if (!r.ok) { setErr((await r.json().catch(() => ({}))).error || 'Could not mark it done.'); setBusy(false); return }
+      onChanged()
+    } catch { setErr('Could not mark it done.'); setBusy(false) }
+  }
   return (
     <article className="qa-card qa-card--subtask">
       <header className="qa-card-head">
@@ -444,8 +458,12 @@ function SubtaskQaCard({ item, slug, prefix, columns, openTask }) {
           </button>
         </div>
       )}
+      {err && <div className="kanban-col-error">{err}</div>}
       <div className="qa-card-actions">
         <button className="btn-ghost" onClick={() => open(item.id)}>Open card</button>
+        {canReview && (
+          <button className="btn-primary" disabled={busy} onClick={markDone}>{busy ? 'Saving…' : 'Mark done'}</button>
+        )}
       </div>
     </article>
   )
@@ -610,7 +628,7 @@ export default function ProjectQa({ currentUser }) {
             ) : (
               <div className="qa-list">
                 {subView ? shown.slice(0, limit).map(item => (
-                  <SubtaskQaCard key={`${item.version || ''}:${item.id}`} item={item} slug={slug} prefix={project?.taskPrefix || ''} columns={columns} openTask={openTask} />
+                  <SubtaskQaCard key={`${item.version || ''}:${item.id}`} item={item} slug={slug} prefix={project?.taskPrefix || ''} columns={columns} openTask={openTask} canReview={!!data.canReview} onChanged={load} />
                 )) : shown.slice(0, limit).map(item => (
                   <QaCard
                     key={`${item.version || ''}:${item.id}`}

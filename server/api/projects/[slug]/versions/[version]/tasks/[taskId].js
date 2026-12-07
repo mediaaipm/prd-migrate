@@ -1,4 +1,5 @@
 const { normRole, restrictedStatusesFor, isQaStatus, subtaskDoneOpen, storyObsoleteBarred } = require('../../../../../../../lib/roles');
+const { subtaskStatus } = require('../../../../../../../lib/subtask-status');
 const { getSessionUser } = require('../../../../../../../lib/session');
 const { getTask, updateTask, deleteTask, reorderTask, moveTask, restorePositions, reorderBoard, listTasks } = require('../../../../../../../lib/task-store');
 const { getTaskWithFamily } = require('../../../../../../../lib/task-family');
@@ -73,6 +74,10 @@ async function route(req, res) {
       allowed = assigneeStatusAllowed(project?.taskAcl, updates.status)
         || (project?.taskAcl?.assigneeCanChangeStatus !== false && subtaskDoneOpen(updates.status, before));
     }
+    // QA closes an in-review sub-task from the QA board (Sub-tasks view): qa:review
+    // alone is enough to move it to Done — status only, sub-tasks only.
+    if (!allowed && statusOnly && updates.status === 'done' && before.parentId
+        && subtaskStatus(before.status) === 'in-review' && await hasPermission(req, 'qa:review', slug)) allowed = true;
     if (!allowed && sharedOnly) allowed = true;
     if (!allowed) return res.status(403).json({ error: 'Permission denied: task:update' });
     const actor = getAuditUser(req)?.name || null;
