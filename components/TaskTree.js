@@ -519,8 +519,8 @@ function TaskNode({ node, apiBase, onRefresh, depth = 0, assignees = [], current
             {hasMeta && (
               <div className="tl-meta">
                 {nodeEpics.map(eid => (
-                  <span key={eid} className="tl-epic" style={{ '--status-color': epicById[eid]?.color || '#94a3b8' }} title="Epic">
-                    {epicById[eid]?.name || 'Unknown epic'}
+                  <span key={eid} className="tl-epic" style={{ '--status-color': epicById[eid]?.color || '#94a3b8' }} title={`Epic: ${epicById[eid]?.name || 'Unknown epic'}`}>
+                    <span className="tl-epic-name">{epicById[eid]?.name || 'Unknown epic'}</span>
                   </span>
                 ))}
                 {effCategory && (

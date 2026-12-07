@@ -149,7 +149,7 @@ export default function Guide({ currentUser }) {
               <p>The app has two bars at the top.</p>
               <ul>
                 <li><strong>Top bar</strong> — this <em>Guide</em>, <em>Projects</em> (the home page), <em>My tasks</em>, <em>Teams</em> (managers and team leads), the theme picker (🎨 — ten light and dark themes, or <em>Match system</em> to follow your device), your notifications and your account menu (sign out, and Admin / Access control if you have them).</li>
-                <li><strong>Project bar</strong> — appears once you open a project. It shows where you are and the project's sections: <em>Tasks, Backlog, Sprints, Epics, Project Version, Insights</em>. You only see the sections you have access to.</li>
+                <li><strong>Project bar</strong> — appears once you open a project. It shows where you are and the project's sections: <em>Tasks, Backlog, Sprints, QA Review, Epics, Project Version, Insights</em>. You only see the sections you have access to.</li>
               </ul>
               <Tip>Every task has a share link (🔗 on its card). Opening it takes the other person straight to that task.</Tip>
             </Section>
@@ -266,7 +266,7 @@ export default function Guide({ currentUser }) {
                 <li><em>Current sprint</em> — the sprint's goal, days left, progress, and its own board.</li>
                 <li><em>Metrics</em> — burndown, velocity and what was carried over, for every sprint.</li>
               </ul>
-              {isAdmin && <Tip>Admins can change all of this in <em>Sprints → ⚙ Cadence</em>: length, start and end day, auto-close, auto-start, always opening the next sprint, and allowing early completion.</Tip>}
+              {isAdmin && <Tip>Admins can change all of this in <em>Sprints → ⚙ Settings</em>: length, start and end day, auto-close, auto-start, always opening the next sprint, and allowing early completion. The same window has <em>Sprint board columns</em>: untick a status to leave its column off the sprint board (a view only — the status can still be set; a hidden column of open work comes back while a sprint story is in it, hidden Done/Obsolete stay hidden).</Tip>}
             </Section>
 
             <Section s={sec('qa')} hidden={hidden}>
@@ -365,7 +365,7 @@ export default function Guide({ currentUser }) {
                 <ul>
                   <li><strong>Admin</strong> (account menu) — users, admins, groups, holidays, snapshots and the audit log. In the Users list, each row has the person's <em>Role</em> (Manager, Team lead, Design lead, Dev, Designer, QA — only admins can make someone a Manager; a super admin can also make someone an Admin or Super admin, or change an admin's role) and <em>Reports to</em> (their team). Sign-in, projects & permissions, rename and remove are in the row's <strong>⋯</strong> menu. Filter by role, or by <em>Can’t sign in</em> to find people with no username or password. Each section has its own link (<code>/admin?tab=audit</code>).</li>
                   {superAdmin && <li><strong>Access control</strong> — what each role may do, globally or per project, and which statuses regular users may not set. Groups bundle permissions and project visibility for many people at once.</li>}
-                  <li><strong>Sprint cadence</strong> — <em>Sprints → ⚙ Cadence</em>.</li>
+                  <li><strong>Sprint cadence and sprint board columns</strong> — <em>Sprints → ⚙ Settings</em>.</li>
                   <li><strong>Board columns and categories</strong> — edited from the board itself (super admin).</li>
                   <li><strong>Snapshots</strong> — take one before a big change; it can be restored from Admin → Snapshots.</li>
                 </ul>

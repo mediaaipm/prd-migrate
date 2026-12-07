@@ -41,18 +41,23 @@ function assigneeNames(task) {
 // Deliberately not KanbanBoard: that board owns column editing, filters, creation and
 // the full card modal, none of which belong inside a sprint banner. Moving a card is
 // the one mutation here; everything else is a click through to the task page.
-export default function SprintBoard({ slug, tasks, allTasks, currentUser, taskAcl, taskPrefix }) {
+export default function SprintBoard({ slug, tasks, allTasks, currentUser, taskAcl, taskPrefix, hiddenStatuses }) {
   const serverColumns = useColumns(slug)
   // A card parked in a status with no column (deleted, or set from another project's
   // layout) would otherwise be invisible — and invisible work in a sprint reads as
   // work that does not exist.
   const columns = useMemo(() => columnsWithTaskStatuses(serverColumns, tasks), [serverColumns, tasks])
   // Planned work is never in Backlog (planning promotes it to To Do), so the sprint
-  // board drops that column. It comes back only while a sprint story actually sits
-  // there — hiding it then would hide the story. Status pickers keep every column.
+  // board drops that column; the sprint settings can drop others too (`hiddenStatuses`
+  // in the sprint config — Sprints → ⚙ Settings → Board columns). A dropped column of
+  // open work comes back while a sprint story sits there — hiding it would hide the
+  // story. Done and Obsolete are closed work (still in the progress numbers), so those
+  // stay hidden. Status pickers keep every column: this is a view, not a rule.
+  const hidden = useMemo(() => new Set(['backlog', ...(Array.isArray(hiddenStatuses) ? hiddenStatuses : [])]), [hiddenStatuses])
   const boardColumns = useMemo(
-    () => columns.filter(c => c.status !== 'backlog' || (tasks || []).some(t => !t.parentId && t.status === 'backlog')),
-    [columns, tasks],
+    () => columns.filter(c => !hidden.has(c.status)
+      || (c.status !== 'done' && c.status !== 'obsolete' && (tasks || []).some(t => !t.parentId && t.status === c.status))),
+    [columns, tasks, hidden],
   )
 
   const [draggingId, setDraggingId] = useState(null)
@@ -482,6 +487,9 @@ export default function SprintBoard({ slug, tasks, allTasks, currentUser, taskAc
                 <span className="sprint-col-title">{col.label}</span>
                 <span className="sprint-col-count">{cards.length}</span>
                 {hasPoints && pts > 0 && <span className="sprint-col-pts">{pts}p</span>}
+                {hidden.has(col.status) && col.status !== 'backlog' && (
+                  <span className="sprint-col-hidden" title="Hidden in the sprint settings — shown while a story is in it">hidden</span>
+                )}
               </div>
               <div className="sprint-col-cards">
                 {cards.length === 0 && <p className="sprint-col-empty">—</p>}

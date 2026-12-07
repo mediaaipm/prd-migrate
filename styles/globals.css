@@ -700,6 +700,8 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   height: calc(100vh - 52px);
   overflow: hidden;
 }
+/* Opened from a project the project bar sits above it too — don't push Save off-screen. */
+body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
 
 .editor-sidebar {
   width: 220px;
@@ -806,6 +808,14 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 
 .editor-panel + .editor-panel {
   border-left: 1px solid var(--border);
+}
+/* Phone: no version sidebar, Markdown above Preview, the page scrolls. */
+@media (max-width: 768px) {
+  .editor-shell, body:has(.project-bar) .editor-shell { height: auto; min-height: calc(100vh - 52px); }
+  .editor-sidebar { display: none; }
+  .editor-panels { flex-direction: column; overflow: visible; }
+  .editor-panel { min-height: 55vh; }
+  .editor-panel + .editor-panel { border-left: none; border-top: 1px solid var(--border); }
 }
 
 .panel-label {
@@ -1859,6 +1869,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 
 .diff-toolbar { display: flex; align-items: center; gap: 12px; margin-top: 20px; flex-wrap: wrap; }
 .diff-label-badge { font-family: 'Menlo', monospace; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 6px; background: var(--bg); border: 1px solid var(--border); }
+.diff-select { flex: 1 1 120px; width: auto; min-width: 0; }
 .diff-vs { font-size: 11px; color: var(--muted); font-weight: 500; }
 .diff-mode-toggle { display: flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; margin-left: auto; }
 .diff-mode-btn { background: transparent; border: none; border-radius: 0; padding: 5px 14px; font-size: 12px; color: var(--muted); cursor: pointer; }
@@ -5502,8 +5513,10 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 }
 
 .sprint-col {
+  /* Fill the row when the columns fit (e.g. some hidden in ⚙ Settings); scroll when not. */
+  flex: 1 0 198px;
   width: 198px;
-  flex-shrink: 0;
+  max-width: 320px;
   display: flex;
   flex-direction: column;
   background: var(--surface);
@@ -5827,6 +5840,8 @@ html[data-mode="dark"] .sa-avatar[style] { filter: brightness(1.45) saturate(.95
   background: color-mix(in srgb, var(--status-color) 16%, transparent);
   border: 1px solid color-mix(in srgb, var(--status-color) 45%, transparent);
 }
+/* A long epic name must not squeeze the story title out of a planner row. */
+.planner-epic-chip { max-width: 140px; overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; min-width: 40px; }
 .epic-dot {
   width: 10px;
   height: 10px;
@@ -6052,6 +6067,9 @@ a.backlog-group-name:hover { text-decoration: underline; }
 .backlog-priority--low { background: #16a34a; }
 .backlog-epic-select { width: 160px; flex-shrink: 0; font-size: 12px; padding: 4px 6px; }
 .backlog-row .epic-menu-trigger { flex: 0 0 160px; width: 160px; max-width: 160px; }
+/* .form-input's width:100% would stretch the sprint picker across the row. */
+.backlog-row .backlog-epic-select { flex: 0 0 160px; width: 160px; }
+.backlog-row > .epic-muted { min-width: 72px; text-align: right; white-space: nowrap; }
 .epic-menu-trigger { text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .epic-menu-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--status-color); flex-shrink: 0; }
 .epic-picker { margin-top: 8px; }
@@ -6061,7 +6079,9 @@ a.backlog-group-name:hover { text-decoration: underline; }
   .epic-grid { grid-template-columns: 1fr; }
   .backlog-row { flex-wrap: wrap; }
   .backlog-title { flex-basis: 100%; order: -1; white-space: normal; }
-  .backlog-epic-select { flex: 1; width: auto; }
+  .backlog-epic-select, .backlog-row .backlog-epic-select { flex: 1 1 140px; width: auto; }
+  .backlog-row .epic-menu-trigger { flex: 1 1 140px; width: auto; max-width: none; }
+  .backlog-row > .epic-muted { min-width: 0; }
   .epic-story-row { flex-wrap: wrap; }
 }
 
@@ -6168,7 +6188,13 @@ a.backlog-group-name:hover { text-decoration: underline; }
 label.planner-row { cursor: pointer; }
 label.planner-row:hover { background: var(--hover); }
 .planner-row.is-on { background: color-mix(in srgb, var(--accent) 10%, transparent); }
-.planner-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.planner-title { flex: 1; min-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Phone: title on its own line, the chips (epics, QA note, status, points) under it. */
+@media (max-width: 640px) {
+  .planner-row { flex-wrap: wrap; row-gap: 4px; }
+  .planner-title { flex-basis: calc(100% - 60px); white-space: normal; }
+  .planner-row .planner-qa { max-width: 100%; }
+}
 .planner-pts { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .planner-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 4px; }
 .planner-load { padding: 10px; border-radius: 8px; background: var(--surface-2); display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
@@ -7106,7 +7132,8 @@ html[data-mode="dark"] .task-assignee-avatar { filter: brightness(1.55) saturate
 
 .tl-meta { display: flex; align-items: center; gap: 10px; min-width: 0; overflow: hidden; flex: 1 1 auto; font-size: 11.5px; color: var(--muted); }
 .tl-meta > * { flex-shrink: 0; }
-.tl-epic { display: inline-flex; align-items: center; gap: 5px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 1 !important; }
+.tl-epic { display: inline-flex; align-items: center; gap: 5px; max-width: 160px; min-width: 56px; overflow: hidden; white-space: nowrap; flex-shrink: 1 !important; }
+.tl-epic-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tl-epic::before { content: ''; width: 7px; height: 7px; border-radius: 2px; background: var(--status-color); flex-shrink: 0; }
 .tl-meta .task-cat-chip { font-size: 10.5px; padding: 0 6px; }
 .tl-meta-item { white-space: nowrap; }
@@ -7232,11 +7259,20 @@ html[data-mode="dark"] .task-assignee-avatar { filter: brightness(1.55) saturate
 @media (max-width: 640px) {
   .my-search { width: 100%; }
   .my-filters { width: 100%; }
+}
+/* Rows size to their list, not the window: the same list sits full-width on My tasks
+   and in a half-width card on a person's page, where five columns left the title ~10
+   characters. */
+.my-list { container-type: inline-size; }
+@container (max-width: 700px) {
+  .my-row { grid-template-columns: 104px minmax(0, 1fr) 64px; }
+  .my-priority, .my-pts { display: none; }
+}
+@container (max-width: 480px) {
   .my-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; padding: 10px 12px; }
   .my-main { grid-column: 1 / -1; grid-row: 1; }
   .my-status { grid-row: 2; }
   .my-due { grid-row: 2; }
-  .my-priority, .my-pts { display: none; }
 }
 /* My tasks — board layout (components/MyTasksBoard.js) */
 .my-board { display: grid; grid-template-columns: repeat(4, minmax(240px, 1fr)); gap: 12px; margin-top: 16px; overflow-x: auto; align-items: start; padding-bottom: 4px; }
@@ -7288,7 +7324,7 @@ html[data-mode="dark"] .task-assignee-avatar { filter: brightness(1.55) saturate
 .tok-h { font-size: 15px; font-weight: 600; margin: 0; color: var(--text); }
 .tok-snippet { margin-top: 12px; }
 .tok-snippet-head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 500; color: var(--text); margin-bottom: 4px; }
-.tok-pre { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tok-pre { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text); font-size: 12px; white-space: pre; overflow-x: auto; }
 .tok-kind { margin-left: 8px; font-size: 11px; font-weight: 500; padding: 1px 6px; border-radius: 999px; background: var(--tint-blue-bg); color: var(--tint-blue-fg); }
 .tok-warn { padding: 8px 10px; border-radius: 8px; background: var(--tint-amber-bg); color: var(--tint-amber-fg); }
 .tok-steps { margin: 10px 0 0; padding-left: 18px; font-size: 13px; color: var(--text); display: grid; gap: 6px; }
@@ -7301,6 +7337,11 @@ html[data-mode="dark"] .task-assignee-avatar { filter: brightness(1.55) saturate
 .oauth-card p strong { color: var(--text); }
 .oauth-list { margin: 12px 0 0; padding-left: 18px; font-size: 13.5px; color: var(--text); display: grid; gap: 4px; }
 .oauth-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
+/* Sprint settings → board columns (components/SprintModals.js CadenceModal) */
+.sprint-settings-section { margin-top: 12px; }
+.sprint-col-picks { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; }
+.sprint-col-pick { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text); cursor: pointer; }
+.sprint-col-hidden { font-size: 11px; color: var(--muted); border: 1px dashed var(--border); border-radius: 999px; padding: 0 6px; }
 .my-progress { margin-top: 16px; }
 .my-progress-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .my-progress-head .my-group-head { margin: 0; }
@@ -7313,7 +7354,8 @@ html[data-mode="dark"] .task-assignee-avatar { filter: brightness(1.55) saturate
 }
 .my-view-switch button.is-on { background: var(--card); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
 .my-view-count { font-size: 11px; color: var(--muted); }
-.my-person-head { text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--text); gap: 10px; margin-bottom: 8px; }
+.my-person-head { text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--text); gap: 4px 10px; margin-bottom: 8px; flex-wrap: wrap; }
+.my-person-head > * { white-space: nowrap; }
 .my-person-avatar {
   width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center;
   background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 600; flex-shrink: 0;
@@ -7631,3 +7673,4 @@ button.qa-card-name { background: none; border: none; padding: 0; text-align: le
 .team-sort { background: none; border: none; padding: 0; font: inherit; color: inherit; cursor: pointer; }
 .team-sort:hover, .team-sort.is-on { color: var(--text); }
 .team-sort:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+

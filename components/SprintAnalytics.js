@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
 import { apiFetch } from '../lib/api-fetch'
+import { useColumns } from '../lib/kanban-columns'
 import { hasPerm, isSuperAdmin } from '../lib/client-permissions'
 import PersonLink from './PersonLink'
 
@@ -622,7 +623,9 @@ function healthSentence(focus) {
   return `Tracking within ${Math.abs(delta)}% of the ideal line, ${daysPart} — ${plural(num(focus.openTasks), 'task')} still open.`
 }
 
-function Overview({ focus, usesPoints, compact }) {
+function Overview({ focus, usesPoints, compact, columns = [] }) {
+  // The board's column names ("Rework", "QA Review"), never the raw status keys.
+  const colByStatus = Object.fromEntries(columns.map(c => [c.status, c]))
   const unit = usesPoints ? 'points' : 'tasks'
   const health = HEALTH_LABEL[focus?.health] ? focus.health : 'not-started'
   const byStatus = focus?.byStatus && typeof focus.byStatus === 'object' ? focus.byStatus : {}
@@ -708,9 +711,9 @@ function Overview({ focus, usesPoints, compact }) {
               {Object.entries(byStatus)
                 .sort((a, b) => num(b[1]) - num(a[1]))
                 .map(([status, count]) => (
-                  <span key={status} className="status-count-chip" style={{ '--status-color': STATUS_COLOR[status] || '#64748b' }}>
+                  <span key={status} className="status-count-chip" style={{ '--status-color': STATUS_COLOR[status] || colByStatus[status]?.color || '#64748b' }}>
                     <span className="status-count-dot" />
-                    {status}
+                    {colByStatus[status]?.label || status.replace(/-/g, ' ')}
                     <span style={{ fontWeight: 800 }}>{num(count)}</span>
                   </span>
                 ))}
@@ -816,6 +819,7 @@ const TABS = [
 ]
 
 export default function SprintAnalytics({ slug, currentUser, sprintId, onSprintChange, embedded }) {
+  const columns = useColumns(slug)
   const [selected, setSelected] = useState(sprintId || null)
   const [tab, setTab] = useState('overview')
   const [data, setData] = useState(null)
@@ -911,7 +915,7 @@ export default function SprintAnalytics({ slug, currentUser, sprintId, onSprintC
             Full analytics →
           </Link>
         </div>
-        <Overview focus={focus} usesPoints={usesPoints} compact />
+        <Overview focus={focus} usesPoints={usesPoints} columns={columns} compact />
       </div>
     )
   }
@@ -994,7 +998,7 @@ export default function SprintAnalytics({ slug, currentUser, sprintId, onSprintC
       {!focus ? (
         <div className="sa-empty">Pick a sprint above to see its analytics.</div>
       ) : tab === 'overview' ? (
-        <Overview focus={focus} usesPoints={usesPoints} />
+        <Overview focus={focus} usesPoints={usesPoints} columns={columns} />
       ) : tab === 'burndown' ? (
         <Burndown focus={focus} usesPoints={usesPoints} />
       ) : tab === 'velocity' ? (

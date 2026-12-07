@@ -94,7 +94,7 @@ export default function ProjectSprints({ currentUser }) {
             {active && <> · <strong>{active.name}</strong> is running</>}
           </>}
           actions={canManage && <>
-            <button className="btn-ghost" onClick={() => setShowCadence(true)}>⚙ Cadence</button>
+            <button className="btn-ghost" onClick={() => setShowCadence(true)}>⚙ Settings</button>
             <button className="btn-primary" onClick={() => setCreating(true)}>+ New Sprint</button>
           </>}
         />

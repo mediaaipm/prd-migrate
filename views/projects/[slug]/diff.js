@@ -70,8 +70,7 @@ export default function DiffPage() {
         {project && (
           <div className="diff-toolbar" style={{ marginBottom: 0 }}>
             <select
-              className="form-input"
-              style={{ width: 'auto', minWidth: 200 }}
+              className="form-input diff-select"
               value={left || ''}
               onChange={handleLeftChange}
             >
@@ -88,8 +87,7 @@ export default function DiffPage() {
             <span className="diff-vs">vs</span>
 
             <select
-              className="form-input"
-              style={{ width: 'auto', minWidth: 200 }}
+              className="form-input diff-select"
               value={right || ''}
               onChange={handleRightChange}
             >

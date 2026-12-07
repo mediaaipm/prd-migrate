@@ -2,10 +2,21 @@ import { useEffect, useState, useCallback } from 'react'
 import { enqueue } from '../lib/submit-queue'
 import SubmitButton from './SubmitButton'
 
+// A GFM table (header row, |---| separator, body rows) → one-line <table>. Runs on
+// already-escaped text, so cell content stays escaped.
+const TABLE_RE = /^(\|.*\|)[ \t]*\n\|[ \t]*:?-{2,}:?[ \t]*(?:\|[ \t]*:?-{2,}:?[ \t]*)*\|[ \t]*\n((?:\|.*\|[ \t]*(?:\n|$))*)/gm
+const cells = row => row.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim())
+function renderTable(_, head, body) {
+  const th = cells(head).map(c => `<th>${c}</th>`).join('')
+  const rows = body.split('\n').filter(r => r.trim()).map(r => `<tr>${cells(r).map(c => `<td>${c}</td>`).join('')}</tr>`).join('')
+  return `<table><thead><tr>${th}</tr></thead><tbody>${rows}</tbody></table>\n`
+}
+
 function renderMarkdown(md) {
   return md
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/```(\w*)\n([\s\S]*?)```/g, '<pre><code>$2</code></pre>')
+    .replace(TABLE_RE, renderTable)
     .replace(/^### (.+)$/gm, '<h3>$1</h3>')
     .replace(/^## (.+)$/gm, '<h2>$1</h2>')
     .replace(/^# (.+)$/gm, '<h1>$1</h1>')
@@ -18,7 +29,7 @@ function renderMarkdown(md) {
     .replace(/^[\-\*] (.+)$/gm, '<li>$1</li>')
     .replace(/^\d+\. (.+)$/gm, '<li>$1</li>')
     .replace(/((?:<li>.*<\/li>\n?)+)/g, '<ul>$1</ul>')
-    .replace(/^(?!<[hupbco]|<li|<pre)(.+)$/gm, '<p>$1</p>')
+    .replace(/^(?!<[hupbcot]|<li|<pre)(.+)$/gm, '<p>$1</p>')
 }
 
 export default function Editor({ slug, version, proposalId }) {

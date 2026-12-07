@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { roleLabel as roleName } from '../lib/roles'
 import Link from 'next/link'
 import { useRouter } from '../lib/router-compat'
@@ -227,6 +227,24 @@ export default function Nav({ projectName }) {
 
   const tabs = projectSlug ? projectTabs(projectSlug, currentUser) : []
   const current = projectSlug ? activeTab(pathname, projectSlug) : ''
+  // On a phone the tab row scrolls sideways; keep the open section in view
+  // (Project Version / Insights sit off-screen otherwise).
+  const tabsRef = useRef(null)
+  useEffect(() => {
+    const row = tabsRef.current
+    if (!row) return
+    const centre = () => {
+      const el = row.querySelector('.project-tab.active')
+      if (!el || row.scrollWidth <= row.clientWidth) return
+      const left = el.getBoundingClientRect().left - row.getBoundingClientRect().left + row.scrollLeft
+      row.scrollLeft = Math.max(0, left - (row.clientWidth - el.offsetWidth) / 2)
+    }
+    centre()
+    // Tabs arrive with the signed-in user and fonts settle late; re-centre once then.
+    const raf = requestAnimationFrame(centre)
+    const t = setTimeout(centre, 300)
+    return () => { cancelAnimationFrame(raf); clearTimeout(t) }
+  }, [current, projectSlug, tabs.length])
 
   return (
     <>
@@ -365,7 +383,7 @@ export default function Nav({ projectName }) {
             <span aria-hidden="true">›</span>
             <strong title={shownName || projectSlug}>{shownName || projectSlug}</strong>
           </div>
-          <nav className="project-tabs" aria-label="Project sections">
+          <nav className="project-tabs" aria-label="Project sections" ref={tabsRef}>
             {tabs.map(t => (
               <Link key={t.key} href={t.href} className={`project-tab${current === t.key ? ' active' : ''}`} aria-current={current === t.key ? 'page' : undefined}>
                 {t.label}

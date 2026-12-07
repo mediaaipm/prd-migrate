@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useColumns } from '../lib/kanban-columns'
 import {
   createSprint, updateSprint, completeSprint, fetchSprintConfig, saveSprintConfig,
   WEEKDAYS, dateRange, fmtDay, sprintProgress,
@@ -195,9 +196,20 @@ export function CadenceModal({ slug, onClose }) {
   })()
   const shown = local || preview
   const setNum = k => e => setConfig(c => ({ ...c, [k]: Number(e.target.value) }))
+  // Sprint board columns: the project's columns minus Backlog (the sprint board never
+  // shows it — planned work is never in the backlog). Hidden ones are listed in
+  // config.hiddenStatuses; at least one column always stays on.
+  const allCols = useColumns(slug)
+  const boardCols = allCols.filter(c => c.status !== 'backlog')
+  const hiddenSet = new Set(config?.hiddenStatuses || [])
+  const visibleCount = boardCols.filter(c => !hiddenSet.has(c.status)).length
+  const toggleCol = status => setConfig(c => {
+    const list = c.hiddenStatuses || []
+    return { ...c, hiddenStatuses: list.includes(status) ? list.filter(x => x !== status) : [...list, status] }
+  })
 
   return (
-    <Modal title="Sprint cadence" onClose={onClose}>
+    <Modal title="Sprint settings" onClose={onClose}>
       {(error || loadError) && <div className="kanban-col-error">{error || loadError}</div>}
       {!config ? <div className="epic-muted">Loading…</div> : (
         <>
@@ -242,9 +254,25 @@ export function CadenceModal({ slug, onClose }) {
             <input type="checkbox" checked={config.earlyComplete} onChange={e => setConfig(c => ({ ...c, earlyComplete: e.target.checked }))} />
             <span><strong>Allow completing early.</strong> Off: "Complete sprint" appears on the sprint's last day. On: it can be completed any day.</span>
           </label>
+          <div className="sprint-settings-section">
+            <div className="task-side-heading">Sprint board columns</div>
+            <p className="task-form-hint">Untick a status to leave its column off the sprint board. It is only a view: the status can still be set. A hidden column of open work shows again while a sprint story is in it; hidden Done and Obsolete stay hidden (they still count in the progress numbers).</p>
+            <div className="sprint-col-picks">
+              {boardCols.map(c => {
+                const shownCol = !hiddenSet.has(c.status)
+                return (
+                  <label key={c.status} className="sprint-col-pick">
+                    <input type="checkbox" checked={shownCol} disabled={shownCol && visibleCount <= 1} onChange={() => toggleCol(c.status)} />
+                    <span className="kanban-column-dot" style={{ background: c.color }} />
+                    <span>{c.label}</span>
+                  </label>
+                )
+              })}
+            </div>
+          </div>
           <div className="sprint-modal-actions">
             <button className="btn-ghost" onClick={onClose} disabled={busy}>Cancel</button>
-            <button className="btn-primary" onClick={() => run()} disabled={busy}>{busy ? 'Saving…' : 'Save cadence'}</button>
+            <button className="btn-primary" onClick={() => run()} disabled={busy}>{busy ? 'Saving…' : 'Save settings'}</button>
           </div>
         </>
       )}

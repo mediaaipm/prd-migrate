@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { isRetired } from '../lib/obsolete'
 import { apiFetch } from '../lib/api-fetch'
 import { useEpics, epicMap, epicIdsOf } from '../lib/epics'
+import { useColumns } from '../lib/kanban-columns'
 import { reworkNote } from '../lib/qa-note'
 import { addStoriesToSprint, removeStoriesFromSprint, dateRange, pointsOf, SPRINT_STATUS } from '../lib/sprints'
 
@@ -25,6 +26,12 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, init
   const [notice, setNotice] = useState('')
   const { epics } = useEpics(slug)
   const epicsById = useMemo(() => epicMap(epics), [epics])
+  const columns = useColumns(slug)
+  // The board's own column names ("Rework", "QA Review"), not the raw status keys.
+  const statusName = useMemo(() => {
+    const m = Object.fromEntries(columns.map(c => [c.status, c.label]))
+    return st => m[st || 'todo'] || String(st || 'todo').replace(/-/g, ' ')
+  }, [columns])
 
   // Default to the planned sprint after the active one — that is what gets planned —
   // else the active sprint.
@@ -141,8 +148,8 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, init
                 <span className="planner-title">{t.title}</span>
                 {Number(t.carryOver) > 0 && <span className={`carry-badge${t.carryOver > 1 ? ' carry-badge--hot' : ''}`} title={`Carried over ${t.carryOver}×`}>↻ {t.carryOver}</span>}
                 {reworkNote(t, () => null) && <span className="planner-qa" title={`Sent back from QA: ${t.qa.note}`}>↩ QA: {t.qa.note}</span>}
-                {storyEpics.map(e => <span key={e.id} className="epic-chip" style={{ '--status-color': e.color }}>◆ {e.name}</span>)}
-                <span className="epic-task-status">{(t.status || 'todo').replace(/-/g, ' ')}</span>
+                {storyEpics.map(e => <span key={e.id} className="epic-chip planner-epic-chip" style={{ '--status-color': e.color }} title={`Epic: ${e.name}`}>◆ {e.name}</span>)}
+                <span className="epic-task-status">{statusName(t.status)}</span>
                 <span className="planner-pts">{subtreePoints[t.id] || 1}p</span>
               </label>
             )
@@ -196,8 +203,8 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, init
                 {carriedIn && <span className="carry-badge" title="Carried in from the previous sprint">carried in</span>}
                 {Number(s.carryOver) > 0 && <span className={`carry-badge${s.carryOver > 1 ? ' carry-badge--hot' : ''}`}>↻ {s.carryOver}</span>}
                 {reworkNote(s, () => null) && <span className="planner-qa" title={`Sent back from QA: ${s.qa.note}`}>↩ QA: {s.qa.note}</span>}
-                {storyEpics.map(e => <span key={e.id} className="epic-chip" style={{ '--status-color': e.color }}>◆ {e.name}</span>)}
-                <span className="epic-task-status">{(s.status || 'todo').replace(/-/g, ' ')}</span>
+                {storyEpics.map(e => <span key={e.id} className="epic-chip planner-epic-chip" style={{ '--status-color': e.color }} title={`Epic: ${e.name}`}>◆ {e.name}</span>)}
+                <span className="epic-task-status">{statusName(s.status)}</span>
                 <span className="planner-pts">{subtreePoints[s.id] || pointsOf(s)}p</span>
                 {canManage && <button className="task-action-btn" onClick={() => remove(s)} disabled={busy} title="Remove from sprint">✕</button>}
               </div>
