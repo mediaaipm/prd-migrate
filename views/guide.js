@@ -212,7 +212,7 @@ export default function Guide({ currentUser }) {
               <div className="guide-pair">
                 <div className="guide-pair-card">
                   <strong>Story</strong>
-                  <p>A top-level task: a piece of value the team delivers. Stories move across the board's columns, get planned into sprints and can belong to an epic. A story can carry a <em>user story</em> (As a… I want… so that…) and <em>acceptance criteria</em> — what must be true before it counts as done. Both can be filled in when you add the story or later on its card.</p>
+                  <p>A top-level task: a piece of value the team delivers. Stories move across the board's columns, get planned into sprints and can belong to one or more epics. A story can carry a <em>user story</em> (As a… I want… so that…) and <em>acceptance criteria</em> — what must be true before it counts as done. Both can be filled in when you add the story or later on its card.</p>
                 </div>
                 <div className="guide-pair-card">
                   <strong>Sub-task</strong>
@@ -247,7 +247,7 @@ export default function Guide({ currentUser }) {
             </Section>
 
             <Section s={sec('backlog')} hidden={hidden}>
-              <p>Stories that are not planned yet. A new story starts here unless you give it a status. The backlog is grouped by epic, so you can see what is waiting for each piece of work.</p>
+              <p>Stories that are not planned yet. A new story starts here unless you give it a status. The backlog is grouped by epic, so you can see what is waiting for each piece of work — a story in several epics is listed under each of them.</p>
               <p>Planning a story into a sprint moves it to <em>To Do</em>.</p>
             </Section>
 
@@ -293,7 +293,7 @@ export default function Guide({ currentUser }) {
             </Section>
 
             <Section s={sec('epics')} hidden={hidden}>
-              <p>An epic groups related stories — across versions — into one larger piece of work, with its own owner, dates and progress. Link a story to an epic from the story's card or from the Epics page. Sub-tasks follow their story.</p>
+              <p>An epic groups related stories — across versions — into one larger piece of work, with its own owner, dates and progress. A story can be in <strong>several epics</strong> at once: tick them on the story's card, pick them from the epic menu on its Backlog row, or link it from the Epics page (it keeps its other epics). It counts towards each epic's progress. Unlinking takes it out of that one epic only. Sub-tasks follow their story.</p>
             </Section>
 
             <Section s={sec('versions')} hidden={hidden}>

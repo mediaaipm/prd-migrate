@@ -8,6 +8,7 @@ const { sendJsonCached } = require('../../../../../lib/etag');
 const { requireLabels } = require('../../../../../lib/require-label');
 const { sanitizeAcceptance, stampAcceptance } = require('../../../../../lib/task-acceptance');
 const { allowCreateUnder } = require('../../../../../lib/task-nesting');
+const { requestedEpicIds, epicIdsOf } = require('../../../../../lib/epic-ids');
 const { epicLinkError } = require('../../../../../lib/epic-store');
 const { withCpuLog } = require('../../../../../lib/cpu-log');
 
@@ -41,7 +42,7 @@ async function handler(req, res) {
       const merged = groups.flatMap(g =>
         stripTasksMedia(rootsOnly ? g.tasks.filter(t => !t.parentId && !isRetired(t)) : g.tasks, slug, g.version).map(t => ({ ...t, version: g.version })));
       const slim = req.query.fields === 'picker'
-        ? merged.map(t => ({ id: t.id, seq: t.seq ?? null, number: t.number, title: t.title, parentId: t.parentId, status: t.status, points: t.points, epicId: t.epicId || null, archived: !!t.archived, priority: t.priority, carryOver: t.carryOver || 0, version: t.version }))
+        ? merged.map(t => ({ id: t.id, seq: t.seq ?? null, number: t.number, title: t.title, parentId: t.parentId, status: t.status, points: t.points, epicIds: epicIdsOf(t), archived: !!t.archived, priority: t.priority, carryOver: t.carryOver || 0, version: t.version }))
         : merged;
       return sendJsonCached(req, res, slim);
     }
@@ -49,9 +50,10 @@ async function handler(req, res) {
   }
   if (req.method === 'POST') {
     if (!await requirePermission('task:create', slug)(req, res)) return;
-    const { id, title, description, status, priority, assignee, assignees, startDate, dueDate, parentId, numberOverride, attachments, cover, labelIds, category, points, acceptance, epicId, userStory } = req.body || {};
+    const { id, title, description, status, priority, assignee, assignees, startDate, dueDate, parentId, numberOverride, attachments, cover, labelIds, category, points, acceptance, userStory } = req.body || {};
     if (!title) return res.status(400).json({ error: 'title is required' });
-    const epicError = await epicLinkError(slug, epicId, parentId);
+    const epicIds = requestedEpicIds(req.body) || [];
+    const epicError = await epicLinkError(slug, epicIds, parentId);
     if (epicError) return res.status(400).json({ error: epicError });
     // A new story starts in the backlog unless the caller placed it somewhere — the
     // board's quick-add on a column does. Sub-tasks keep the old default.
@@ -68,7 +70,7 @@ async function handler(req, res) {
     let task;
     try {
       validateAttachments(attachments);
-      task = await createTask(slug, v, { id, title, description, status: initialStatus, priority, assignee, assignees, assignedBy, startDate, dueDate, parentId, numberOverride, attachments, cover, labelIds, category, points, epicId, acceptance: acceptanceList, userStory });
+      task = await createTask(slug, v, { id, title, description, status: initialStatus, priority, assignee, assignees, assignedBy, startDate, dueDate, parentId, numberOverride, attachments, cover, labelIds, category, points, epicIds, acceptance: acceptanceList, userStory });
     } catch (e) {
       if (e instanceof AttachmentError) return res.status(413).json({ error: e.message });
       // The stored list would exceed what redis accepts in one write. Report it as

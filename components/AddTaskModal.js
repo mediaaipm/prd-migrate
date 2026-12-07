@@ -116,7 +116,7 @@ export default function AddTaskModal({ currentUser, defaultProject = '', onClose
       ...form,
       parentId: parent ? parent.id : null,
       category: form.category || null,
-      epicId: parent ? null : (form.epicId || null),
+      epicIds: parent ? [] : (Array.isArray(form.epicIds) ? form.epicIds : []),
       startDate: form.startDate || null,
       dueDate: form.dueDate || null,
       numberOverride: form.numberOverride || null,

@@ -12,7 +12,8 @@ import TaskHistoryModal from './TaskHistoryModal'
 import FilterSidebar, { SidebarSection, SidebarCheckList } from './FilterSidebar'
 import { DEFAULT_COLUMNS, COL_COLORS, useColumns, saveColumns, labelForStatus } from '../lib/kanban-columns'
 import { useCategories, categoriesWithTaskValues, categoryMap, effectiveCategory, taskIndex, railRollups, RAIL_STATE_LABEL } from '../lib/categories'
-import { useEpics } from '../lib/epics'
+import { useEpics, epicIdsOf } from '../lib/epics'
+import EpicPicker from './EpicPicker'
 import CategoryManager from './CategoryManager'
 import CellPeekModal from './CellPeekModal'
 import TaskMiniBoard from './TaskMiniBoard'
@@ -112,8 +113,8 @@ function toEditForm(task) {
     startDate: task.startDate ? task.startDate.slice(0, 10) : '',
     dueDate: task.dueDate ? task.dueDate.slice(0, 10) : '',
     category: task.category || '',
-    // Stories only. '' reads as "no epic"; the PUT turns it back into null.
-    epicId: task.epicId || '',
+    // Stories only — a story may be in several epics (lib/epic-ids.js).
+    epicIds: epicIdsOf(task),
     // Empty string, not null: this is an <input> value, and the PUT normalises it back.
     points: task.points == null ? '' : String(task.points),
     labelIds: Array.isArray(task.labelIds) ? task.labelIds : [],
@@ -3811,16 +3812,11 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
 
                 {!editingTask.parentId && epics.length > 0 && (
                   <div className="task-modal-field">
-                    <span className="task-modal-field-label">Epic</span>
-                    <select
-                      className="form-input"
-                      value={editForm.epicId || ''}
-                      onChange={e => setEditForm(p => ({ ...p, epicId: e.target.value }))}
-                      title="Epic"
-                    >
-                      <option value="">No epic</option>
-                      {epics.map(ep => <option key={ep.id} value={ep.id}>{ep.name}</option>)}
-                    </select>
+                    <EpicPicker
+                      epics={epics}
+                      value={editForm.epicIds}
+                      onChange={next => setEditForm(p => ({ ...p, epicIds: next }))}
+                    />
                   </div>
                 )}
 

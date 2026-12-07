@@ -7,6 +7,7 @@ const { sendJsonCached } = require('../../../../../../../lib/etag');
 const { requireLabels } = require('../../../../../../../lib/require-label');
 const { sanitizeAcceptance, stampAcceptance } = require('../../../../../../../lib/task-acceptance');
 const { allowCreateUnder } = require('../../../../../../../lib/task-nesting');
+const { requestedEpicIds, epicIdsOf } = require('../../../../../../../lib/epic-ids');
 const { epicLinkError } = require('../../../../../../../lib/epic-store');
 const { withCpuLog } = require('../../../../../../../lib/cpu-log');
 
@@ -22,9 +23,10 @@ async function handler(req, res) {
   }
   if (req.method === 'POST') {
     if (!await requirePermission('task:create', slug)(req, res)) return;
-    const { id, title, description, status, priority, assignee, assignees, startDate, dueDate, parentId, numberOverride, attachments, cover, labelIds, category, points, acceptance, epicId, userStory } = req.body || {};
+    const { id, title, description, status, priority, assignee, assignees, startDate, dueDate, parentId, numberOverride, attachments, cover, labelIds, category, points, acceptance, userStory } = req.body || {};
     if (!title) return res.status(400).json({ error: 'title is required' });
-    const epicError = await epicLinkError(slug, epicId, parentId);
+    const epicIds = requestedEpicIds(req.body) || [];
+    const epicError = await epicLinkError(slug, epicIds, parentId);
     if (epicError) return res.status(400).json({ error: epicError });
     // A new story starts in the backlog unless the caller placed it somewhere — the
     // board's quick-add on a column does. Sub-tasks keep the old default.
@@ -41,7 +43,7 @@ async function handler(req, res) {
     let task;
     try {
       validateAttachments(attachments);
-      task = await createTask(slug, version, { id, title, description, status: initialStatus, priority, assignee, assignees, assignedBy, startDate, dueDate, parentId, numberOverride, attachments, cover, labelIds, category, points, epicId, acceptance: acceptanceList, userStory });
+      task = await createTask(slug, version, { id, title, description, status: initialStatus, priority, assignee, assignees, assignedBy, startDate, dueDate, parentId, numberOverride, attachments, cover, labelIds, category, points, epicIds, acceptance: acceptanceList, userStory });
     } catch (e) {
       if (e instanceof AttachmentError) return res.status(413).json({ error: e.message });
       if (e && e.code === 'TASK_LIST_SIZE') return res.status(507).json({ error: e.message });

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { isRetired } from '../lib/obsolete'
 import { apiFetch } from '../lib/api-fetch'
-import { useEpics, epicMap } from '../lib/epics'
+import { useEpics, epicMap, epicIdsOf } from '../lib/epics'
 import { reworkNote } from '../lib/qa-note'
 import { addStoriesToSprint, removeStoriesFromSprint, dateRange, pointsOf, SPRINT_STATUS } from '../lib/sprints'
 
@@ -69,7 +69,7 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, init
       .filter(t => !t.parentId && t.status !== 'done' && !inOpenSprint[t.id])
       .filter(t => !onlyBacklog || t.status === 'backlog')
       .filter(t => !q || `${t.number} ${t.title}`.toLowerCase().includes(q))
-      .filter(t => !epicFilter || (epicFilter === '__none' ? !t.epicId : t.epicId === epicFilter))
+      .filter(t => !epicFilter || (epicFilter === '__none' ? !epicIdsOf(t).length : epicIdsOf(t).includes(epicFilter)))
       .sort((a, b) => (Number(b.carryOver) || 0) - (Number(a.carryOver) || 0)
         || (PRIORITY_RANK[a.priority] ?? 2) - (PRIORITY_RANK[b.priority] ?? 2))
   }, [tasks, inOpenSprint, query, epicFilter, onlyBacklog])
@@ -133,7 +133,7 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, init
           {tasks === null && <div className="epic-muted">Loading stories…</div>}
           {tasks && available.length === 0 && <div className="epic-muted">Nothing left to plan.</div>}
           {available.map(t => {
-            const epic = t.epicId ? epicsById[t.epicId] : null
+            const storyEpics = epicIdsOf(t).map(id => epicsById[id]).filter(Boolean)
             return (
               <label key={`${t.version || ''}:${t.id}`} className={`planner-row${picked.has(t.id) ? ' is-on' : ''}`}>
                 {canManage && <input type="checkbox" checked={picked.has(t.id)} onChange={() => toggle(t.id)} />}
@@ -141,7 +141,7 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, init
                 <span className="planner-title">{t.title}</span>
                 {Number(t.carryOver) > 0 && <span className={`carry-badge${t.carryOver > 1 ? ' carry-badge--hot' : ''}`} title={`Carried over ${t.carryOver}×`}>↻ {t.carryOver}</span>}
                 {reworkNote(t, () => null) && <span className="planner-qa" title={`Sent back from QA: ${t.qa.note}`}>↩ QA: {t.qa.note}</span>}
-                {epic && <span className="epic-chip" style={{ '--status-color': epic.color }}>◆ {epic.name}</span>}
+                {storyEpics.map(e => <span key={e.id} className="epic-chip" style={{ '--status-color': e.color }}>◆ {e.name}</span>)}
                 <span className="epic-task-status">{(t.status || 'todo').replace(/-/g, ' ')}</span>
                 <span className="planner-pts">{subtreePoints[t.id] || 1}p</span>
               </label>
@@ -187,7 +187,7 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, init
         <div className="planner-list">
           {sprint && planned.length === 0 && <div className="epic-muted">No stories yet — pick some on the left.</div>}
           {planned.map(s => {
-            const epic = s.epicId ? epicsById[s.epicId] : null
+            const storyEpics = epicIdsOf(s).map(id => epicsById[id]).filter(Boolean)
             const carriedIn = (sprint.carriedInStoryIds || []).includes(s.id)
             return (
               <div key={s.id} className="planner-row">
@@ -196,7 +196,7 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, init
                 {carriedIn && <span className="carry-badge" title="Carried in from the previous sprint">carried in</span>}
                 {Number(s.carryOver) > 0 && <span className={`carry-badge${s.carryOver > 1 ? ' carry-badge--hot' : ''}`}>↻ {s.carryOver}</span>}
                 {reworkNote(s, () => null) && <span className="planner-qa" title={`Sent back from QA: ${s.qa.note}`}>↩ QA: {s.qa.note}</span>}
-                {epic && <span className="epic-chip" style={{ '--status-color': epic.color }}>◆ {epic.name}</span>}
+                {storyEpics.map(e => <span key={e.id} className="epic-chip" style={{ '--status-color': e.color }}>◆ {e.name}</span>)}
                 <span className="epic-task-status">{(s.status || 'todo').replace(/-/g, ' ')}</span>
                 <span className="planner-pts">{subtreePoints[s.id] || pointsOf(s)}p</span>
                 {canManage && <button className="task-action-btn" onClick={() => remove(s)} disabled={busy} title="Remove from sprint">✕</button>}

@@ -8,6 +8,7 @@ import SubmitButton from './SubmitButton'
 import { attSrc } from '../lib/attachment-src'
 import { makeAcceptanceItem, MAX_ACCEPTANCE_TEXT, MAX_ACCEPTANCE_ITEMS } from '../lib/task-acceptance'
 import { USER_STORY_PARTS, MAX_USER_STORY_TEXT, blankUserStory } from '../lib/user-story'
+import EpicPicker from './EpicPicker'
 
 const MAX_ATTACH_BYTES = 1024 * 1024 // 1MB cap per image (stored inline as data URL in Redis)
 
@@ -21,7 +22,7 @@ function readFileAsDataUrl(file) {
 }
 
 export function blankForm() {
-  return { title: '', description: '', status: 'todo', priority: 'medium', category: '', epicId: '', assignees: [], assignedBy: '', startDate: '', dueDate: '', numberOverride: '', points: '', attachments: [], cover: null, labelIds: [], userStory: blankUserStory(), acceptance: [] }
+  return { title: '', description: '', status: 'todo', priority: 'medium', category: '', epicIds: [], assignees: [], assignedBy: '', startDate: '', dueDate: '', numberOverride: '', points: '', attachments: [], cover: null, labelIds: [], userStory: blankUserStory(), acceptance: [] }
 }
 
 // The one task composer/editor. The list, the board and the board's modals all
@@ -282,16 +283,13 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
             {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         )}
-        {/* Stories only — a sub-task is in its story's epic, so the caller passes
-            showEpic just for a root create/edit. */}
-        {showEpic && epics.length > 0 && (
-          <select className="form-input" value={form.epicId || ''} onChange={f('epicId')} title="Epic">
-            <option value="">No epic</option>
-            {epics.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
-          </select>
-        )}
       </div>
       {!showLabelsInline && labelPicker}
+      {/* Stories only — a sub-task is in its story's epics, so the caller passes
+          showEpic just for a root create/edit. A story may be in several epics. */}
+      {showEpic && epics.length > 0 && (
+        <EpicPicker epics={epics} value={form.epicIds} onChange={next => setForm(p => ({ ...p, epicIds: next }))} />
+      )}
       <AssigneeInput
         value={form.assignees}
         options={assignees}

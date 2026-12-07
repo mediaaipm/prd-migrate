@@ -9,7 +9,8 @@ import { apiFetch } from '../../../lib/api-fetch'
 import { useColumns } from '../../../lib/kanban-columns'
 import { scopeUserToProject } from '../../../lib/scoped-user'
 import { hasPerm, isNestingCapped } from '../../../lib/client-permissions'
-import { useEpics, epicMap, setStoryEpic, updateStory, notifyEpicsChanged } from '../../../lib/epics'
+import { useEpics, epicMap, epicIdsOf, addStoryEpic, removeStoryEpic, updateStory, notifyEpicsChanged } from '../../../lib/epics'
+import EpicMenu from '../../../components/EpicMenu'
 import { useSprints, addStoriesToSprint } from '../../../lib/sprints'
 import { useTaskPeek, peekClick } from '../../../components/TaskPeekModal'
 
@@ -88,26 +89,30 @@ export default function ProjectBacklog({ currentUser }) {
     return out
   }, [tasks])
 
+  // The story's epics that still exist (a deleted epic's id may linger until saved).
+  const liveEpics = useCallback(t => epicIdsOf(t).filter(id => epicsById[id]), [epicsById])
+
   const stories = useMemo(() => {
     const q = query.trim().toLowerCase()
     return (tasks || [])
       .filter(t => !t.parentId && !t.archived && t.status === 'backlog')
       .filter(t => !q || `${t.number} ${t.title}`.toLowerCase().includes(q))
-      .filter(t => !epicFilter || (epicFilter === NO_EPIC ? !t.epicId || !epicsById[t.epicId] : t.epicId === epicFilter))
+      .filter(t => { if (!epicFilter) return true; const ids = liveEpics(t); return epicFilter === NO_EPIC ? !ids.length : ids.includes(epicFilter) })
       .sort((a, b) => (PRIORITY_RANK[a.priority] ?? 2) - (PRIORITY_RANK[b.priority] ?? 2) || String(a.createdAt).localeCompare(String(b.createdAt)))
-  }, [tasks, query, epicFilter, epicsById])
+  }, [tasks, query, epicFilter, liveEpics])
 
   // Epic groups in the epics' own order, then "No epic" last.
+  // A story in several epics is listed under each of them.
   const groups = useMemo(() => {
     const byEpic = {}
     for (const s of stories) {
-      const key = s.epicId && epicsById[s.epicId] ? s.epicId : NO_EPIC
-      ;(byEpic[key] = byEpic[key] || []).push(s)
+      const ids = liveEpics(s)
+      for (const key of ids.length ? ids : [NO_EPIC]) (byEpic[key] = byEpic[key] || []).push(s)
     }
     const out = epics.filter(e => byEpic[e.id]).map(e => ({ key: e.id, epic: e, items: byEpic[e.id] }))
     if (byEpic[NO_EPIC]) out.push({ key: NO_EPIC, epic: null, items: byEpic[NO_EPIC] })
     return out
-  }, [stories, epics, epicsById])
+  }, [stories, epics, liveEpics])
 
   async function act(story, fn) {
     setBusyId(story.id); setError('')
@@ -121,7 +126,7 @@ export default function ProjectBacklog({ currentUser }) {
       ...form,
       parentId: null,
       category: form.category || null,
-      epicId: form.epicId || null,
+      epicIds: Array.isArray(form.epicIds) ? form.epicIds : [],
       startDate: form.startDate || null,
       dueDate: form.dueDate || null,
       numberOverride: form.numberOverride || null,
@@ -134,7 +139,7 @@ export default function ProjectBacklog({ currentUser }) {
     })
     if (!res.ok) { setError((await res.json().catch(() => ({}))).error || 'Could not add the story.'); return }
     if (!opts.keepOpen) setAdding(false)
-    if (body.epicId) notifyEpicsChanged(slug)
+    if (body.epicIds.length) notifyEpicsChanged(slug)
     load()
   }
 
@@ -211,16 +216,12 @@ export default function ProjectBacklog({ currentUser }) {
                   )}
                   {subs > 0 && <span className="epic-muted">{subs} sub-task{subs === 1 ? '' : 's'}</span>}
                   {canEdit ? (
-                    <select
-                      className="form-input backlog-epic-select"
-                      value={s.epicId && epicsById[s.epicId] ? s.epicId : ''}
+                    <EpicMenu
+                      epics={epics}
+                      value={epicIdsOf(s)}
                       disabled={busyId === s.id}
-                      onChange={e => act(s, () => setStoryEpic(slug, s, e.target.value || null))}
-                      title="Epic"
-                    >
-                      <option value="">No epic</option>
-                      {epics.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
-                    </select>
+                      onToggle={(id, on) => act(s, () => (on ? addStoryEpic(slug, s, id) : removeStoryEpic(slug, s, id)))}
+                    />
                   ) : null}
                   {canPlan && openSprints.length > 0 && (
                     <select

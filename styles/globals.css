@@ -6051,6 +6051,10 @@ a.backlog-group-name:hover { text-decoration: underline; }
 .backlog-priority--medium { background: #f59e0b; }
 .backlog-priority--low { background: #16a34a; }
 .backlog-epic-select { width: 160px; flex-shrink: 0; font-size: 12px; padding: 4px 6px; }
+.backlog-row .epic-menu-trigger { flex: 0 0 160px; width: 160px; max-width: 160px; }
+.epic-menu-trigger { text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.epic-menu-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--status-color); flex-shrink: 0; }
+.epic-picker { margin-top: 8px; }
 .backlog-ready { font-size: 12px; padding: 4px 10px; white-space: nowrap; }
 
 @media (max-width: 640px) {

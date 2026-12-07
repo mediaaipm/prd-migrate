@@ -27,6 +27,7 @@ import qaH from '../api/projects/[slug]/qa.js'
 import sprintH from '../api/projects/[slug]/sprint.js'
 import epicsH from '../api/projects/[slug]/epics/index.js'
 import epicOne from '../api/projects/[slug]/epics/[id].js'
+import { epicIdsOf } from '../../lib/epic-ids.js'
 import dashboardH from '../api/projects/[slug]/dashboard.js'
 import teamsH from '../api/teams.js'
 import personH from '../api/people/[name].js'
@@ -103,7 +104,7 @@ function rowOf(ctx, p, t, byId) {
     assignees: names(t.assignees),
     dueDate: t.dueDate || null,
     parent: parent ? { key: ctx.keyOf(p, parent), title: parent.title } : (t.parentId || null),
-    epicId: t.epicId || null,
+    epicIds: epicIdsOf(t),
   }
 }
 
@@ -174,7 +175,7 @@ const TOOLS = [
         kind: { type: 'string', enum: ['story', 'subtask', 'any'] },
         assignee: { type: 'string', description: 'Display name; "me" = this account.' },
         parent: { type: 'string', description: 'Only sub-tasks of this story (key or id).' },
-        epic: { type: 'string', description: 'Epic id (from list_epics) — stories in it.' },
+        epic: { type: 'string', description: 'Epic id (from list_epics) — stories in it (a story may be in several epics).' },
         version: { type: 'string', description: 'Only this PRD version\'s list ("none" = the unversioned list).' },
         limit: { type: 'number', description: `Default 50, max ${LIMIT_MAX}.` },
       },
@@ -196,7 +197,7 @@ const TOOLS = [
         (!a.kind || a.kind === 'any' || (a.kind === 'story' ? !t.parentId : !!t.parentId)) &&
         (!who || names(t.assignees).some(n => n.toLowerCase() === String(who).toLowerCase())) &&
         (!parentId || t.parentId === parentId) &&
-        (!a.epic || t.epicId === a.epic) &&
+        (!a.epic || epicIdsOf(t).includes(a.epic)) &&
         (!a.version || (a.version === 'none' ? !t.version : t.version === a.version)) &&
         (!words.length || words.every(w => `${ctx.keyOf(p, t)} ${t.title}`.toLowerCase().includes(w))))
       const limit = Math.min(Math.max(Number(a.limit) || 50, 1), LIMIT_MAX)
@@ -215,7 +216,7 @@ const TOOLS = [
       return {
         key: ctx.keyOf(p, t), id: t.id, version, title: t.title, kind: t.parentId ? 'subtask' : 'story',
         status: t.status, priority: t.priority, points: t.points ?? null, assignees: names(t.assignees),
-        startDate: t.startDate || null, dueDate: t.dueDate || null, epicId: t.epicId || null, category: t.category || null,
+        startDate: t.startDate || null, dueDate: t.dueDate || null, epicIds: epicIdsOf(t), category: t.category || null,
         labelIds: t.labelIds || [], description: t.description || '', userStory: t.userStory || null,
         acceptance: (t.acceptance || []).map(c => ({ id: c.id, text: c.text, done: !!c.done })),
         checklist: (t.checklist || []).map(c => ({ id: c.id, text: c.text, done: !!c.done })),
@@ -238,7 +239,7 @@ const TOOLS = [
         description: { type: 'string' }, status: S.status, priority: S.priority, assignees: S.assignees,
         startDate: S.date, dueDate: S.date, points: S.points,
         labelIds: { type: 'array', items: { type: 'string' }, description: 'Label ids from get_project. Required when the project has labels.' }, category: { type: 'string', description: 'Category id.' },
-        epicId: { type: 'string', description: 'Stories only.' },
+        epicIds: { type: 'array', items: { type: 'string' }, description: 'Stories only: epic ids (from list_epics). A story may be in several epics.' },
         userStory: { type: 'object', properties: { role: { type: 'string' }, goal: { type: 'string' }, benefit: { type: 'string' } }, description: 'Stories only: As a <role> I want <goal> so that <benefit>.' },
         acceptance: { type: 'array', items: { type: 'string' }, description: 'Stories only: acceptance criteria.' },
       },
@@ -252,7 +253,9 @@ const TOOLS = [
       const body = { title: String(a.title || '').trim() }
       if (!body.title) throw new ToolError('`title` is required.')
       if (parentId) body.parentId = parentId
-      for (const k of ['description', 'status', 'priority', 'startDate', 'dueDate', 'points', 'category', 'epicId', 'userStory']) if (a[k] != null) body[k] = a[k]
+      for (const k of ['description', 'status', 'priority', 'startDate', 'dueDate', 'points', 'category', 'userStory']) if (a[k] != null) body[k] = a[k]
+      if (Array.isArray(a.epicIds)) body.epicIds = a.epicIds
+      else if (typeof a.epicId === 'string' && a.epicId) body.epicIds = [a.epicId]
       if (Array.isArray(a.assignees)) body.assignees = a.assignees
       if (Array.isArray(a.labelIds)) body.labelIds = a.labelIds
       if (Array.isArray(a.acceptance)) body.acceptance = a.acceptance.map(text => ({ text: String(text) }))
@@ -270,6 +273,7 @@ const TOOLS = [
         project: S.project, task: S.task, title: { type: 'string' }, description: { type: 'string' },
         priority: S.priority, assignees: S.assignees, startDate: S.date, dueDate: S.date, points: S.points,
         labelIds: { type: 'array', items: { type: 'string' } }, category: { type: 'string' },
+        epicIds: { type: 'array', items: { type: 'string' }, description: 'Stories only: the full list of epics (replaces it). To add/remove one, use link_epic.' },
         userStory: { type: 'object', properties: { role: { type: 'string' }, goal: { type: 'string' }, benefit: { type: 'string' } } },
       },
       required: ['project', 'task'],
@@ -280,6 +284,7 @@ const TOOLS = [
       for (const k of ['title', 'description', 'priority', 'startDate', 'dueDate', 'points', 'category', 'userStory']) if (a[k] !== undefined) body[k] = a[k]
       if (Array.isArray(a.assignees)) body.assignees = a.assignees
       if (Array.isArray(a.labelIds)) body.labelIds = a.labelIds
+      if (Array.isArray(a.epicIds)) body.epicIds = a.epicIds
       if (!Object.keys(body).length) throw new ToolError('Nothing to change.')
       const out = await ctx.call(taskHandler(version), { method: 'PUT', query: taskQuery(p.slug, t, version), body })
       return { updated: true, key: ctx.keyOf(p, t), changed: Object.keys(body), status: out?.status ?? t.status }
@@ -326,13 +331,19 @@ const TOOLS = [
   },
   {
     name: 'link_epic',
-    description: 'Put a story in an epic, or take it out (epic_id null). Stories only.',
-    inputSchema: { type: 'object', properties: { project: S.project, task: S.task, epic_id: { type: ['string', 'null'] } }, required: ['project', 'task', 'epic_id'] },
-    run: async ({ project, task, epic_id }, ctx) => {
+    description: 'Add a story to an epic (it keeps its other epics — a story may be in several), take it out of one (remove: true), or out of every epic (epic_id null). Stories only.',
+    inputSchema: {
+      type: 'object',
+      properties: { project: S.project, task: S.task, epic_id: { type: ['string', 'null'] }, remove: { type: 'boolean', description: 'Take the story out of this epic instead of adding it.' } },
+      required: ['project', 'task', 'epic_id'],
+    },
+    run: async ({ project, task, epic_id, remove }, ctx) => {
       const { p, t, version } = await ctx.resolve(project, task)
       if (t.parentId) throw new ToolError('Only stories belong to an epic — a sub-task follows its story.')
-      await ctx.call(taskHandler(version), { method: 'PUT', query: taskQuery(p.slug, t, version), body: { epicId: epic_id || null } })
-      return { key: ctx.keyOf(p, t), epicId: epic_id || null }
+      const current = epicIdsOf(await ctx.call(taskHandler(version), { query: taskQuery(p.slug, t, version) }))
+      const next = !epic_id ? [] : remove ? current.filter(x => x !== epic_id) : [...new Set([...current, epic_id])]
+      await ctx.call(taskHandler(version), { method: 'PUT', query: taskQuery(p.slug, t, version), body: { epicIds: next } })
+      return { key: ctx.keyOf(p, t), epicIds: next }
     },
   },
   {

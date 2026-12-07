@@ -6,7 +6,7 @@ import { taskDraft, taskCreateBody } from '../lib/task-draft'
 import { hasPerm, isSuperAdmin, canAddUnder } from '../lib/client-permissions'
 import SubmitButton from './SubmitButton'
 import TaskForm, { blankForm } from './TaskForm'
-import { useEpics, epicMap } from '../lib/epics'
+import { useEpics, epicMap, epicIdsOf } from '../lib/epics'
 import TaskContextMenu from './TaskContextMenu'
 import TaskHistoryModal from './TaskHistoryModal'
 import PersonLink from './PersonLink'
@@ -318,8 +318,8 @@ function TaskNode({ node, apiBase, onRefresh, depth = 0, assignees = [], current
       attachments: form.attachments || [],
       cover: form.cover || null,
       labelIds: form.labelIds || [],
-      // Stories only — a sub-task is in its story's epic (the server enforces it).
-      ...(node.parentId ? {} : { epicId: form.epicId || null }),
+      // Stories only — a sub-task is in its story's epics (the server enforces it).
+      ...(node.parentId ? {} : { epicIds: Array.isArray(form.epicIds) ? form.epicIds : [] }),
       // Present only when edited (TaskForm drops unchanged story fields).
       ...('userStory' in form ? { userStory: form.userStory } : {}),
       ...('acceptance' in form ? { acceptance: form.acceptance } : {}),
@@ -454,7 +454,8 @@ function TaskNode({ node, apiBase, onRefresh, depth = 0, assignees = [], current
   // The tree number only says something the ID column doesn't for sub-tasks (1.2)
   // and hand-set overrides; on a story it would just repeat the ID.
   const showNumber = !!node.number && (!!node.parentId || !!node.numberOverride || node.seq == null)
-  const hasMeta = (!node.parentId && node.epicId) || effCategory || (hasChildren && descTotal > 0) || coverSrc(node)
+  const nodeEpics = node.parentId ? [] : epicIdsOf(node)
+  const hasMeta = nodeEpics.length > 0 || effCategory || (hasChildren && descTotal > 0) || coverSrc(node)
     || (node.attachments?.length > 0) || (node.updates?.length > 0) || Number(node.carryOver) > 0
   const dueTone = (() => {
     if (!node.dueDate || localStatus === 'done' || localStatus === 'obsolete') return null
@@ -517,11 +518,11 @@ function TaskNode({ node, apiBase, onRefresh, depth = 0, assignees = [], current
               {node.__context && <span className="task-context-tag" title="Shown as parent context">parent</span>}
             {hasMeta && (
               <div className="tl-meta">
-                {!node.parentId && node.epicId && (
-                  <span className="tl-epic" style={{ '--status-color': epicById[node.epicId]?.color || '#94a3b8' }} title="Epic">
-                    {epicById[node.epicId]?.name || 'Unknown epic'}
+                {nodeEpics.map(eid => (
+                  <span key={eid} className="tl-epic" style={{ '--status-color': epicById[eid]?.color || '#94a3b8' }} title="Epic">
+                    {epicById[eid]?.name || 'Unknown epic'}
                   </span>
-                )}
+                ))}
                 {effCategory && (
                   <span
                     className={`task-cat-chip${ownCategory ? '' : ' task-cat-chip--inherited'}${catDef ? '' : ' task-cat-chip--orphan'}`}
@@ -662,7 +663,7 @@ function TaskNode({ node, apiBase, onRefresh, depth = 0, assignees = [], current
               attachments: Array.isArray(node.attachments) ? node.attachments : [],
               cover: node.cover || null,
               labelIds: Array.isArray(node.labelIds) ? node.labelIds : [],
-              epicId: node.epicId || '',
+              epicIds: epicIdsOf(node),
               userStory: node.userStory || null,
               acceptance: Array.isArray(node.acceptance) ? node.acceptance : [],
             }}
@@ -813,7 +814,7 @@ function TaskNode({ node, apiBase, onRefresh, depth = 0, assignees = [], current
                   attachments: Array.isArray(node.attachments) ? node.attachments : [],
                   cover: node.cover || null,
                   labelIds: Array.isArray(node.labelIds) ? node.labelIds : [],
-                  epicId: node.epicId || '',
+                  epicIds: epicIdsOf(node),
                   userStory: node.userStory || null,
                   acceptance: Array.isArray(node.acceptance) ? node.acceptance : [],
                 }}

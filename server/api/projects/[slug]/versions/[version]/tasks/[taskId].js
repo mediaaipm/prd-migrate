@@ -17,6 +17,7 @@ const { sanitizeAcceptance, stampAcceptance, acceptanceStructureIntact } = requi
 const { sanitizeUserStory } = require('../../../../../../../lib/user-story');
 const { QA_STATUS, notifyQaReviewers } = require('../../../../../../../lib/qa-store');
 const { allowReparent, moveParentId, isNestingCapped } = require('../../../../../../../lib/task-nesting');
+const { requestedEpicIds } = require('../../../../../../../lib/epic-ids');
 const { epicLinkError } = require('../../../../../../../lib/epic-store');
 
 // Same shared surfaces as the root task route: a board opened on a version tab
@@ -126,10 +127,14 @@ async function route(req, res) {
       const parentAfter = 'parentId' in updates ? updates.parentId : before.parentId;
       updates.userStory = parentAfter ? null : sanitizeUserStory(updates.userStory);
     }
-    if ('epicId' in updates) {
-      if (updates.epicId === '') updates.epicId = null;
+    // A story's epics (several allowed): `epicIds` replaces the list; the legacy single
+    // `epicId` is read as a one-item list (lib/epic-ids.js).
+    const nextEpicIds = requestedEpicIds(updates);
+    if (nextEpicIds !== undefined) {
+      updates = { ...updates, epicIds: nextEpicIds };
+      delete updates.epicId;
       const parentAfter = 'parentId' in updates ? updates.parentId : before.parentId;
-      const epicError = await epicLinkError(slug, updates.epicId, parentAfter);
+      const epicError = await epicLinkError(slug, nextEpicIds, parentAfter);
       if (epicError) return res.status(400).json({ error: epicError });
     }
     // Changing a task's display id is an admin-level action.

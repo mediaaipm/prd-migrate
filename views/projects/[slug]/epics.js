@@ -7,7 +7,7 @@ import Nav from '../../../components/Nav'
 import PageHeader from '../../../components/PageHeader'
 import { apiFetch } from '../../../lib/api-fetch'
 import {
-  useEpics, createEpic, updateEpic, deleteEpic, fetchEpic, setStoryEpic,
+  useEpics, createEpic, updateEpic, deleteEpic, fetchEpic, addStoryEpic, removeStoryEpic, epicIdsOf,
   EPIC_STATUSES, EPIC_STATUS, EPIC_COLORS, epicMap, pct,
 } from '../../../lib/epics'
 
@@ -136,7 +136,7 @@ function LinkStoriesPanel({ slug, epic, epicsById, onDone, onCancel }) {
   useEffect(() => {
     apiFetch(`/api/projects/${slug}/tasks?allVersions=1&fields=picker`)
       .then(r => (r.ok ? r.json() : []))
-      .then(list => setStories((Array.isArray(list) ? list : []).filter(t => !t.parentId && !isRetired(t) && t.epicId !== epic.id)))
+      .then(list => setStories((Array.isArray(list) ? list : []).filter(t => !t.parentId && !isRetired(t) && !epicIdsOf(t).includes(epic.id))))
       .catch(() => setStories([]))
   }, [slug, epic.id])
 
@@ -154,7 +154,7 @@ function LinkStoriesPanel({ slug, epic, epicsById, onDone, onCancel }) {
     const chosen = (stories || []).filter(s => picked.has(s.id))
     const failed = []
     for (const s of chosen) {
-      try { await setStoryEpic(slug, s, epic.id) } catch (e) { failed.push(`${s.title}: ${e.message}`) }
+      try { await addStoryEpic(slug, s, epic.id) } catch (e) { failed.push(`${s.title}: ${e.message}`) }
     }
     setBusy(false)
     if (failed.length) { setError(failed.join('\n')); return }
@@ -171,7 +171,8 @@ function LinkStoriesPanel({ slug, epic, epicsById, onDone, onCancel }) {
         {stories === null && <div className="epic-muted">Loading stories…</div>}
         {stories && shown.length === 0 && <div className="epic-muted">No stories to link.</div>}
         {shown.map(s => {
-          const other = s.epicId ? epicsById[s.epicId] : null
+          // A story may be in several epics: linking adds this one, the others stay.
+          const others = epicIdsOf(s).map(id => epicsById[id]).filter(Boolean)
           return (
             <label key={`${s.version || ''}:${s.id}`} className="epic-link-row">
               <input type="checkbox" checked={picked.has(s.id)} onChange={() => toggle(s.id)} />
@@ -179,7 +180,7 @@ function LinkStoriesPanel({ slug, epic, epicsById, onDone, onCancel }) {
               <span className="epic-link-title">{s.title}</span>
               {s.version && <span className="epic-version">v{s.version}</span>}
               <TaskStatusChip status={s.status} />
-              {other && <span className="epic-chip" style={{ '--status-color': other.color }} title="Linking moves it out of this epic">◆ {other.name}</span>}
+              {others.map(o => <span key={o.id} className="epic-chip" style={{ '--status-color': o.color }} title="Already in this epic — it stays there too">◆ {o.name}</span>)}
             </label>
           )
         })}
@@ -211,8 +212,8 @@ function EpicDetailModal({ slug, epicId, epicsById, canLink, canManage, onEdit, 
   useEffect(() => { load() }, [slug, epicId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function unlink(story) {
-    if (!confirm(`Unlink “${story.title}” from this epic? The story and its sub-tasks stay as they are.`)) return
-    try { await setStoryEpic(slug, story, null); await load() } catch (e) { alert(e.message) }
+    if (!confirm(`Unlink “${story.title}” from this epic? The story, its sub-tasks and its other epics stay as they are.`)) return
+    try { await removeStoryEpic(slug, story, epicId); await load() } catch (e) { alert(e.message) }
   }
 
   // The page's list is refetched after every edit/link, so it wins over this modal's
