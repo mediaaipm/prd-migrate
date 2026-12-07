@@ -366,7 +366,7 @@ export default function TasksPage({ currentUser }) {
       <main className="page page--full">
         <PageHeader
           title="Tasks"
-          subtitle={version ? `Version ${version}${version === latestVersion ? ' (latest)' : ''} — switch versions with the tabs below.` : null}
+          subtitle={version ? `Version ${version}${version === latestVersion ? ' (latest)' : ''} — pick another from the Version dropdown.` : null}
           actions={<>
             <div className="kanban-view-toggle">
               <button
@@ -400,15 +400,25 @@ export default function TasksPage({ currentUser }) {
         />
 
         <div className="task-context-tabs">
-          {versions.map(v => (
-            <Link
-              key={v.version}
-              href={v.version === latestVersion ? `/projects/${slug}/tasks` : `/projects/${slug}/tasks?version=${v.version}`}
-              className={`task-context-tab ${version === v.version ? 'active' : ''}`}
-            >
-              v{v.version}{v.version === latestVersion && <span className="task-context-tab-tag">latest</span>}
-            </Link>
-          ))}
+          <Link href={`/projects/${slug}/tasks`} className="task-context-tab active">All tasks</Link>
+          {versions.length > 0 && (
+            <label className="task-version-pick">
+              <span>Version</span>
+              <select
+                className="form-input"
+                value={version || ''}
+                onChange={e => {
+                  const v = e.target.value
+                  router.push(v === latestVersion ? `/projects/${slug}/tasks` : `/projects/${slug}/tasks?version=${encodeURIComponent(v)}`)
+                }}
+                aria-label="Version"
+              >
+                {versions.map(v => (
+                  <option key={v.version} value={v.version}>v{v.version}{v.version === latestVersion ? ' (latest)' : ''}</option>
+                ))}
+              </select>
+            </label>
+          )}
           <div className="task-context-tools">
             {!loading && <StatusCounts tasks={tasks} />}
           </div>

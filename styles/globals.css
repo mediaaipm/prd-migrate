@@ -7641,4 +7641,5 @@ button.qa-card-name { background: none; border: none; padding: 0; text-align: le
 /* Move to version… (components/MoveVersionModal.js) */
 .move-version-story { font-size: 13px; color: var(--text); overflow-wrap: anywhere; }
 .move-version-story strong { color: var(--muted); font-weight: 600; margin-right: 4px; }
-.task-context-tab-tag { margin-left: 6px; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; padding: 1px 5px; border-radius: 999px; background: var(--tint-blue-bg); color: var(--tint-blue-fg); vertical-align: 1px; }
+.task-version-pick { display: inline-flex; align-self: center; align-items: center; gap: 8px; margin-left: 12px; font-size: 12px; color: var(--muted); }
+.task-version-pick .form-input { width: auto; min-width: 140px; padding: 5px 28px 5px 10px; font-size: 13px; }
