@@ -26,6 +26,7 @@ import myTasksH from '../api/my-tasks.js'
 import qaH from '../api/projects/[slug]/qa.js'
 import sprintH from '../api/projects/[slug]/sprint.js'
 import epicsH from '../api/projects/[slug]/epics/index.js'
+import epicOne from '../api/projects/[slug]/epics/[id].js'
 import dashboardH from '../api/projects/[slug]/dashboard.js'
 import teamsH from '../api/teams.js'
 import personH from '../api/people/[name].js'
@@ -446,6 +447,51 @@ const TOOLS = [
       const p = await ctx.project(project)
       const d = await ctx.call(epicsH, { query: { slug: p.slug } })
       return (d.epics || []).map(e => ({ id: e.id, name: e.name, status: e.status, owner: e.owner || null, targetDate: e.targetDate || null, description: clip(e.description, 300), progress: e.progress || undefined }))
+    },
+  },
+  {
+    name: 'create_epic',
+    description: 'Create an epic in a project (needs the project-edit right: team lead, manager or admin). Then put stories in it with link_epic.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: S.project,
+        name: { type: 'string', description: 'Epic name (max 120 chars).' },
+        description: { type: 'string' },
+        status: { type: 'string', enum: ['planned', 'in-progress', 'done'], description: 'Default planned.' },
+        owner: { type: 'string', description: 'Display name of the owner.' },
+        startDate: { type: 'string', description: 'YYYY-MM-DD' },
+        targetDate: { type: 'string', description: 'YYYY-MM-DD, not before startDate.' },
+        color: { type: 'string', description: '#rrggbb' },
+      },
+      required: ['project', 'name'],
+    },
+    run: async ({ project, ...fields }, ctx) => {
+      const p = await ctx.project(project)
+      const e = await ctx.call(epicsH, { method: 'POST', query: { slug: p.slug }, body: fields })
+      return { id: e.id, name: e.name, status: e.status, owner: e.owner || null, startDate: e.startDate || null, targetDate: e.targetDate || null }
+    },
+  },
+  {
+    name: 'update_epic',
+    description: 'Edit an epic: name, description, status, owner, dates, colour. Only the fields sent change. Same right as create_epic. Deleting an epic is not available here.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: S.project,
+        epic_id: { type: 'string', description: 'From list_epics.' },
+        name: { type: 'string' }, description: { type: 'string' },
+        status: { type: 'string', enum: ['planned', 'in-progress', 'done'] },
+        owner: { type: ['string', 'null'] }, startDate: { type: ['string', 'null'] }, targetDate: { type: ['string', 'null'] },
+        color: { type: 'string' },
+      },
+      required: ['project', 'epic_id'],
+    },
+    run: async ({ project, epic_id, ...fields }, ctx) => {
+      if (!Object.keys(fields).length) throw new ToolError('Send at least one field to change.')
+      const p = await ctx.project(project)
+      const e = await ctx.call(epicOne, { method: 'PUT', query: { slug: p.slug, id: String(epic_id) }, body: fields })
+      return { id: e.id, name: e.name, status: e.status, owner: e.owner || null, startDate: e.startDate || null, targetDate: e.targetDate || null }
     },
   },
   {

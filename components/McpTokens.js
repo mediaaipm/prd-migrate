@@ -132,7 +132,7 @@ export default function McpTokens() {
               <pre className="tok-pre">{s.text}</pre>
             </div>
           ))}
-          <p className="tok-note">What it can do: read projects, tasks, My tasks, sprints, epics, the QA board, Insights, teams and people; create and edit tasks and sub-tasks, change status, comment, tick acceptance criteria, give QA verdicts, link epics, plan sprints. It cannot delete anything or change admin settings — and everything is limited to what your account may do in the app.</p>
+          <p className="tok-note">What it can do: read projects, tasks, My tasks, sprints, epics, the QA board, Insights, teams and people; create and edit tasks and sub-tasks, change status, comment, tick acceptance criteria, give QA verdicts, create and edit epics, link stories to epics, plan sprints. It cannot delete anything or change admin settings — and everything is limited to what your account may do in the app.</p>
         </section>
     </>
   )
