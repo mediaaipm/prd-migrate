@@ -4,6 +4,7 @@ const { recordTaskUpdate, recordTaskHistory } = require('../../../../lib/task-hi
 const { getSessionUser } = require('../../../../lib/session')
 const { isLeadUser } = require('../../../../lib/roles')
 const { qaQueue, qaVerdict, notifyVerdict, QaError } = require('../../../../lib/qa-store')
+const { resolveTaskVersion } = require('../../../../lib/task-move-version')
 
 // The QA board (lib/qa-store.js).
 //   GET   stories waiting for QA, passed on dev (still in review), sent back for rework,
@@ -29,11 +30,13 @@ export default async function handler(req, res) {
     if (typeof body.taskId !== 'string' || !body.taskId) return res.status(400).json({ error: 'taskId required' })
     const me = getSessionUser(req) || {}
     const actor = getAuditUser(req)
+    // No version given: whichever list holds the story (lib/task-move-version.js).
+    const v = await resolveTaskVersion(slug, typeof body.version === 'string' && body.version ? body.version : null, body.taskId)
     let out
     try {
       out = await qaVerdict(slug, {
         taskId: body.taskId,
-        version: typeof body.version === 'string' && body.version ? body.version : null,
+        version: v,
         verdict: body.verdict,
         note: body.note,
         allowUnmet: body.allowUnmet === true,
@@ -45,7 +48,6 @@ export default async function handler(req, res) {
       throw e
     }
     const { task, before, cascaded, placement, note } = out
-    const v = typeof body.version === 'string' && body.version ? body.version : null
     const verdict = body.verdict
     const kind = { pass: 'passed', 'dev-pass': 'dev_passed', rework: 'rework' }[verdict]
     await Promise.all([

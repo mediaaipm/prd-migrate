@@ -938,7 +938,7 @@ function countDescendants(node) {
 
 export default function TaskTree({ tasks, apiBase, slug, onRefresh, currentUser, taskAcl, taskPrefix, focusTaskId, version = null, versions = [] }) {
   const [moveTask, setMoveTask] = useState(null)
-  const canMoveVersion = (version || versions.length > 0) ? setMoveTask : null
+  const canMoveVersion = versions.some(v => v.version !== version) ? setMoveTask : null
   const [addingRoot, setAddingRoot] = useState(false)
   const [expandSignal, setExpandSignal] = useState(null)  // { n, value } broadcast to every TaskNode
   const [copiedAll, setCopiedAll] = useState(0)  // count of links in the last copy, 0 = idle

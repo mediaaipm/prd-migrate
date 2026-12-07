@@ -1,4 +1,5 @@
 const { normRole, restrictedStatusesFor, isQaStatus, subtaskDoneOpen, storyObsoleteBarred } = require('../../../../../lib/roles');
+const { resolveTaskVersion } = require('../../../../../lib/task-move-version');
 const { subtaskStatus } = require('../../../../../lib/subtask-status');
 const { getSessionUser } = require('../../../../../lib/session');
 const { getTask, updateTask, deleteTask, reorderTask, moveTask, restorePositions, reorderBoard, listTasks } = require('../../../../../lib/task-store');
@@ -39,7 +40,9 @@ export default async function handler(req, res) {
 async function route(req, res) {
   const { slug, taskId, version } = req.query;
   if (!await requireProjectAccess(slug, req, res)) return;
-  const v = version || null;
+  // No version = an old link or a card opened before the root list was retired:
+  // serve the task from whichever list holds it now (lib/task-move-version.js).
+  const v = await resolveTaskVersion(slug, version || null, taskId);
 
   if (req.method === 'GET') {
     // ?family=1 — plus slim ancestors/children, for the in-place card (lib/task-family.js).

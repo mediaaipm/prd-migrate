@@ -1,4 +1,5 @@
 const { getTaskHistory } = require('../../../../../../lib/task-history-store');
+const { resolveTaskVersion } = require('../../../../../../lib/task-move-version');
 const { getTask } = require('../../../../../../lib/task-store');
 const { requireProjectAccess } = require('../../../../../../lib/require-permission');
 
@@ -30,9 +31,10 @@ function fallbackHistory(task) {
 }
 
 export default async function handler(req, res) {
-  const { slug, taskId, version } = req.query;
+  const { slug, taskId } = req.query;
   // Activity log is viewable by anyone with access to the project.
   if (!await requireProjectAccess(slug, req, res)) return;
+  const version = await resolveTaskVersion(slug, req.query.version || null, taskId);
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
   const history = await getTaskHistory(slug, version || null, taskId);
   if (history && history.length > 0) return res.status(200).json(history);

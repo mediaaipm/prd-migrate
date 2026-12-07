@@ -72,7 +72,7 @@ function TaskSkeleton() {
 
 export default function TasksPage({ currentUser }) {
   const router = useRouter()
-  const { slug, version, task: focusTaskId } = router.query
+  const { slug, version: queryVersion, task: focusTaskId } = router.query
 
   const [projectName, setProjectName] = useState('')
   const [access, setAccess] = useState(null)
@@ -84,6 +84,12 @@ export default function TasksPage({ currentUser }) {
   const [serverTasks, setServerTasks] = useState([])
   const [loading, setLoading] = useState(true)
   const [versions, setVersions] = useState([])
+  // The page opens on the project's latest version; ?version= switches. The old
+  // unversioned list is retired (lib/task-move-version.js), so it is only read for a
+  // project that has no version at all.
+  const [latestVersion, setLatestVersion] = useState(null)
+  const [projectReady, setProjectReady] = useState(false)
+  const version = queryVersion || latestVersion || null
   const [viewMode, setViewMode] = useState('list')
   const [showArchived, setShowArchived] = useState(false)
   const [showImport, setShowImport] = useState(false)
@@ -93,7 +99,7 @@ export default function TasksPage({ currentUser }) {
   const [importError, setImportError] = useState('')
   const [importSuccess, setImportSuccess] = useState('')
 
-  const apiBase = slug
+  const apiBase = slug && (queryVersion || projectReady)
     ? version
       ? `/api/projects/${slug}/versions/${version}/tasks`
       : `/api/projects/${slug}/tasks`
@@ -224,11 +230,14 @@ export default function TasksPage({ currentUser }) {
         if (p) {
           setProjectName(p.name)
           setVersions(p.versions || [])
+          setLatestVersion(p.latestVersion || null)
           setTaskAcl(p.taskAcl || null)
           setTaskPrefix(p.taskPrefix || '')
           setTaskSeqStart(p.taskSeqStart || 1)
         }
+        setProjectReady(true)
       })
+      .catch(() => setProjectReady(true))
   }, [router.isReady, slug])
 
   // This project's effective role policy (per-project overrides fold in here).
@@ -356,8 +365,8 @@ export default function TasksPage({ currentUser }) {
       <Nav projectName={projectName} />
       <main className="page page--full">
         <PageHeader
-          title={version ? `v${version} tasks` : 'Tasks'}
-          subtitle={version ? `Only the tasks planned for version ${version}.` : null}
+          title="Tasks"
+          subtitle={version ? `Version ${version}${version === latestVersion ? ' (latest)' : ''} — switch versions with the tabs below.` : null}
           actions={<>
             <div className="kanban-view-toggle">
               <button
@@ -391,19 +400,13 @@ export default function TasksPage({ currentUser }) {
         />
 
         <div className="task-context-tabs">
-          <Link
-            href={`/projects/${slug}/tasks`}
-            className={`task-context-tab ${!version ? 'active' : ''}`}
-          >
-            All tasks
-          </Link>
           {versions.map(v => (
             <Link
               key={v.version}
-              href={`/projects/${slug}/tasks?version=${v.version}`}
+              href={v.version === latestVersion ? `/projects/${slug}/tasks` : `/projects/${slug}/tasks?version=${v.version}`}
               className={`task-context-tab ${version === v.version ? 'active' : ''}`}
             >
-              v{v.version}
+              v{v.version}{v.version === latestVersion && <span className="task-context-tab-tag">latest</span>}
             </Link>
           ))}
           <div className="task-context-tools">

@@ -11,11 +11,18 @@ const { allowCreateUnder } = require('../../../../../lib/task-nesting');
 const { requestedEpicIds, epicIdsOf } = require('../../../../../lib/epic-ids');
 const { epicLinkError } = require('../../../../../lib/epic-store');
 const { withCpuLog } = require('../../../../../lib/cpu-log');
+const { retireRootList, defaultVersion } = require('../../../../../lib/task-move-version');
 
 async function handler(req, res) {
   const { slug, version } = req.query;
   if (!await requireProjectAccess(slug, req, res)) return;
-  const v = version || null;
+  let v = version || null;
+  // The unversioned list is retired once the project has a version: it is moved into
+  // the latest one (lib/task-move-version.js), and a write with no version lands there.
+  if (!v && !req.query.allVersions) {
+    try { await retireRootList(slug); } catch (e) { console.error('retireRootList', slug, e && e.message); }
+    v = await defaultVersion(slug);
+  }
 
   if (req.method === 'GET') {
     if (!await requirePermission('task:view', slug)(req, res)) return;
@@ -88,7 +95,7 @@ async function handler(req, res) {
         recordTaskCreate(slug, v, task.id, getAuditUser(req), task),
       ]);
     }
-    return res.status(201).json(stripTaskMedia(task, slug, v));
+    return res.status(201).json({ ...stripTaskMedia(task, slug, v), version: v });
   }
   res.status(405).json({ error: 'Method not allowed' });
 }

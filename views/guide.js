@@ -230,7 +230,7 @@ export default function Guide({ currentUser }) {
             </Section>
 
             <Section s={sec('board')} hidden={hidden}>
-              <p>The Tasks page has three views — switch at the top right. The <em>All tasks</em> tab and the version tabs choose which version's list you are looking at.</p>
+              <p>The Tasks page has three views — switch at the top right. It opens on the project's <strong>latest version</strong> (tagged <em>latest</em>); the version tabs switch to another version's list. New stories — from here, Backlog, <em>+ Add task</em> or the Claude connector — land in the latest version unless you are on another version's tab. The old version-less <em>All tasks</em> list was retired: its stories moved into the latest version as archived (see them with <em>Show archived</em>).</p>
               <h3>Board</h3>
               <ul>
                 <li><strong>Only stories are cards.</strong> Drag a story to another column to change its status.</li>
@@ -241,7 +241,7 @@ export default function Guide({ currentUser }) {
                 <li><em>Filters</em> narrows by status, priority, category, label, dates or person. A story shown faded is there only because one of its sub-tasks matches.</li>
               </ul>
               <h3>List</h3>
-              <p>The same tree as a table — status, priority, points, people, due date and ID in columns. Change a status right from its pill, expand a story to see its sub-tasks, drag rows to reorder or re-nest, and use a row's <em>⋯</em> menu to add a sub-task, edit, copy a link, open its board, comment or archive. Leads can also pick <em>Move to version…</em> on a story to move it, with all its sub-tasks, to another version (or to no version) — its ID, sprint, epics, comments and history go with it.</p>
+              <p>The same tree as a table — status, priority, points, people, due date and ID in columns. Change a status right from its pill, expand a story to see its sub-tasks, drag rows to reorder or re-nest, and use a row's <em>⋯</em> menu to add a sub-task, edit, copy a link, open its board, comment or archive. Leads can also pick <em>Move to version…</em> on a story to move it, with all its sub-tasks, to another version — its ID, sprint, epics, comments and history go with it.</p>
               <h3>Calendar</h3>
               <p>Tasks on their due dates. Drag a task to another day to move its due date.</p>
             </Section>

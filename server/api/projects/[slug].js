@@ -2,11 +2,14 @@ const { getProject, updateProject, deleteProject } = require('../../../lib/prd-s
 const { logAudit } = require('../../../lib/audit-log');
 const { requirePermission, requireProjectAccess, hasPermission } = require('../../../lib/require-permission');
 const { requireSuperAdmin } = require('../../../lib/require-superadmin');
+const { retireRootList } = require('../../../lib/task-move-version');
 
 export default async function handler(req, res) {
   const { slug } = req.query;
   if (!await requireProjectAccess(slug, req, res)) return;
   if (req.method === 'GET') {
+    // One-off: the old unversioned task list moves into the latest version (lib/task-move-version.js).
+    try { await retireRootList(slug); } catch (e) { console.error('retireRootList', slug, e && e.message); }
     const project = await getProject(slug);
     if (!project) return res.status(404).json({ error: 'Project not found' });
     // Reads are not audited: this route backs nearly every project page, and logging

@@ -3,12 +3,9 @@ import { apiFetch } from '../lib/api-fetch'
 
 // "Move to version…" from a story's ⋯ menu: the story and all its sub-tasks move to
 // another version's task list (server/api/projects/[slug]/move-story.js). `version`
-// = where it is now (null = no version), `versions` = the project's version list.
+// = where it is now, `versions` = the project's version list.
 export default function MoveVersionModal({ slug, task, label, version, versions, onClose, onMoved }) {
-  const targets = [
-    ...(version ? [{ value: '', text: 'No version (All tasks)' }] : []),
-    ...versions.filter(v => v.version !== version).map(v => ({ value: v.version, text: `v${v.version}` })),
-  ]
+  const targets = versions.filter(v => v.version !== version).map(v => ({ value: v.version, text: `v${v.version}` }))
   const [to, setTo] = useState(targets[0]?.value ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')

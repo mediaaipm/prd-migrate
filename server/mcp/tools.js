@@ -236,7 +236,7 @@ const TOOLS = [
       type: 'object',
       properties: {
         project: S.project, title: { type: 'string' }, parent: { type: 'string', description: 'Story key/id — makes this a sub-task.' },
-        version: { type: 'string', description: 'PRD version list for a new story (default: the unversioned list). A sub-task always goes in its story\'s list.' },
+        version: { type: 'string', description: 'PRD version list for a new story (default: the project\'s latest version). A sub-task always goes in its story\'s list.' },
         description: { type: 'string' }, status: S.status, priority: S.priority, assignees: S.assignees,
         startDate: S.date, dueDate: S.date, points: S.points,
         labelIds: { type: 'array', items: { type: 'string' }, description: 'Label ids from get_project. Required when the project has labels.' }, category: { type: 'string', description: 'Category id.' },
@@ -262,7 +262,7 @@ const TOOLS = [
       if (Array.isArray(a.acceptance)) body.acceptance = a.acceptance.map(text => ({ text: String(text) }))
       const created = await ctx.call(version ? versionTasks : rootTasks, { method: 'POST', query: version ? { slug: p.slug, version } : { slug: p.slug }, body })
       const t = created?.task || created
-      return { created: true, key: ctx.keyOf(p, t), id: t.id, version, title: t.title, status: t.status }
+      return { created: true, key: ctx.keyOf(p, t), id: t.id, version: created?.version ?? version, title: t.title, status: t.status }
     },
   },
   {
@@ -332,8 +332,8 @@ const TOOLS = [
   },
   {
     name: 'move_story_version',
-    description: 'Move a story (with all its sub-tasks) to another PRD version of the same project. `to_version` null/"" = no version. Stories only; team lead, manager or admin. Its key, sprint, epics and comments stay.',
-    inputSchema: { type: 'object', properties: { project: S.project, task: S.task, to_version: { type: ['string', 'null'] } }, required: ['project', 'task', 'to_version'] },
+    description: 'Move a story (with all its sub-tasks) to another PRD version of the same project. Stories only; team lead, manager or admin. Its key, sprint, epics and comments stay.',
+    inputSchema: { type: 'object', properties: { project: S.project, task: S.task, to_version: { type: 'string' } }, required: ['project', 'task', 'to_version'] },
     run: async ({ project, task, to_version }, ctx) => {
       const { p, t, version } = await ctx.resolve(project, task)
       if (t.parentId) throw new ToolError('Only a story can move to another version — sub-tasks go with their story.')
