@@ -11,18 +11,15 @@ const { allowCreateUnder } = require('../../../../../lib/task-nesting');
 const { requestedEpicIds, epicIdsOf } = require('../../../../../lib/epic-ids');
 const { epicLinkError } = require('../../../../../lib/epic-store');
 const { withCpuLog } = require('../../../../../lib/cpu-log');
-const { retireRootList, defaultVersion } = require('../../../../../lib/task-move-version');
+const { defaultVersion } = require('../../../../../lib/task-move-version');
 
 async function handler(req, res) {
   const { slug, version } = req.query;
   if (!await requireProjectAccess(slug, req, res)) return;
   let v = version || null;
-  // The unversioned list is retired once the project has a version: it is moved into
-  // the latest one (lib/task-move-version.js), and a write with no version lands there.
-  if (!v && !req.query.allVersions) {
-    try { await retireRootList(slug); } catch (e) { console.error('retireRootList', slug, e && e.message); }
-    v = await defaultVersion(slug);
-  }
+  // No unversioned list once the project has a version: a read or write with no
+  // version goes to the latest one (lib/task-move-version.js).
+  if (!v && !req.query.allVersions) v = await defaultVersion(slug);
 
   if (req.method === 'GET') {
     if (!await requirePermission('task:view', slug)(req, res)) return;

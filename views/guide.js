@@ -230,7 +230,7 @@ export default function Guide({ currentUser }) {
             </Section>
 
             <Section s={sec('board')} hidden={hidden}>
-              <p>The Tasks page has three views — switch at the top right. It opens on the project's <strong>latest version</strong> (tagged <em>latest</em>); the version tabs switch to another version's list. New stories — from here, Backlog, <em>+ Add task</em> or the Claude connector — land in the latest version unless you are on another version's tab. The old version-less <em>All tasks</em> list was retired: its stories moved into the latest version as archived (see them with <em>Show archived</em>).</p>
+              <p>The Tasks page has three views — switch at the top right. It opens on the project's <strong>latest version</strong> (tagged <em>latest</em>); the version tabs switch to another version's list. New stories — from here, Backlog, <em>+ Add task</em> or the Claude connector — land in the latest version unless you are on another version's tab.</p>
               <h3>Board</h3>
               <ul>
                 <li><strong>Only stories are cards.</strong> Drag a story to another column to change its status.</li>
