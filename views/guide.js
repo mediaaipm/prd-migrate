@@ -241,7 +241,7 @@ export default function Guide({ currentUser }) {
                 <li><em>Filters</em> narrows by status, priority, category, label, dates or person. A story shown faded is there only because one of its sub-tasks matches.</li>
               </ul>
               <h3>List</h3>
-              <p>The same tree as a table — status, priority, points, people, due date and ID in columns. Change a status right from its pill, expand a story to see its sub-tasks, drag rows to reorder or re-nest, and use a row's <em>⋯</em> menu to add a sub-task, edit, copy a link, open its board, comment or archive.</p>
+              <p>The same tree as a table — status, priority, points, people, due date and ID in columns. Change a status right from its pill, expand a story to see its sub-tasks, drag rows to reorder or re-nest, and use a row's <em>⋯</em> menu to add a sub-task, edit, copy a link, open its board, comment or archive. Leads can also pick <em>Move to version…</em> on a story to move it, with all its sub-tasks, to another version (or to no version) — its ID, sprint, epics, comments and history go with it.</p>
               <h3>Calendar</h3>
               <p>Tasks on their due dates. Drag a task to another day to move its due date.</p>
             </Section>
@@ -262,7 +262,7 @@ export default function Guide({ currentUser }) {
               </ol>
               <h3>Running a sprint</h3>
               <ul>
-                <li><em>Plan</em> — pick stories from the backlog into a sprint. Their sub-tasks come along automatically.</li>
+                <li><em>Plan</em> — pick stories from the backlog into a sprint. Their sub-tasks come along automatically. Click a story's title (either list) to open its card right there — details, status, sub-tasks, acceptance criteria.</li>
                 <li><em>Current sprint</em> — the sprint's goal, days left, progress, and its own board.</li>
                 <li><em>Metrics</em> — burndown, velocity and what was carried over, for every sprint.</li>
               </ul>

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from 'react'
+import { useState, useEffect, useRef, useMemo, createContext, useContext } from 'react'
 import { isLeadUser, statusBlockedFor, subtaskDoneOpen } from '../lib/roles'
 import { apiFetch } from '../lib/api-fetch'
 import { enqueue } from '../lib/submit-queue'
@@ -21,6 +21,10 @@ import { withRev, assigneesUrl } from '../lib/config-cache'
 import { statusOptions } from '../lib/subtask-status'
 import MoreMenu from './MoreMenu'
 import { reworkNote } from '../lib/qa-note'
+import MoveVersionModal from './MoveVersionModal'
+
+// Opens "Move to version…" for a story row; null when the tree has no versions to offer.
+const MoveVersionCtx = createContext(null)
 
 // Statuses come from the kanban columns, so a column added on the board shows up here
 // too. Built-in ones keep their globals.css pill class; custom ones are coloured inline.
@@ -185,6 +189,7 @@ function TaskNode({ node, apiBase, onRefresh, depth = 0, assignees = [], current
   // view's modal shows, so a task reads the same however it was opened.
   const [detailTab, setDetailTab] = useState('details')
   const [showBoard, setShowBoard] = useState(false)
+  const openMoveVersion = useContext(MoveVersionCtx)
 
   useEffect(() => { setLocalStatus(node.status) }, [node.status])
 
@@ -624,6 +629,8 @@ function TaskNode({ node, apiBase, onRefresh, depth = 0, assignees = [], current
               { label: showUpdates ? 'Hide comments' : 'Comments', onClick: () => { setShowUpdates(v => !v); setEditing(false); setAddingChild(false) }, hidden: !canEdit },
               { label: 'Move up', onClick: () => handleMove('up'), hidden: !(canEdit && dnd) },
               { label: 'Move down', onClick: () => handleMove('down'), hidden: !(canEdit && dnd) },
+              // Stories only (sub-tasks ride along); leads only — server/api/projects/[slug]/move-story.js.
+              { label: 'Move to version…', onClick: () => openMoveVersion(node), hidden: !(openMoveVersion && !node.parentId && canEdit && isPriv) },
               { label: 'Archive', onClick: handleArchive, hidden: !canEdit },
               { label: 'Delete', onClick: handleDelete, danger: true, hidden: !canDelete },
             ]}
@@ -929,7 +936,9 @@ function countDescendants(node) {
   return count
 }
 
-export default function TaskTree({ tasks, apiBase, slug, onRefresh, currentUser, taskAcl, taskPrefix, focusTaskId }) {
+export default function TaskTree({ tasks, apiBase, slug, onRefresh, currentUser, taskAcl, taskPrefix, focusTaskId, version = null, versions = [] }) {
+  const [moveTask, setMoveTask] = useState(null)
+  const canMoveVersion = (version || versions.length > 0) ? setMoveTask : null
   const [addingRoot, setAddingRoot] = useState(false)
   const [expandSignal, setExpandSignal] = useState(null)  // { n, value } broadcast to every TaskNode
   const [copiedAll, setCopiedAll] = useState(0)  // count of links in the last copy, 0 = idle
@@ -1189,6 +1198,7 @@ export default function TaskTree({ tasks, apiBase, slug, onRefresh, currentUser,
   }
 
   return (
+    <MoveVersionCtx.Provider value={canMoveVersion}>
     <div className="task-tree">
       <div className="task-tree-toolbar">
         {/* A story. Admin and superadmin only: a regular user adds children only. */}
@@ -1430,6 +1440,18 @@ export default function TaskTree({ tasks, apiBase, slug, onRefresh, currentUser,
           onClose={() => setHistoryTask(null)}
         />
       )}
+      {moveTask && (
+        <MoveVersionModal
+          slug={slug}
+          task={moveTask}
+          label={taskLabel(moveTask)}
+          version={version}
+          versions={versions}
+          onClose={() => setMoveTask(null)}
+          onMoved={() => onRefresh?.()}
+        />
+      )}
     </div>
+    </MoveVersionCtx.Provider>
   )
 }

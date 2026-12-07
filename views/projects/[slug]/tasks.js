@@ -417,7 +417,7 @@ export default function TasksPage({ currentUser }) {
           ) : viewMode === 'calendar' ? (
             <CalendarView tasks={tasks} apiBase={apiBase} slug={slug} currentUser={scopedUser} />
           ) : (
-            <TaskTree tasks={tasks} apiBase={apiBase} slug={slug} onRefresh={refreshTasks} currentUser={scopedUser} taskAcl={taskAcl} taskPrefix={taskPrefix} focusTaskId={focusTaskId} />
+            <TaskTree tasks={tasks} apiBase={apiBase} slug={slug} onRefresh={refreshTasks} currentUser={scopedUser} taskAcl={taskAcl} taskPrefix={taskPrefix} focusTaskId={focusTaskId} version={version || null} versions={versions} />
           )}
         </div>
 

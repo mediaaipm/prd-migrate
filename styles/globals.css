@@ -6189,6 +6189,8 @@ label.planner-row { cursor: pointer; }
 label.planner-row:hover { background: var(--hover); }
 .planner-row.is-on { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .planner-title { flex: 1; min-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.planner-title-link { color: var(--text); text-decoration: none; cursor: pointer; }
+.planner-title-link:hover { text-decoration: underline; color: var(--accent); }
 /* Phone: title on its own line, the chips (epics, QA note, status, points) under it. */
 @media (max-width: 640px) {
   .planner-row { flex-wrap: wrap; row-gap: 4px; }
@@ -7674,3 +7676,7 @@ button.qa-card-name { background: none; border: none; padding: 0; text-align: le
 .team-sort:hover, .team-sort.is-on { color: var(--text); }
 .team-sort:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 
+
+/* Move to version… (components/MoveVersionModal.js) */
+.move-version-story { font-size: 13px; color: var(--text); overflow-wrap: anywhere; }
+.move-version-story strong { color: var(--muted); font-weight: 600; margin-right: 4px; }

@@ -3,6 +3,8 @@ import { isRetired } from '../lib/obsolete'
 import { apiFetch } from '../lib/api-fetch'
 import { useEpics, epicMap, epicIdsOf } from '../lib/epics'
 import { useColumns } from '../lib/kanban-columns'
+import Link from 'next/link'
+import { useTaskPeek, peekClick, taskPageHref } from './TaskPeekModal'
 import { reworkNote } from '../lib/qa-note'
 import { addStoriesToSprint, removeStoriesFromSprint, dateRange, pointsOf, SPRINT_STATUS } from '../lib/sprints'
 
@@ -13,7 +15,7 @@ import { addStoriesToSprint, removeStoriesFromSprint, dateRange, pointsOf, SPRIN
 
 const PRIORITY_RANK = { critical: 0, high: 1, medium: 2, low: 3 }
 
-export default function SprintPlanner({ slug, sprints, velocity, canManage, initialSprintId, onCreateSprint }) {
+export default function SprintPlanner({ slug, sprints, velocity, canManage, initialSprintId, onCreateSprint, onChanged }) {
   const open = useMemo(() => sprints.filter(s => s.status !== 'completed'), [sprints])
   const [sprintId, setSprintId] = useState(initialSprintId || '')
   const [tasks, setTasks] = useState(null)
@@ -48,6 +50,19 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, init
       .catch(() => setTasks([]))
   }, [slug])
   useEffect(() => { loadTasks() }, [loadTasks, sprints])
+  // A story opens as a card in place (status, details, sub-tasks, acceptance) —
+  // planning stays where it was. Edits there refresh both lists.
+  const [peek, openTask] = useTaskPeek(useCallback(() => { loadTasks(); onChanged?.() }, [loadTasks, onChanged]))
+  const titleLink = t => (
+    <Link
+      href={taskPageHref(slug, t.version, t.id)}
+      className="planner-title planner-title-link"
+      title="Open details"
+      onClick={peekClick(openTask, { slug, version: t.version, id: t.id })}
+    >
+      {t.title}
+    </Link>
+  )
 
   // Subtree points per story, within the story's own version list.
   const subtreePoints = useMemo(() => {
@@ -145,7 +160,7 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, init
               <label key={`${t.version || ''}:${t.id}`} className={`planner-row${picked.has(t.id) ? ' is-on' : ''}`}>
                 {canManage && <input type="checkbox" checked={picked.has(t.id)} onChange={() => toggle(t.id)} />}
                 <span className="task-number">{t.number}</span>
-                <span className="planner-title">{t.title}</span>
+                {titleLink(t)}
                 {Number(t.carryOver) > 0 && <span className={`carry-badge${t.carryOver > 1 ? ' carry-badge--hot' : ''}`} title={`Carried over ${t.carryOver}×`}>↻ {t.carryOver}</span>}
                 {reworkNote(t, () => null) && <span className="planner-qa" title={`Sent back from QA: ${t.qa.note}`}>↩ QA: {t.qa.note}</span>}
                 {storyEpics.map(e => <span key={e.id} className="epic-chip planner-epic-chip" style={{ '--status-color': e.color }} title={`Epic: ${e.name}`}>◆ {e.name}</span>)}
@@ -199,7 +214,7 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, init
             return (
               <div key={s.id} className="planner-row">
                 <span className="task-number">{s.number}</span>
-                <span className="planner-title">{s.title}</span>
+                {titleLink(s)}
                 {carriedIn && <span className="carry-badge" title="Carried in from the previous sprint">carried in</span>}
                 {Number(s.carryOver) > 0 && <span className={`carry-badge${s.carryOver > 1 ? ' carry-badge--hot' : ''}`}>↻ {s.carryOver}</span>}
                 {reworkNote(s, () => null) && <span className="planner-qa" title={`Sent back from QA: ${s.qa.note}`}>↩ QA: {s.qa.note}</span>}
@@ -212,6 +227,7 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, init
           })}
         </div>
       </div>
+      {peek}
     </div>
   )
 }

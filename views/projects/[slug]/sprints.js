@@ -137,6 +137,7 @@ export default function ProjectSprints({ currentUser }) {
             canManage={canManage}
             initialSprintId={typeof sprintParam === 'string' ? sprintParam : ''}
             onCreateSprint={() => setCreating(true)}
+            onChanged={reload}
           />
         )}
         {!loading && !forbidden && tab === 'all' && (

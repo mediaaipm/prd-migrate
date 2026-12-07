@@ -27,6 +27,7 @@ import qaH from '../api/projects/[slug]/qa.js'
 import sprintH from '../api/projects/[slug]/sprint.js'
 import epicsH from '../api/projects/[slug]/epics/index.js'
 import epicOne from '../api/projects/[slug]/epics/[id].js'
+import moveStoryH from '../api/projects/[slug]/move-story.js'
 import { epicIdsOf } from '../../lib/epic-ids.js'
 import dashboardH from '../api/projects/[slug]/dashboard.js'
 import teamsH from '../api/teams.js'
@@ -327,6 +328,17 @@ const TOOLS = [
       const next = list.map((c, i) => (i === at ? { ...c, done: !!a.done } : c))
       await ctx.call(taskHandler(version), { method: 'PUT', query: taskQuery(p.slug, t, version), body: { acceptance: next } })
       return { key: ctx.keyOf(p, t), criterion: list[at].text, done: !!a.done, met: next.filter(c => c.done).length, total: next.length }
+    },
+  },
+  {
+    name: 'move_story_version',
+    description: 'Move a story (with all its sub-tasks) to another PRD version of the same project. `to_version` null/"" = no version. Stories only; team lead, manager or admin. Its key, sprint, epics and comments stay.',
+    inputSchema: { type: 'object', properties: { project: S.project, task: S.task, to_version: { type: ['string', 'null'] } }, required: ['project', 'task', 'to_version'] },
+    run: async ({ project, task, to_version }, ctx) => {
+      const { p, t, version } = await ctx.resolve(project, task)
+      if (t.parentId) throw new ToolError('Only a story can move to another version — sub-tasks go with their story.')
+      const out = await ctx.call(moveStoryH, { method: 'POST', query: { slug: p.slug }, body: { taskId: t.id, fromVersion: version || null, toVersion: to_version || null } })
+      return { moved: true, key: ctx.keyOf(p, t), from: version || null, to: out?.version ?? null, tasksMoved: out?.count }
     },
   },
   {
