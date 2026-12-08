@@ -133,7 +133,7 @@ async function getTaskFull(ctx, slug, ref) {
 const S = {
   project: { type: 'string', description: 'Project slug (from list_projects).' },
   task: { type: 'string', description: 'Task key like ENG-123, or a task id.' },
-  status: { type: 'string', description: 'Status key, e.g. backlog, todo, in-progress, in-review (QA Review), need-rework, blocked, done, obsolete — or a custom column key from get_project. Sub-tasks take only todo, in-progress, in-review, done, obsolete.' },
+  status: { type: 'string', description: 'Status key, e.g. backlog, todo, in-progress, in-review (QA Review), need-rework, blocked, done, obsolete — or a custom column key from get_project. Sub-tasks take only todo, in-progress, done, obsolete (no in-review on a sub-task).' },
   priority: { type: 'string', enum: ['low', 'medium', 'high'] },
   assignees: { type: 'array', items: { type: 'string' }, description: 'Display names, as shown in the app.' },
   date: { type: 'string', description: 'YYYY-MM-DD' },
@@ -457,14 +457,14 @@ const TOOLS = [
   },
   {
     name: 'qa_queue',
-    description: 'The QA board: stories waiting for QA, dev-passed, sent back, passed (14 days), and sub-tasks in review.',
-    inputSchema: { type: 'object', properties: { project: S.project, list: { type: 'string', enum: ['review', 'devPassed', 'rework', 'passed', 'subtasks', 'all'] } }, required: ['project'] },
+    description: 'The QA board: stories waiting for QA, dev-passed, sent back, and passed (14 days).',
+    inputSchema: { type: 'object', properties: { project: S.project, list: { type: 'string', enum: ['review', 'devPassed', 'rework', 'passed', 'all'] } }, required: ['project'] },
     annotations: { readOnlyHint: true },
     run: async ({ project, list = 'all' }, ctx) => {
       const p = await ctx.project(project)
       const d = await ctx.call(qaH, { query: { slug: p.slug } })
       const card = c => ({ key: ctx.keyOf(p, c), id: c.id, version: c.version || null, title: c.title, status: c.status, assignees: c.assignees, acceptance: `${c.acceptanceMet ?? 0}/${c.acceptanceTotal ?? 0}`, subtasks: c.subtasks ? `${c.subtasks.done}/${c.subtasks.total}` : undefined, rounds: c.qa?.rounds || 0, note: c.qa?.note || undefined, story: c.story?.title })
-      const keys = list === 'all' ? ['review', 'devPassed', 'rework', 'passed', 'subtasks'] : [list]
+      const keys = list === 'all' ? ['review', 'devPassed', 'rework', 'passed'] : [list]
       const out = { canReview: !!d.canReview }
       for (const k of keys) out[k] = (d[k] || []).slice(0, LIMIT_MAX).map(card)
       if (list === 'all') out.counts = Object.fromEntries(keys.map(k => [k, (d[k] || []).length]))

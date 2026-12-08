@@ -216,7 +216,7 @@ export default function Guide({ currentUser }) {
                 </div>
                 <div className="guide-pair-card">
                   <strong>Sub-task</strong>
-                  <p>The steps that build a story. A sub-task has only five statuses — <em>{subStates}</em> — set from the sub-task's row, not by dragging. <em>In review</em> on a sub-task means it is built and waiting on a check; it is listed under <em>Sub-tasks</em> on the QA board but gets no verdict there (only the story does), but QA can close it there with <em>Mark done</em>.</p>
+                  <p>The steps that build a story. A sub-task has only these statuses — <em>{subStates}</em> — set from the sub-task's row, not by dragging. There is no <em>In review</em> on a sub-task: QA reviews the story.</p>
                   <p><strong>Obsolete</strong> — for a story or sub-task that turned out not to be needed. It is closed but not done: it leaves My tasks, progress bars, sprint scope and carry-over, Insights, people stats and reminders, and sits in the <em>Obsolete</em> column at the end of the board so it can be reopened. A story marked Obsolete takes its open sub-tasks with it (done ones stay done). Only team leads, managers and admins can mark a <em>story</em> obsolete; anyone who can move a sub-task can mark it obsolete.</p>
                   <div className="guide-states">
                     {SUBTASK_STATUSES.map(st => <span key={st.status} className={`subtask-status subtask-status--${st.status} subtask-status--static`}>{st.label}</span>)}
@@ -281,7 +281,6 @@ export default function Guide({ currentUser }) {
                 <li><strong>Send back</strong> needs a note saying what to fix. The story moves to the <em>Rework</em> column of the current sprint (pulled in from a later sprint if needed), the note is added to its comments, and the people on it are notified. The note shows as <em>↩ QA: …</em> wherever the story is listed — task board, list view, sprint board, sprint planning, epics, My tasks, people pages — at the top of the card when opened, and on its sub-tasks. It stays while the dev works on the fix — even after moving the story out of Rework to In progress — and goes once the story is handed back to QA Review or done.</li>
                 <li>The dev fixes it and moves it to <em>QA Review</em> again. The card shows which round it is on.</li>
                 <li>Each tab can be searched, filtered by person and sorted — <em>Sort by</em> oldest or newest, priority, points, most rounds, sprint, assignee or title. The choice stays in the link (<code>?sort=</code>), across tabs.</li>
-                <li><strong>User stories / Sub-tasks</strong> (switch at the top right) — <em>Sub-tasks</em> lists every sub-task set to <em>In review</em> (old QA columns included) whose story is still open, with its story. Open one to check it in place, then <em>Mark done</em> (anyone who can review QA). It gets no verdict or rework note of its own — if it is not right, move it back from its card or judge it with its story.</li>
               </ol>
               <Tip>Verdicts are given by QA, team leads, managers and admins. A QA who is assigned to a story cannot pass it themselves. Devs cannot move a story to Rework or Done on their own — that comes from QA.</Tip>
             </Section>

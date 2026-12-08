@@ -84,7 +84,9 @@ export default function MyTasksBoard({ open, done, projects, today, currentUser,
     return out
   }, [open, done, moved, phaseOf, byDue])
 
+  // Sub-tasks have no In review (lib/subtask-status.js).
   const canDrop = (phase, item) => !!item && phaseOf(moved[keyOf(item)] ?? item.status) !== phase.key && !blocked(phase.status, asTask(item))
+    && !(phase.key === 'review' && !item.isStory)
 
   async function drop(phase) {
     const item = drag

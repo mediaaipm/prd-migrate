@@ -8,7 +8,6 @@ const { resolveTaskVersion } = require('../../../../lib/task-move-version')
 
 // The QA board (lib/qa-store.js).
 //   GET   stories waiting for QA, passed on dev (still in review), sent back for rework,
-//         sub-tasks in In review (`subtasks`, read-only),
 //         passed in the last 14 days.
 //         Anyone who can see the project's tasks.
 //   POST  { taskId, version, verdict: 'pass'|'dev-pass'|'rework', note, allowUnmet }
