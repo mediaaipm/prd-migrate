@@ -226,7 +226,7 @@ export default function Guide({ currentUser }) {
               <p>Sub-tasks can have their own sub-tasks. Every level counts towards the story's progress (shown as <em>2/3 sub</em> on its card).</p>
               <Tip>{capped
                 ? 'You can add sub-tasks under any story (and under its sub-tasks). New stories are added by people with the “Add user stories” permission in this project — by default team leads, managers, admins and QA.'
-                : 'Who may add user stories is the “Add user stories” permission — by default team leads, managers, admins and QA; devs and designers add sub-tasks. A super admin can change it per role and per project in Settings → Roles, or per person (Admin → Users → Access) and per group.'}</Tip>
+                : 'Who may add user stories is the “Add user stories” permission — by default team leads, managers, admins and QA; devs and designers add sub-tasks. A super admin can change it per role and per project in Settings → Roles — and, with a project picked there, give it to one person in that project only (People with extra rights) — or per person (Admin → Users → Access) and per group.'}</Tip>
             </Section>
 
             <Section s={sec('board')} hidden={hidden}>

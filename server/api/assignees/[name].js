@@ -8,6 +8,7 @@ const { renameUser, RenameError } = require('../../../lib/rename-user')
 const { hashPassword } = require('../../../lib/password')
 const { getSessionUser } = require('../../../lib/session')
 const { removeUserFromAllGroups } = require('../../../lib/group-store')
+const { removeFromProjectGrants } = require('../../../lib/project-grants')
 const { ROLES, MEMBER_ROLES, roleLabel } = require('../../../lib/roles')
 const { allProfiles, leadError, brokenLinks } = require('../../../lib/team')
 
@@ -21,6 +22,7 @@ export default async function handler(req, res) {
     await getKv().srem(KEY, name)
     await getKv().del(`user:${name}`)
     await removeUserFromAllGroups(name)
+    try { await removeFromProjectGrants(name) } catch {}
     // Their reports are left without a lead rather than pointing at a deleted account.
     const reports = (await allProfiles()).filter(p => p.lead === name)
     await Promise.all(reports.map(p => getKv().hset(`user:${p.name}`, { lead: '' })))

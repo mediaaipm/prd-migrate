@@ -34,7 +34,7 @@ Next.js 16 (App Router) + Upstash Redis. Product requirements & task management 
 1. `role-policy` / `role-policy:{slug}` — the ceiling per role, per project (`/settings/roles`). Buckets `admin`, `manager`, `teamlead`, `designlead`, `user` (= Dev), `designer`, `qa` (design buckets added in `POLICY_VERSION` 5, derived from Dev / Team lead for stored policies); pick one with `ceilingFor(policy, role)` — never `role === 'admin' ? admin : user`
 2. personal grant on `user:{name}` — `permissions`, `assignedProjects` (Admin → Users → Access)
 3. groups the user belongs to — unioned into the personal grant
-Effective = (personal ∪ groups, or the whole role policy when nothing is set) ∩ role-policy ceiling.
+Effective = (personal ∪ groups, or the whole role policy when nothing is set) ∩ role-policy ceiling, **∪ per-project person grants** (`project-grants:{slug}` = `{ name: [perm] }`, `lib/project-grants.js`; additive, bypasses the ceiling for that person in that project only; edited in Settings → Roles with a project picked — `components/ProjectGrants.js`, API `server/api/admin/project-grants.js`, superadmin; applied in `hasPermission()` and the `/access` `effective` list; follows rename/delete).
 Visibility perms (`project:view`, `version:view`, `proposal:view`, `task:view`, `sprint:view`, `dashboard:view`, `audit:view`) gate the GET routes; `assignedProjects` decides *which* projects.
 
 ---

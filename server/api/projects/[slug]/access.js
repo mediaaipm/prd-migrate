@@ -1,4 +1,5 @@
 const { requireProjectAccess } = require('../../../../lib/require-permission')
+const { projectGrantsFor } = require('../../../../lib/project-grants');
 const { getEffectiveRolePolicy } = require('../../../../lib/role-policy')
 const { ceilingFor } = require('../../../../lib/roles')
 const { getUserAccess } = require('../../../../lib/user-access')
@@ -27,6 +28,8 @@ export default async function handler(req, res) {
     const access = await getUserAccess(me.name)
     const ceiling = ceilingFor(policy, me.role)
     effective = (access.permissions || ceiling).filter(p => ceiling.includes(p))
+    // Plus anything given to this person in this project only (lib/project-grants.js).
+    effective = [...new Set([...effective, ...await projectGrantsFor(slug, me.name)])]
   }
 
   // Browser-cached for a minute: it only drives which buttons the UI shows. A grant

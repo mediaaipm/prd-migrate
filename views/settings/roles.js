@@ -4,6 +4,7 @@ import Nav from '../../components/Nav'
 import { apiFetch } from '../../lib/api-fetch'
 import { ALL_PERMISSIONS } from '../../lib/permissions'
 import PermGrid from '../../components/PermissionGrid'
+import ProjectGrants from '../../components/ProjectGrants'
 import { isSuperAdmin } from '../../lib/client-permissions'
 import { DEFAULT_COLUMNS, labelForStatus } from '../../lib/kanban-columns'
 
@@ -312,6 +313,8 @@ export default function RolePolicyPage({ currentUser }) {
             <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 12 }}>
               Note: status limits apply immediately; role-permission changes take effect on each user's next sign-in.
             </p>
+
+            {scope !== 'global' && <ProjectGrants slug={scope} scopeName={scopeName} />}
           </>
         )}
       </main>
