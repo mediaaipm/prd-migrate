@@ -138,7 +138,7 @@ const S = {
   assignees: { type: 'array', items: { type: 'string' }, description: 'Display names, as shown in the app.' },
   date: { type: 'string', description: 'YYYY-MM-DD' },
   teams: { type: 'array', items: { type: 'string', enum: ['frontend', 'backend', 'mobile', 'design', 'qa'] }, description: 'Team(s) doing the work (optional): frontend, backend, mobile, design, qa.' },
-  points: { type: 'number', description: 'Fibonacci: 1, 2, 3, 5, 8, 13, 21.' },
+  points: { type: 'number', description: 'Fibonacci: 1, 2, 3, 5, 8, 13.' },
 }
 
 const TOOLS = [

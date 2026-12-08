@@ -5,6 +5,7 @@ const { requireSuperAdmin } = require('../../../lib/require-superadmin');
 const { foldRootList } = require('../../../lib/task-move-version');
 const { migrateTaskTeams } = require('../../../lib/team-migrate');
 const { migrateSubtaskReview } = require('../../../lib/subtask-review-migrate');
+const { migratePointsCap } = require('../../../lib/points-cap-migrate');
 
 export default async function handler(req, res) {
   const { slug } = req.query;
@@ -16,6 +17,8 @@ export default async function handler(req, res) {
     try { await migrateTaskTeams(slug); } catch (e) { console.error('migrateTaskTeams', slug, e && e.message); }
     // One-off: sub-tasks left in In review → Done (lib/subtask-review-migrate.js).
     try { await migrateSubtaskReview(slug); } catch (e) { console.error('migrateSubtaskReview', slug, e && e.message); }
+    // One-off: estimates above 13 → 13 (lib/points-cap-migrate.js).
+    try { await migratePointsCap(slug); } catch (e) { console.error('migratePointsCap', slug, e && e.message); }
     const project = await getProject(slug);
     if (!project) return res.status(404).json({ error: 'Project not found' });
     // Reads are not audited: this route backs nearly every project page, and logging
