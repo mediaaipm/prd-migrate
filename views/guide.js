@@ -264,7 +264,7 @@ export default function Guide({ currentUser }) {
               <h3>Running a sprint</h3>
               <ul>
                 <li><em>Plan</em> — pick stories from the backlog into a sprint. Their sub-tasks come along automatically. Click a story's title (either list) to open its card right there — details, status, sub-tasks, acceptance criteria.</li>
-                <li><em>Current sprint</em> — the sprint's goal, description, days left, progress, and its own board.</li>
+                <li><em>Current sprint</em> — the sprint's goal, description, days left, progress, and its own board. Filter the board by <strong>Team</strong> and by <strong>person</strong> (or <em>Me</em>, or <em>Unassigned</em>): a story stays when it or any of its sub-tasks matches, and the column counts follow the filter.</li>
                 <li><strong>Edit</strong> a sprint's name, goal, description, dates and capacity from <em>Current sprint</em>, <em>Plan</em> (beside the sprint picker) or <em>All sprints</em> — team leads, managers and admins.</li>
                 <li><em>Metrics</em> — burndown, velocity and what was carried over, for every sprint.</li>
               </ul>

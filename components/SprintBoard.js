@@ -14,6 +14,7 @@ import { useCategories, categoriesWithTaskValues } from '../lib/categories'
 import { unmetAcceptance, acceptanceProgress } from '../lib/task-acceptance'
 import PersonLink from './PersonLink'
 import { reworkNote } from '../lib/qa-note'
+import { TEAMS } from '../lib/task-teams'
 
 const PRIORITY_COLOR = { low: '#64748b', medium: '#f59e0b', high: '#dc2626', critical: '#9f1239' }
 const PRIORITY_LABEL = { low: 'Low', medium: 'Med', high: 'High', critical: 'Crit' }
@@ -130,7 +131,21 @@ export default function SprintBoard({ slug, tasks, allTasks, currentUser, taskAc
     }
     return null
   }
-  const colTasks = status => sortBoard(tasks.filter(t => (t.status || 'todo') === status && hostInSprint(t) === null))
+  // Filters (Team / Person): a card stays when the story itself or any sub-task riding
+  // on it matches, so a person's sub-task under someone else's story still shows the
+  // story. View only — counts and points in the column heads follow the filter.
+  const [teamFilter, setTeamFilter] = useState('')
+  const [personFilter, setPersonFilter] = useState('')
+  const filtering = !!(teamFilter || personFilter)
+  const people = useMemo(() => {
+    const set = new Set()
+    for (const t of tasks) for (const n of assigneeNames(t)) set.add(n)
+    return [...set].sort((a, b) => a.localeCompare(b))
+  }, [tasks])
+  const taskMatches = t => (!teamFilter || (Array.isArray(t.labelIds) && t.labelIds.includes(teamFilter)))
+    && (!personFilter || (personFilter === '__none' ? assigneeNames(t).length === 0 : assigneeNames(t).includes(personFilter)))
+  const cardMatches = t => !filtering || taskMatches(t) || sprintSubtasks(t.id).some(i => taskMatches(i.task))
+  const colTasks = status => sortBoard(tasks.filter(t => (t.status || 'todo') === status && hostInSprint(t) === null && cardMatches(t)))
   // The sprint members under a card, in tree order with depth.
   function sprintSubtasks(rootId) {
     const out = []
@@ -459,8 +474,29 @@ export default function SprintBoard({ slug, tasks, allTasks, currentUser, taskAc
 
   if (!tasks.length) return null
 
+  const allCards = tasks.filter(t => hostInSprint(t) === null)
+  const shownCards = filtering ? allCards.filter(cardMatches).length : allCards.length
+
   return (
     <>
+    <div className="sprint-filter-bar">
+      <select className="form-input filter-select" value={teamFilter} onChange={e => setTeamFilter(e.target.value)} aria-label="Filter by team">
+        <option value="">All teams</option>
+        {TEAMS.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+      </select>
+      <select className="form-input filter-select" value={personFilter} onChange={e => setPersonFilter(e.target.value)} aria-label="Filter by person">
+        <option value="">Everyone</option>
+        {currentUser?.name && people.includes(currentUser.name) && <option value={currentUser.name}>Me ({currentUser.name})</option>}
+        {people.filter(n => n !== currentUser?.name).map(n => <option key={n} value={n}>{n}</option>)}
+        <option value="__none">Unassigned</option>
+      </select>
+      {filtering && (
+        <>
+          <span className="sprint-filter-count">{shownCards} of {allCards.length} {allCards.length === 1 ? 'story' : 'stories'}</span>
+          <button className="btn-ghost epic-btn-sm" onClick={() => { setTeamFilter(''); setPersonFilter('') }}>Clear</button>
+        </>
+      )}
+    </div>
     <div
       ref={wrapRef}
       className="sprint-board-wrap"
