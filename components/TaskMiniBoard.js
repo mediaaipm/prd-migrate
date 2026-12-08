@@ -291,7 +291,7 @@ function labelsOf(task, labelById) {
 function cardTitle(task, cardLabels, grabbable) {
   return [
     task.title,
-    cardLabels.length ? `Labels: ${cardLabels.map(l => l.name).join(', ')}` : '',
+    cardLabels.length ? `Team: ${cardLabels.map(l => l.name).join(', ')}` : '',
     task.assignees?.length ? `Assigned: ${task.assignees.map(a => (typeof a === 'object' ? a?.name : a)).join(', ')}` : '',
     task.dueDate ? `Due ${task.dueDate}` : '',
     task.priority ? `${PRIORITY_LABEL[task.priority]} priority` : '',

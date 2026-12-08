@@ -314,7 +314,7 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
                   <dd>{assigned.length ? assigned.map((n, i) => <span key={n}>{i > 0 && ', '}<PersonLink name={n} /></span>) : 'Unassigned'}</dd>
                 </div>
                 <div className="peek-facts-wide">
-                  <dt>Labels</dt>
+                  <dt>Team</dt>
                   <dd>{taskLabels.length ? taskLabels.map(l => <span key={l.id} className="peek-chip" style={{ '--status-color': l.color || '#94a3b8' }}>{l.name}</span>) : '—'}</dd>
                 </div>
                 {!task.parentId && (

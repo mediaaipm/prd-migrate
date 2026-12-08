@@ -15,6 +15,7 @@ import projectsIndex from '../api/projects/index.js'
 import projectOne from '../api/projects/[slug].js'
 import columnsH from '../api/projects/[slug]/columns.js'
 import labelsH from '../api/projects/[slug]/labels.js'
+import { TEAMS, TEAM_IDS, teamForName } from '../../lib/task-teams.js'
 import categoriesH from '../api/projects/[slug]/categories.js'
 import rootTasks from '../api/projects/[slug]/tasks/index.js'
 import versionTasks from '../api/projects/[slug]/versions/[version]/tasks/index.js'
@@ -88,6 +89,15 @@ function context(user) {
   return { call, project, projects, index, full, resolve, keyOf }
 }
 
+// `teams` (ids or names) — or the legacy `labelIds` — → team ids; null when neither given.
+function teamArg(a) {
+  const raw = Array.isArray(a.teams) ? a.teams : Array.isArray(a.labelIds) ? a.labelIds : null
+  if (!raw) return null
+  const ids = [...new Set(raw.map(v => (TEAM_IDS.has(v) ? v : teamForName(v))).filter(Boolean))]
+  if (raw.length && !ids.length) throw new ToolError('Unknown team. Use: frontend, backend, mobile, design, qa.')
+  return ids
+}
+
 const taskHandler = v => (v ? versionTask : rootTask)
 const taskQuery = (slug, t, v) => (v ? { slug, version: v, taskId: t.id } : { slug, taskId: t.id })
 
@@ -123,6 +133,7 @@ const S = {
   priority: { type: 'string', enum: ['low', 'medium', 'high'] },
   assignees: { type: 'array', items: { type: 'string' }, description: 'Display names, as shown in the app.' },
   date: { type: 'string', description: 'YYYY-MM-DD' },
+  teams: { type: 'array', items: { type: 'string', enum: ['frontend', 'backend', 'mobile', 'design', 'qa'] }, description: 'Team(s) doing the work: frontend, backend, mobile, design, qa. At least one on a new task.' },
   points: { type: 'number', description: 'Fibonacci: 1, 2, 3, 5, 8, 13, 21.' },
 }
 
@@ -146,7 +157,7 @@ const TOOLS = [
   },
   {
     name: 'get_project',
-    description: 'One project: description, versions (latestVersion = the default list the Tasks page shows and new stories go to), board columns (status keys and labels), labels and categories.',
+    description: 'One project: description, versions (latestVersion = the default list the Tasks page shows and new stories go to), board columns (status keys and labels), teams (fixed: frontend, backend, mobile, design, qa) and categories.',
     inputSchema: { type: 'object', properties: { project: S.project }, required: ['project'] },
     annotations: { readOnlyHint: true },
     run: async ({ project }, ctx) => {
@@ -159,7 +170,7 @@ const TOOLS = [
         versions: (rec.versions || []).map(v => (typeof v === 'object' ? v.version || v.tag || v.id : v)),
         latestVersion: rec.latestVersion || null,
         columns: (Array.isArray(columns) ? columns : columns?.columns || []).map(c => ({ status: c.status, label: c.label })),
-        labels: (Array.isArray(labels) ? labels : labels?.labels || []).map(l => ({ id: l.id, name: l.name })),
+        teams: (Array.isArray(labels) ? labels : []).map(l => ({ id: l.id, name: l.name })),
         categories: (Array.isArray(categories) ? categories : categories?.categories || []).map(c => ({ id: c.id, name: c.name })),
       }
     },
@@ -220,7 +231,7 @@ const TOOLS = [
         key: ctx.keyOf(p, t), id: t.id, version, title: t.title, kind: t.parentId ? 'subtask' : 'story',
         status: t.status, priority: t.priority, points: t.points ?? null, assignees: names(t.assignees),
         startDate: t.startDate || null, dueDate: t.dueDate || null, epicIds: epicIdsOf(t), category: t.category || null,
-        labelIds: t.labelIds || [], description: t.description || '', userStory: t.userStory || null,
+        teams: (t.labelIds || []).map(id => TEAMS.find(x => x.id === id)?.name).filter(Boolean), description: t.description || '', userStory: t.userStory || null,
         acceptance: (t.acceptance || []).map(c => ({ id: c.id, text: c.text, done: !!c.done })),
         checklist: (t.checklist || []).map(c => ({ id: c.id, text: c.text, done: !!c.done })),
         qa: t.qa ? { state: t.qa.state, rounds: t.qa.rounds || 0, note: t.qa.note || null, devPass: !!t.qa.devPass } : null,
@@ -241,7 +252,7 @@ const TOOLS = [
         version: { type: 'string', description: 'PRD version for a new story (default / "latest": the project\'s latest version). A sub-task always goes in its story\'s list.' },
         description: { type: 'string' }, status: S.status, priority: S.priority, assignees: S.assignees,
         startDate: S.date, dueDate: S.date, points: S.points,
-        labelIds: { type: 'array', items: { type: 'string' }, description: 'Label ids from get_project. Required when the project has labels.' }, category: { type: 'string', description: 'Category id.' },
+        teams: S.teams, category: { type: 'string', description: 'Category id.' },
         epicIds: { type: 'array', items: { type: 'string' }, description: 'Stories only: epic ids (from list_epics). A story may be in several epics.' },
         userStory: { type: 'object', properties: { role: { type: 'string' }, goal: { type: 'string' }, benefit: { type: 'string' } }, description: 'Stories only: As a <role> I want <goal> so that <benefit>.' },
         acceptance: { type: 'array', items: { type: 'string' }, description: 'Stories only: acceptance criteria.' },
@@ -260,7 +271,7 @@ const TOOLS = [
       if (Array.isArray(a.epicIds)) body.epicIds = a.epicIds
       else if (typeof a.epicId === 'string' && a.epicId) body.epicIds = [a.epicId]
       if (Array.isArray(a.assignees)) body.assignees = a.assignees
-      if (Array.isArray(a.labelIds)) body.labelIds = a.labelIds
+      { const ids = teamArg(a); if (ids) body.labelIds = ids }
       if (Array.isArray(a.acceptance)) body.acceptance = a.acceptance.map(text => ({ text: String(text) }))
       const created = await ctx.call(version ? versionTasks : rootTasks, { method: 'POST', query: version ? { slug: p.slug, version } : { slug: p.slug }, body })
       const t = created?.task || created
@@ -275,7 +286,7 @@ const TOOLS = [
       properties: {
         project: S.project, task: S.task, title: { type: 'string' }, description: { type: 'string' },
         priority: S.priority, assignees: S.assignees, startDate: S.date, dueDate: S.date, points: S.points,
-        labelIds: { type: 'array', items: { type: 'string' } }, category: { type: 'string' },
+        teams: S.teams, category: { type: 'string' },
         epicIds: { type: 'array', items: { type: 'string' }, description: 'Stories only: the full list of epics (replaces it). To add/remove one, use link_epic.' },
         userStory: { type: 'object', properties: { role: { type: 'string' }, goal: { type: 'string' }, benefit: { type: 'string' } } },
       },
@@ -286,7 +297,7 @@ const TOOLS = [
       const body = {}
       for (const k of ['title', 'description', 'priority', 'startDate', 'dueDate', 'points', 'category', 'userStory']) if (a[k] !== undefined) body[k] = a[k]
       if (Array.isArray(a.assignees)) body.assignees = a.assignees
-      if (Array.isArray(a.labelIds)) body.labelIds = a.labelIds
+      { const ids = teamArg(a); if (ids) body.labelIds = ids }
       if (Array.isArray(a.epicIds)) body.epicIds = a.epicIds
       if (!Object.keys(body).length) throw new ToolError('Nothing to change.')
       const out = await ctx.call(taskHandler(version), { method: 'PUT', query: taskQuery(p.slug, t, version), body })

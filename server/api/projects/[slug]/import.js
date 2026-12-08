@@ -1,4 +1,5 @@
 import { getProject, listLabels } from '../../../../lib/prd-store'
+import { teamForName } from '../../../../lib/task-teams'
 import { createTask } from '../../../../lib/task-store'
 import { requirePermission, requireProjectAccess } from '../../../../lib/require-permission'
 import { hasLabel } from '../../../../lib/require-label'
@@ -17,7 +18,8 @@ function resolveLabelIds(raw, labels) {
   const byName = new Map(labels.map(l => [l.name.toLowerCase(), l.id]))
   const out = []
   for (const v of list) {
-    const id = byId.get(v) || byName.get(String(v).toLowerCase())
+    // Team id or name; old label names map too (Web → Frontend, UI/UX → Design).
+    const id = byId.get(v) || byName.get(String(v).toLowerCase()) || teamForName(v)
     if (id && !out.includes(id)) out.push(id)
   }
   return out
@@ -84,7 +86,7 @@ export default async function handler(req, res) {
       const row = {}
       headers.forEach((h, j) => { row[h] = values[j] !== undefined ? values[j].trim() : '' })
       if (!row.title) continue
-      rows.push({ line: i + 1, row, labelIds: resolveLabelIds(row.labels || row.label, labels) })
+      rows.push({ line: i + 1, row, labelIds: resolveLabelIds(row.teams || row.team || row.labels || row.label, labels) })
     }
 
     // Validated in full before anything is written: a half-finished import that
@@ -92,7 +94,7 @@ export default async function handler(req, res) {
     const unlabelled = labelsMandatory ? rows.filter(r => !hasLabel(r.labelIds)) : []
     if (unlabelled.length) {
       return res.status(400).json({
-        error: `At least one label is required. ${unlabelled.length} row(s) have none — first at line ${unlabelled[0].line}. Add a "labels" column with label names or ids, separated by ";".`,
+        error: `Every task needs a team (Frontend, Backend, Mobile, Design or QA). ${unlabelled.length} row(s) have none — first at line ${unlabelled[0].line}. Add a "labels" column with label names or ids, separated by ";".`,
       })
     }
 
@@ -129,13 +131,13 @@ export default async function handler(req, res) {
   const resolved = tasksToImport.map((t, i) => ({
     t,
     index: i,
-    labelIds: resolveLabelIds(t.labelIds || t.labels, labels),
+    labelIds: resolveLabelIds(t.labelIds || t.teams || t.labels, labels),
   }))
 
   const unlabelled = labelsMandatory ? resolved.filter(r => !hasLabel(r.labelIds)) : []
   if (unlabelled.length) {
     return res.status(400).json({
-      error: `At least one label is required. ${unlabelled.length} task(s) have none — first is “${unlabelled[0].t.title || 'Untitled'}”. Give each task a labelIds array of label ids, or a labels array of names.`,
+      error: `Every task needs a team (Frontend, Backend, Mobile, Design or QA). ${unlabelled.length} task(s) have none — first is “${unlabelled[0].t.title || 'Untitled'}”. Give each task a labelIds array of label ids, or a labels array of names.`,
     })
   }
 

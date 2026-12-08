@@ -493,7 +493,7 @@ function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignee
                   </span>
                 ))}
                 {nodeLabels.map(l => (
-                  <span key={l.id} className="tl-label" style={{ '--status-color': l.color || '#94a3b8' }} title={`Label: ${l.name}`}>{l.name}</span>
+                  <span key={l.id} className="tl-label" style={{ '--status-color': l.color || '#94a3b8' }} title={`Team: ${l.name}`}>{l.name}</span>
                 ))}
                 {effCategory && (
                   <span

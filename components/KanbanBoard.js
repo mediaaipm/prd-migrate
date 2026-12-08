@@ -483,8 +483,6 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
   }
 
   // Label manager
-  const [showLabelMgr, setShowLabelMgr] = useState(false)
-  const [newLabel, setNewLabel] = useState({ name: '', color: COL_COLORS[1] })
 
   // Permissions (ACL) manager — admin sets which statuses assignees may set
   const [showAclMgr, setShowAclMgr] = useState(false)
@@ -676,21 +674,6 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
     if (labelsApi && item.url.startsWith(labelsApi)) { bumpRev('labels', slug); loadLabels() }
   }), [labelsApi]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // --- Label management ---
-  function createLabel() {
-    if (!newLabel.name.trim() || !labelsApi) return
-    enqueue({ url: labelsApi, method: 'POST', body: newLabel, label: `Create label “${newLabel.name.trim()}”` })
-    setNewLabel({ name: '', color: COL_COLORS[1] })
-  }
-  function updateLabel(id, updates) {
-    if (!labelsApi) return
-    enqueue({ url: `${labelsApi}?id=${id}`, method: 'PUT', body: updates, label: 'Update label' })
-  }
-  function deleteLabel(id) {
-    if (!labelsApi) return
-    enqueue({ url: `${labelsApi}?id=${id}`, method: 'DELETE', label: 'Delete label' })
-  }
-
   // --- Permissions (ACL) management ---
   function openAclMgr() {
     // null assigneeStatuses means "all allowed" — seed the draft with every column checked.
@@ -812,7 +795,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
   // disabled button with no explanation is the worst version of this rule.
   function renderLabelHint(ids) {
     if (labelsOk(ids)) return null
-    return <div className="kanban-label-required">Pick at least one label</div>
+    return <div className="kanban-label-required">Pick at least one team</div>
   }
 
   // A sub-task starts life looking like its parent — same column, priority, owners,
@@ -2203,7 +2186,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
       const swimLabels = (Array.isArray(task.labelIds) ? task.labelIds : []).map(id => labelById[id]).filter(Boolean)
       const hover = [
         task.title,
-        swimLabels.length ? `Labels: ${swimLabels.map(l => l.name).join(', ')}` : '',
+        swimLabels.length ? `Team: ${swimLabels.map(l => l.name).join(', ')}` : '',
         task.assignees?.length ? `Assigned: ${task.assignees.join(', ')}` : '',
         task.dueDate ? `${overdue ? 'OVERDUE ' : 'Due '}${formatDate(task.dueDate)}` : '',
         task.priority ? `${PRIORITY_LABEL[task.priority]} priority` : '',
@@ -2529,7 +2512,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
           className={`btn-ghost tt-filters-btn${kbFilterCount ? ' active' : ''}`}
           onClick={() => setShowKbFilters(true)}
           style={{ fontSize: 12, padding: '5px 10px', whiteSpace: 'nowrap' }}
-          title="Status, priority, dates, labels, categories and board settings"
+          title="Status, priority, dates, team, categories and board settings"
         >
           ☰ Filters{kbFilterCount ? <span className="tt-filters-count">{kbFilterCount}</span> : null}
         </button>
@@ -2588,7 +2571,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
         )}
 
         {labels.length > 0 && (
-          <SidebarSection label="Labels" count={kbLabels.length} onClear={() => setKbLabels([])}>
+          <SidebarSection label="Team" count={kbLabels.length} onClear={() => setKbLabels([])}>
             <SidebarCheckList
               options={labels.map(l => ({ value: l.id, label: l.name }))}
               selected={kbLabels}
@@ -2669,16 +2652,6 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
             >
               {copiedAll ? `✓ Copied ${copiedAll}` : '🔗 Copy links'}
             </button>
-            {labelsApi && (
-              <button
-                className="btn-ghost"
-                onClick={() => { setShowKbFilters(false); setShowLabelMgr(true) }}
-                style={{ fontSize: 12, padding: '6px 10px' }}
-                title="Create, rename and recolour the board's labels"
-              >
-                🏷 Labels{labels.length ? ` (${labels.length})` : ''}
-              </button>
-            )}
             {slug && (
               <button
                 className="btn-ghost"
@@ -3032,48 +3005,6 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
 
       {cellPeek && renderCellPeek()}
 
-      {/* Label manager modal */}
-      {showLabelMgr && (
-        <div className="kanban-modal-overlay" onClick={e => { if (e.target === e.currentTarget) setShowLabelMgr(false) }}>
-          <div className="kanban-modal" style={{ maxWidth: 420 }}>
-            <div className="kanban-modal-header">
-              <span>Manage Labels</span>
-              <button className="kanban-modal-close" onClick={() => setShowLabelMgr(false)}>✕</button>
-            </div>
-            <div className="task-form">
-              <div className="kanban-label-mgr-list">
-                {labels.length === 0 && <div className="kanban-empty" style={{ margin: 0 }}>No labels yet.</div>}
-                {labels.map(l => (
-                  <div key={l.id} className="kanban-label-mgr-row">
-                    <span className="kanban-label-chip" style={{ background: l.color }}>{l.name}</span>
-                    <div className="kanban-col-color-picker" style={{ flex: 1 }}>
-                      {COL_COLORS.map(c => (
-                        <button key={c} className={`kanban-col-color-swatch${l.color === c ? ' active' : ''}`} style={{ background: c }} onClick={() => updateLabel(l.id, { color: c })} title={c} />
-                      ))}
-                    </div>
-                    <button className="btn-ghost" style={{ fontSize: 12 }} onClick={() => deleteLabel(l.id)} title="Delete label">✕</button>
-                  </div>
-                ))}
-              </div>
-              <div style={{ borderTop: '1px solid var(--border)', paddingTop: 10, marginTop: 4 }}>
-                <input
-                  className="form-input"
-                  placeholder="New label name"
-                  value={newLabel.name}
-                  onChange={e => setNewLabel(p => ({ ...p, name: e.target.value }))}
-                  onKeyDown={e => { if (e.key === 'Enter') createLabel() }}
-                />
-                <div className="kanban-col-color-picker" style={{ marginTop: 8 }}>
-                  {COL_COLORS.map(c => (
-                    <button key={c} className={`kanban-col-color-swatch${newLabel.color === c ? ' active' : ''}`} style={{ background: c }} onClick={() => setNewLabel(p => ({ ...p, color: c }))} title={c} />
-                  ))}
-                </div>
-                <button className="btn-primary" style={{ fontSize: 12, marginTop: 8 }} onClick={createLabel} disabled={!newLabel.name.trim()}>+ Add label</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Permissions (ACL) modal */}
       {showAclMgr && aclDraft && (
@@ -3920,7 +3851,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
 
                 {labels.length > 0 && (
                   <div className="task-modal-field">
-                    <span className="task-modal-field-label">Labels</span>
+                    <span className="task-modal-field-label">Team</span>
                     <div className="task-assignees-list">
                       {labels.map(l => (
                         <button

@@ -81,7 +81,7 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
   const labelPicker = labels.length > 0 ? (
     <div className="task-form-labels">
       <span className="task-form-labels-title">
-        Labels{requireLabel ? ' *' : ''}
+        Team{requireLabel ? ' *' : ''}
       </span>
       <div className="task-form-labels-chips">
         {labels.map(l => {
@@ -97,7 +97,7 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
           )
         })}
       </div>
-      {labelMissing && <span className="kanban-label-required">Pick at least one label</span>}
+      {labelMissing && <span className="kanban-label-required">Pick at least one team</span>}
     </div>
   ) : null
 
