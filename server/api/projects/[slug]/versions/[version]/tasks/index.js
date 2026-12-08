@@ -1,6 +1,7 @@
 const { listTasks, createTask, REPLAYED } = require('../../../../../../../lib/task-store');
 const { logAudit, getAuditUser } = require('../../../../../../../lib/audit-log');
 const { recordTaskCreate } = require('../../../../../../../lib/task-history-store');
+const { versionExists } = require('../../../../../../../lib/task-move-version');
 const { requirePermission, requireProjectAccess } = require('../../../../../../../lib/require-permission');
 const { stripTasksMedia, stripTaskMedia, validateAttachments, AttachmentError } = require('../../../../../../../lib/task-media');
 const { sendJsonCached } = require('../../../../../../../lib/etag');
@@ -23,6 +24,8 @@ async function handler(req, res) {
   }
   if (req.method === 'POST') {
     if (!await requirePermission('task:create', slug)(req, res)) return;
+    // A typo'd version would otherwise start a task list no page ever shows.
+    if (!await versionExists(slug, version)) return res.status(404).json({ error: `Version ${version} does not exist.` });
     const { id, title, description, status, priority, assignee, assignees, startDate, dueDate, parentId, numberOverride, attachments, cover, labelIds, category, points, acceptance, userStory } = req.body || {};
     if (!title) return res.status(400).json({ error: 'title is required' });
     const epicIds = requestedEpicIds(req.body) || [];

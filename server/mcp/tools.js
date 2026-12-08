@@ -146,7 +146,7 @@ const TOOLS = [
   },
   {
     name: 'get_project',
-    description: 'One project: description, versions, board columns (status keys and labels), labels and categories.',
+    description: 'One project: description, versions (latestVersion = the default list the Tasks page shows and new stories go to), board columns (status keys and labels), labels and categories.',
     inputSchema: { type: 'object', properties: { project: S.project }, required: ['project'] },
     annotations: { readOnlyHint: true },
     run: async ({ project }, ctx) => {
@@ -157,6 +157,7 @@ const TOOLS = [
         slug: p.slug, name: rec.name, description: rec.description || '', status: rec.status, priority: rec.priority,
         taskPrefix: rec.taskPrefix || '', members: rec.members || [],
         versions: (rec.versions || []).map(v => (typeof v === 'object' ? v.version || v.tag || v.id : v)),
+        latestVersion: rec.latestVersion || null,
         columns: (Array.isArray(columns) ? columns : columns?.columns || []).map(c => ({ status: c.status, label: c.label })),
         labels: (Array.isArray(labels) ? labels : labels?.labels || []).map(l => ({ id: l.id, name: l.name })),
         categories: (Array.isArray(categories) ? categories : categories?.categories || []).map(c => ({ id: c.id, name: c.name })),
@@ -177,7 +178,7 @@ const TOOLS = [
         assignee: { type: 'string', description: 'Display name; "me" = this account.' },
         parent: { type: 'string', description: 'Only sub-tasks of this story (key or id).' },
         epic: { type: 'string', description: 'Epic id (from list_epics) — stories in it (a story may be in several epics).' },
-        version: { type: 'string', description: 'Only this PRD version\'s list ("none" = the unversioned list).' },
+        version: { type: 'string', description: 'Only this PRD version\'s list ("latest" = the project\'s latest version). Omit to search every version.' },
         limit: { type: 'number', description: `Default 50, max ${LIMIT_MAX}.` },
       },
       required: ['project'],
@@ -186,6 +187,7 @@ const TOOLS = [
     run: async (a, ctx, user) => {
       const p = await ctx.project(a.project)
       const all = (await ctx.full(p.slug)).filter(t => !t.archived)
+      const version = a.version === 'latest' ? p.latestVersion || null : a.version || null
       const byId = new Map(all.map(t => [t.id, t]))
       const words = String(a.query || '').toLowerCase().split(/\s+/).filter(Boolean)
       const who = a.assignee === 'me' ? user.name : a.assignee
@@ -199,7 +201,7 @@ const TOOLS = [
         (!who || names(t.assignees).some(n => n.toLowerCase() === String(who).toLowerCase())) &&
         (!parentId || t.parentId === parentId) &&
         (!a.epic || epicIdsOf(t).includes(a.epic)) &&
-        (!a.version || (a.version === 'none' ? !t.version : t.version === a.version)) &&
+        (!version || t.version === version) &&
         (!words.length || words.every(w => `${ctx.keyOf(p, t)} ${t.title}`.toLowerCase().includes(w))))
       const limit = Math.min(Math.max(Number(a.limit) || 50, 1), LIMIT_MAX)
       return { total: hits.length, shown: Math.min(limit, hits.length), tasks: hits.slice(0, limit).map(t => rowOf(ctx, p, t, byId)) }
@@ -236,7 +238,7 @@ const TOOLS = [
       type: 'object',
       properties: {
         project: S.project, title: { type: 'string' }, parent: { type: 'string', description: 'Story key/id — makes this a sub-task.' },
-        version: { type: 'string', description: 'PRD version list for a new story (default: the project\'s latest version). A sub-task always goes in its story\'s list.' },
+        version: { type: 'string', description: 'PRD version for a new story (default / "latest": the project\'s latest version). A sub-task always goes in its story\'s list.' },
         description: { type: 'string' }, status: S.status, priority: S.priority, assignees: S.assignees,
         startDate: S.date, dueDate: S.date, points: S.points,
         labelIds: { type: 'array', items: { type: 'string' }, description: 'Label ids from get_project. Required when the project has labels.' }, category: { type: 'string', description: 'Category id.' },
@@ -248,7 +250,7 @@ const TOOLS = [
     },
     run: async (a, ctx) => {
       const p = await ctx.project(a.project)
-      let version = a.version && a.version !== 'none' ? a.version : null
+      let version = a.version && a.version !== 'latest' ? a.version : null
       let parentId = null
       if (a.parent) { const r = await ctx.resolve(p.slug, a.parent); parentId = r.t.id; version = r.version }
       const body = { title: String(a.title || '').trim() }
@@ -333,11 +335,13 @@ const TOOLS = [
   {
     name: 'move_story_version',
     description: 'Move a story (with all its sub-tasks) to another PRD version of the same project. Stories only; team lead, manager or admin. Its key, sprint, epics and comments stay.',
-    inputSchema: { type: 'object', properties: { project: S.project, task: S.task, to_version: { type: 'string' } }, required: ['project', 'task', 'to_version'] },
+    inputSchema: { type: 'object', properties: { project: S.project, task: S.task, to_version: { type: 'string', description: 'Target version (from get_project), or "latest".' } }, required: ['project', 'task', 'to_version'] },
     run: async ({ project, task, to_version }, ctx) => {
       const { p, t, version } = await ctx.resolve(project, task)
       if (t.parentId) throw new ToolError('Only a story can move to another version — sub-tasks go with their story.')
-      const out = await ctx.call(moveStoryH, { method: 'POST', query: { slug: p.slug }, body: { taskId: t.id, fromVersion: version || null, toVersion: to_version || null } })
+      const to = to_version === 'latest' ? p.latestVersion : to_version
+      if (!to) throw new ToolError('`to_version` is required (a version from get_project).')
+      const out = await ctx.call(moveStoryH, { method: 'POST', query: { slug: p.slug }, body: { taskId: t.id, fromVersion: version || null, toVersion: to } })
       return { moved: true, key: ctx.keyOf(p, t), from: version || null, to: out?.version ?? null, tasksMoved: out?.count }
     },
   },
