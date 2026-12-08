@@ -6,14 +6,27 @@ import { statusBlockedFor } from '../lib/roles'
 import { statusOptions, subtaskStatusDisplay } from '../lib/subtask-status'
 import { USER_STORY_PARTS } from '../lib/user-story'
 import { reworkNote } from '../lib/qa-note'
+import { useEpics, epicMap, epicIdsOf } from '../lib/epics'
+import { useCategories, categoryMap, effectiveCategory } from '../lib/categories'
+import { withRev, assigneesUrl, accessUrl } from '../lib/config-cache'
+import { scopeUserToProject } from '../lib/scoped-user'
+import { hasPerm } from '../lib/client-permissions'
+import { useSprintIndex, dateRange } from '../lib/sprints'
+import { attSrc } from '../lib/attachment-src'
 import PersonLink from './PersonLink'
+import TaskForm from './TaskForm'
+import SprintSelect from './SprintSelect'
+import TaskHistoryModal from './TaskHistoryModal'
 import { useCurrentUser } from './AppShell'
 
-// A task opened as a card, in place — My tasks, people pages, Insights, epics, backlog.
-// Clicking a task in a list never leaves the page; "Open in project ↗" is the way to
-// the board. One read: the task route with ?family=1 (slim ancestors + children,
-// lib/task-family.js) for the story crumb, sub-tasks and the QA note a sub-task inherits. Writes: status (server decides who may — assignees,
-// within the project ACL; editors anything) and acceptance ticks (card access).
+// A task opened as a card, in place — My tasks, people pages, Insights, epics, backlog,
+// Sprints → Plan and the Tasks list. Clicking a task never leaves the page; "Open in
+// project ↗" is the way to the board. The card shows every field of the task, and:
+//   - Edit (task:update in this project) swaps the facts for the full TaskForm;
+//   - Sprint (stories, project:update) adds / moves / removes it via the sprint API;
+//   - status, acceptance and checklist ticks, and comments write through the task PUT.
+// Reads: the task with ?family=1 (slim ancestors + children, lib/task-family.js), the
+// project's access (scoped permissions), labels, and the slim sprint list.
 //
 // Use through useTaskPeek():
 //   const [peek, openTask] = useTaskPeek(onChanged)
@@ -50,20 +63,31 @@ function ago(iso) {
   return `${Math.round(h / 24)}d ago`
 }
 
+const PRIORITY_LABEL = { low: 'Low', medium: 'Medium', high: 'High' }
+
 export default function TaskPeekModal({ slug, version = null, id, prefix = '', onClose, onChanged }) {
   const me = useCurrentUser()
   const [currentId, setCurrentId] = useState(id)
   const [task, setTask] = useState(null)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [showHistory, setShowHistory] = useState(false)
+  const [comment, setComment] = useState('')
+  const [access, setAccess] = useState(null)
+  const [labels, setLabels] = useState([])
+  const [people, setPeople] = useState([])
   const columns = useColumns(slug)
+  const categories = useCategories(slug)
+  const { epics } = useEpics(slug)
+  const sprintIdx = useSprintIndex(slug)
   const panelRef = useRef(null)
 
   useEffect(() => { setCurrentId(id) }, [id])
 
   useEffect(() => {
     let live = true
-    setTask(null); setError('')
+    setTask(null); setError(''); setEditing(false)
     apiFetch(`${taskUrl(slug, version, currentId)}?family=1`)
       .then(async r => {
         if (!live) return
@@ -74,20 +98,45 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
     return () => { live = false }
   }, [slug, version, currentId])
 
+  // Project-scoped permissions (Edit / Comment), labels — once per card.
+  useEffect(() => {
+    let live = true
+    apiFetch(accessUrl(slug)).then(r => (r.ok ? r.json() : null)).then(a => { if (live) setAccess(a) }).catch(() => {})
+    apiFetch(withRev(`/api/projects/${slug}/labels`, 'labels', slug)).then(r => (r.ok ? r.json() : [])).then(l => { if (live) setLabels(Array.isArray(l) ? l : []) }).catch(() => {})
+    return () => { live = false }
+  }, [slug])
+
+  // The people list is only needed by the edit form.
+  useEffect(() => {
+    if (!editing || people.length) return
+    apiFetch(assigneesUrl()).then(r => (r.ok ? r.json() : [])).then(a => setPeople(Array.isArray(a) ? a : [])).catch(() => {})
+  }, [editing, people.length])
+
   useEffect(() => {
     // Capture + stop: this card can sit on top of another modal (an epic), and Esc
-    // should close only the top one.
-    const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); onClose() } }
+    // should close only the top one. The activity log, when open, closes first.
+    const onKey = e => {
+      if (e.key !== 'Escape') return
+      e.preventDefault(); e.stopImmediatePropagation()
+      if (showHistory) setShowHistory(false)
+      else if (editing) setEditing(false)
+      else onClose()
+    }
     window.addEventListener('keydown', onKey, true)
-    panelRef.current?.focus()
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [onClose])
+  }, [onClose, showHistory, editing])
+  useEffect(() => { panelRef.current?.focus() }, [])
+
+  const scoped = useMemo(() => scopeUserToProject(me, access), [me, access])
+  const canEdit = !!access && hasPerm(scoped, 'task:update')
 
   const family = task?.family
-  const byId = useMemo(() => new Map((family?.ancestors || []).map(t => [t.id, t])), [family])
+  const ancestors = family?.ancestors || []
+  const byId = useMemo(() => new Map(ancestors.map(t => [t.id, t])), [family])
   const kids = family?.children || []
   const parent = task?.parentId ? byId.get(task.parentId) : null
-  // Ancestors carry their status/qa; the task itself is the fresh read.
+  // Ancestors run parent → root; the story is the last one (or the task itself).
+  const storyId = task ? (task.parentId ? (ancestors[ancestors.length - 1]?.id || null) : task.id) : null
   const qaBack = task ? reworkNote(task, pid => byId.get(pid)) : null
 
   async function put(patch) {
@@ -108,42 +157,116 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
     }
   }
 
-  function tick(acId) {
-    const next = (task.acceptance || []).map(a => (a.id === acId ? { ...a, done: !a.done } : a))
-    put({ acceptance: next })
+  function tick(field, itemId) {
+    const next = (task[field] || []).map(a => (a.id === itemId ? { ...a, done: !a.done } : a))
+    put({ [field]: next })
+  }
+
+  async function saveEdit(form) {
+    const ok = await put({
+      title: form.title,
+      description: form.description,
+      status: form.status,
+      priority: form.priority,
+      category: form.category || null,
+      assignees: form.assignees || [],
+      startDate: form.startDate || null,
+      dueDate: form.dueDate || null,
+      numberOverride: form.numberOverride || null,
+      points: form.points === '' || form.points == null ? null : Number(form.points),
+      attachments: form.attachments || [],
+      cover: form.cover || null,
+      labelIds: form.labelIds || [],
+      ...(task.parentId ? {} : { epicIds: Array.isArray(form.epicIds) ? form.epicIds : [] }),
+      ...('userStory' in form ? { userStory: form.userStory } : {}),
+      ...('acceptance' in form ? { acceptance: form.acceptance } : {}),
+    })
+    if (ok) setEditing(false)
+  }
+
+  async function postComment() {
+    const text = comment.trim()
+    if (!text) return
+    const prev = Array.isArray(task.updates) ? task.updates : []
+    const ok = await put({ updates: [...prev, { id: `upd-${Date.now()}`, text: text.slice(0, 5000), author: me?.name || null, createdAt: new Date().toISOString() }] })
+    if (ok) setComment('')
   }
 
   const idLabel = task
-    ? (!task.parentId && task.seq != null ? (prefix ? `${prefix}-${task.seq}` : `#${task.seq}`) : (task.number ? `#${task.number}` : ''))
+    ? (task.seq != null ? (prefix ? `${prefix}-${task.seq}` : `#${task.seq}`) : (task.number ? `#${task.number}` : ''))
     : ''
   const options = task ? statusOptions(columns, task, statusBlockedFor(me)) : []
   const hasStatus = task && options.some(o => o.status === task.status)
   const us = task?.userStory
   const acceptance = Array.isArray(task?.acceptance) ? task.acceptance : []
+  const checklist = Array.isArray(task?.checklist) ? task.checklist : []
   const comments = Array.isArray(task?.updates) ? task.updates : []
-  const attachments = (task?.attachments || []).filter(a => a && a.url)
-  const people = names(task?.assignees)
+  const attachments = (task?.attachments || []).filter(a => a && (a.url || a.dataUrl))
+  const assigned = names(task?.assignees)
+  const labelById = useMemo(() => Object.fromEntries(labels.map(l => [l.id, l])), [labels])
+  const taskLabels = (task?.labelIds || []).map(lid => labelById[lid]).filter(Boolean)
+  const epicById = useMemo(() => epicMap(epics), [epics])
+  const storyEpics = task && !task.parentId ? epicIdsOf(task).map(e => epicById[e]).filter(Boolean) : []
+  const catId = task ? effectiveCategory(task, Object.fromEntries([...ancestors.map(a => [a.id, a]), [task.id, task]])) : null
+  const cat = catId ? categoryMap(categories)[catId] : null
+  const sprint = storyId ? sprintIdx.byStory[storyId] : null
+  const canSprint = !!task && !task.parentId && sprintIdx.canManage && !task.archived
 
   return (
     <div className="kanban-modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="kanban-modal qa-modal" role="dialog" aria-modal="true" aria-label={task?.title || 'Task'} tabIndex={-1} ref={panelRef}>
+      <div className="kanban-modal qa-modal peek-modal" role="dialog" aria-modal="true" aria-label={task?.title || 'Task'} tabIndex={-1} ref={panelRef}>
         <div className="kanban-modal-header qa-modal-head">
           <div className="qa-card-title">
             {idLabel && <span className="qa-card-id">{idLabel}</span>}
-            <span className="qa-modal-title">{task ? task.title : error ? 'Task' : 'Loading…'}</span>
+            <span className="qa-modal-title">{editing ? 'Edit task' : task ? task.title : error ? 'Task' : 'Loading…'}</span>
           </div>
           <button className="kanban-modal-close" onClick={onClose} title="Close (Esc)" aria-label="Close">✕</button>
         </div>
 
         <div className="qa-modal-body">
           {!task && !error && <span className="skeleton sprint-skeleton" />}
-          {task && (
+          {task && editing && (
+            <TaskForm
+              isSubtask={!!task.parentId}
+              initial={{
+                title: task.title,
+                description: task.description || '',
+                status: task.status,
+                priority: task.priority || 'medium',
+                category: task.category || '',
+                assignees: assigned,
+                startDate: task.startDate || '',
+                dueDate: task.dueDate || '',
+                numberOverride: task.numberOverride || '',
+                points: task.points == null ? '' : String(task.points),
+                attachments: Array.isArray(task.attachments) ? task.attachments : [],
+                cover: task.cover || null,
+                labelIds: Array.isArray(task.labelIds) ? task.labelIds : [],
+                epicIds: epicIdsOf(task),
+                userStory: task.userStory || null,
+                acceptance,
+              }}
+              onSave={saveEdit}
+              onCancel={() => setEditing(false)}
+              label="Save"
+              assignees={people}
+              columns={columns}
+              categories={categories}
+              inheritedCategory={task.category ? '' : (catId || '')}
+              labels={labels}
+              epics={epics}
+              showEpic={!task.parentId}
+            />
+          )}
+          {task && !editing && (
             <>
               {parent && (
                 <button type="button" className="peek-crumb" onClick={() => setCurrentId(parent.id)} title="Open the story">
                   ↳ Story: <strong>{parent.title}</strong>
                 </button>
               )}
+
+              {task.archived && <div className="peek-note">This task is archived.</div>}
 
               {qaBack && task.status !== 'done' && (
                 <div className="task-qa-banner task-qa-banner--rework" role="status">
@@ -169,14 +292,44 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
                     </select>
                   </dd>
                 </div>
+                <div>
+                  <dt>Sprint</dt>
+                  <dd>
+                    {canSprint
+                      ? <SprintSelect slug={slug} storyId={task.id} index={sprintIdx} className="form-input peek-status" onDone={() => onChanged?.()} />
+                      : sprint ? <span title={dateRange(sprint)}>{sprint.name}{sprint.status === 'active' ? ' (active)' : ''}</span>
+                      : '—'}
+                  </dd>
+                </div>
                 <div><dt>Type</dt><dd>{task.parentId ? 'Sub-task' : 'Story'}</dd></div>
-                <div><dt>Priority</dt><dd className="peek-cap">{task.priority || '—'}</dd></div>
-                {task.points != null && <div><dt>Points</dt><dd>{task.points}</dd></div>}
+                <div><dt>Version</dt><dd>{version ? `v${version}` : '—'}</dd></div>
+                <div><dt>Priority</dt><dd>{PRIORITY_LABEL[task.priority] || task.priority || '—'}</dd></div>
+                <div><dt>Points</dt><dd>{task.points != null && task.points !== '' ? task.points : '—'}</dd></div>
                 <div><dt>Start</dt><dd>{fmtDate(task.startDate)}</dd></div>
                 <div><dt>Due</dt><dd>{fmtDate(task.dueDate)}</dd></div>
+                {categories.length > 0 && <div><dt>Category</dt><dd>{cat ? cat.name : '—'}{cat && !task.category ? ' (inherited)' : ''}</dd></div>}
+                {(task.carryOver || 0) > 0 && <div><dt>Carried over</dt><dd>↻ {task.carryOver}×</dd></div>}
                 <div className="peek-facts-wide">
                   <dt>Assignees</dt>
-                  <dd>{people.length ? people.map((n, i) => <span key={n}>{i > 0 && ', '}<PersonLink name={n} /></span>) : 'Unassigned'}</dd>
+                  <dd>{assigned.length ? assigned.map((n, i) => <span key={n}>{i > 0 && ', '}<PersonLink name={n} /></span>) : 'Unassigned'}</dd>
+                </div>
+                <div className="peek-facts-wide">
+                  <dt>Labels</dt>
+                  <dd>{taskLabels.length ? taskLabels.map(l => <span key={l.id} className="peek-chip" style={{ '--status-color': l.color || '#94a3b8' }}>{l.name}</span>) : '—'}</dd>
+                </div>
+                {!task.parentId && (
+                  <div className="peek-facts-wide">
+                    <dt>Epics</dt>
+                    <dd>{storyEpics.length ? storyEpics.map(e => <span key={e.id} className="peek-chip" style={{ '--status-color': e.color || '#6366f1' }}>{e.name}</span>) : '—'}</dd>
+                  </div>
+                )}
+                <div>
+                  <dt>Assigned by</dt>
+                  <dd>{task.assignedBy ? <PersonLink name={task.assignedBy} /> : '—'}</dd>
+                </div>
+                <div>
+                  <dt>Created</dt>
+                  <dd>{fmtDate(task.createdAt)}{task.updatedAt ? <span className="peek-muted"> · updated {ago(task.updatedAt)}</span> : null}{task.completedAt ? <span className="peek-muted"> · done {fmtDate(task.completedAt)}</span> : null}</dd>
                 </div>
               </dl>
 
@@ -203,8 +356,24 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
                     {acceptance.map(a => (
                       <li key={a.id}>
                         <label className={a.done ? 'is-met' : ''}>
-                          <input type="checkbox" checked={!!a.done} disabled={saving} onChange={() => tick(a.id)} />
+                          <input type="checkbox" checked={!!a.done} disabled={saving} onChange={() => tick('acceptance', a.id)} />
                           <span>{a.text}</span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              {checklist.length > 0 && (
+                <section className="qa-modal-sec">
+                  <h3>Checklist <span className="qa-modal-count">{checklist.filter(c => c.done).length}/{checklist.length} done</span></h3>
+                  <ul className="qa-modal-ac">
+                    {checklist.map(c => (
+                      <li key={c.id}>
+                        <label className={c.done ? 'is-met' : ''}>
+                          <input type="checkbox" checked={!!c.done} disabled={saving} onChange={() => tick('checklist', c.id)} />
+                          <span>{c.text}</span>
                         </label>
                       </li>
                     ))}
@@ -218,7 +387,7 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
                   <ul className="qa-modal-subs">
                     {kids.map(k => (
                       <li key={k.id} className={k.status === 'done' || k.status === 'obsolete' ? 'is-done' : ''}>
-                        {(() => { const s = subtaskStatusDisplay(k.status, columns); return <span className={`qa-modal-sub-status qa-modal-sub-status--${s.tone}`}>{s.label}</span> })()}
+                        {(() => { const st = subtaskStatusDisplay(k.status, columns); return <span className={`qa-modal-sub-status qa-modal-sub-status--${st.tone}`}>{st.label}</span> })()}
                         <button type="button" className="qa-modal-sub-title peek-sub-link" onClick={() => setCurrentId(k.id)}>{k.title}</button>
                         {names(k.assignees).length > 0 && <span className="qa-modal-sub-who">{names(k.assignees).join(', ')}</span>}
                       </li>
@@ -229,36 +398,58 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
 
               {attachments.length > 0 && (
                 <section className="qa-modal-sec">
-                  <h3>Attachments</h3>
-                  <ul className="qa-modal-files">
-                    {attachments.map(a => <li key={a.id || a.url}><a href={a.url} target="_blank" rel="noreferrer">{a.name || 'Attachment'}</a></li>)}
-                  </ul>
+                  <h3>Attachments <span className="qa-modal-count">{attachments.length}</span></h3>
+                  <div className="peek-thumbs">
+                    {attachments.map(a => {
+                      const src = attSrc(a)
+                      const img = /^image\//.test(a.type || '') || /\.(png|jpe?g|gif|webp|svg)$/i.test(a.name || '')
+                      return (
+                        <a key={a.id || src} href={src} target="_blank" rel="noreferrer" title={a.name || 'Attachment'} className="peek-thumb">
+                          {img ? <img src={src} alt={a.name || ''} loading="lazy" decoding="async" /> : <span>{a.name || 'Attachment'}</span>}
+                        </a>
+                      )
+                    })}
+                  </div>
                 </section>
               )}
 
-              {comments.length > 0 && (
-                <section className="qa-modal-sec">
-                  <h3>Comments <span className="qa-modal-count">{comments.length}</span></h3>
+              <section className="qa-modal-sec">
+                <h3>Comments <span className="qa-modal-count">{comments.length}</span></h3>
+                {comments.length > 0 ? (
                   <ul className="qa-modal-log">
-                    {comments.slice(-10).map(c => (
+                    {comments.map(c => (
                       <li key={c.id}>
                         <div className="qa-modal-log-head"><strong>{c.author ? <PersonLink name={c.author} /> : 'Someone'}</strong> · {ago(c.createdAt)}</div>
                         <div className="qa-modal-log-text">{c.text}</div>
                       </li>
                     ))}
                   </ul>
-                </section>
-              )}
+                ) : <p className="qa-modal-empty">No comments yet.</p>}
+                {canEdit && (
+                  <div className="peek-comment">
+                    <textarea className="form-input" rows={2} placeholder="Write a comment…" value={comment} onChange={e => setComment(e.target.value)} disabled={saving}
+                      onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); postComment() } }} />
+                    <button className="btn-primary" onClick={postComment} disabled={saving || !comment.trim()}>Comment</button>
+                  </div>
+                )}
+              </section>
             </>
           )}
         </div>
 
         {error && <div className="kanban-col-error qa-modal-error">{error}</div>}
-        <div className="qa-modal-foot">
-          <Link href={taskPageHref(slug, version, currentId)} className="sprint-edit-full">Open in project ↗</Link>
-          <button className="btn-ghost peek-close" onClick={onClose}>Close</button>
-        </div>
+        {!editing && (
+          <div className="qa-modal-foot">
+            <Link href={taskPageHref(slug, version, currentId)} className="sprint-edit-full">Open in project ↗</Link>
+            {task && <button className="btn-ghost" onClick={() => setShowHistory(true)}>Activity</button>}
+            {task && canEdit && <button className="btn-primary" onClick={() => setEditing(true)}>Edit</button>}
+            <button className="btn-ghost peek-close" onClick={onClose}>Close</button>
+          </div>
+        )}
       </div>
+      {showHistory && task && (
+        <TaskHistoryModal apiBase={taskUrl(slug, version)} task={task} label={idLabel} onClose={() => setShowHistory(false)} />
+      )}
     </div>
   )
 }

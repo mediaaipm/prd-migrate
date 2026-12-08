@@ -1,5 +1,5 @@
 const {
-  getSprints, createSprint, updateSprint, addStories, removeStories, startSprint, completeSprint, deleteSprint,
+  getSprints, listSprintsSlim, createSprint, updateSprint, addStories, removeStories, startSprint, completeSprint, deleteSprint,
   applyCadence, getSprintConfig, velocityOf, todayISO, resolveSprints,
 } = require('../../../../lib/sprint-store')
 const { listTasksByVersion } = require('../../../../lib/task-store')
@@ -55,6 +55,12 @@ export default async function handler(req, res) {
 
   if (req.method === 'GET') {
     if (!await requirePermission('sprint:view', slug)(req, res)) return
+    // ?slim=1 — sprint records only (id, name, status, dates, storyIds) for the task
+    // card's Sprint picker and the list's Sprint column. No task expansion, no cadence.
+    if (req.query.slim) {
+      const [sprints, canManage] = await Promise.all([listSprintsSlim(slug), hasPermission(req, 'project:update', slug)])
+      return res.status(200).json({ sprints, canManage })
+    }
     // The task lists load alongside the cadence check; they are reloaded only if the
     // cadence actually moved something (carry-over rewrites stories).
     let cadence = { events: [] }

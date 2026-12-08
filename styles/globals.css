@@ -7038,7 +7038,7 @@ html[data-mode="dark"] .task-assignee-avatar { filter: brightness(1.55) saturate
    task cell only, so every other column stays aligned at any depth. Quiet by
    default — colour only where it carries meaning (status dot, high priority,
    late dates). */
-.task-tree { --tl-cols: 64px minmax(0, 1fr) 128px 88px 36px 76px 76px 32px; }
+.task-tree { --tl-cols: 64px minmax(0, 1fr) 128px 104px 88px 36px 76px 76px 32px; }
 .task-tree .task-list { margin-top: 4px; }
 .tl-head, .task-row.task-row {
   display: grid;
@@ -7140,7 +7140,7 @@ html[data-mode="dark"] .task-assignee-avatar { filter: brightness(1.55) saturate
 .task-row:hover .tl-actions, .task-row:focus-within .tl-actions { opacity: 1; }
 
 @media (max-width: 1100px) {
-  .task-tree { --tl-cols: 56px minmax(0, 1fr) 120px 36px 72px 72px 32px; }
+  .task-tree { --tl-cols: 56px minmax(0, 1fr) 120px 96px 36px 72px 72px 32px; }
   .tl-cell-priority { display: none; }
 }
 @media (max-width: 640px) {
@@ -7150,7 +7150,7 @@ html[data-mode="dark"] .task-assignee-avatar { filter: brightness(1.55) saturate
   .task-row .tl-cell-title { grid-column: 1 / -1; padding-left: calc(var(--depth, 0) * 12px); }
   .task-row .tl-title { white-space: normal; }
   .tl-meta { display: none; }
-  .tl-cell-id, .tl-cell-points, .tl-cell-due, .tl-cell-priority { display: none; }
+  .tl-cell-id, .tl-cell-points, .tl-cell-due, .tl-cell-priority, .tl-cell-sprint { display: none; }
   .tl-cell-status { padding-left: calc(var(--depth, 0) * 12px + 14px); }
   .task-row .tl-actions { opacity: 1; }
 }
@@ -7649,3 +7649,24 @@ button.qa-card-name { background: none; border: none; padding: 0; text-align: le
 .sprint-row-desc { font-size: 12px; color: var(--muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .planner-head .planner-edit { margin-left: auto; }
 .sprint-field { display: flex; flex-direction: column; gap: 4px; }
+
+/* Full task card (components/TaskPeekModal.js): every field, Edit, Sprint, comments */
+.peek-modal { max-width: 780px; }
+.peek-modal .qa-modal-foot .sprint-edit-full { margin-right: auto; }
+.peek-modal .qa-modal-foot .peek-close { margin-left: 0; }
+.peek-modal .task-form { padding: 0; }
+.peek-chip { display: inline-flex; align-items: center; margin: 0 6px 4px 0; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; background: color-mix(in srgb, var(--status-color) 16%, transparent); color: color-mix(in srgb, var(--status-color) 70%, var(--text)); border: 1px solid color-mix(in srgb, var(--status-color) 35%, transparent); }
+.peek-muted { color: var(--muted); font-size: 12px; }
+.peek-note { font-size: 12.5px; color: var(--muted); background: var(--surface-2); border-radius: 8px; padding: 6px 10px; }
+.peek-thumbs { display: flex; flex-wrap: wrap; gap: 8px; }
+.peek-thumb { display: flex; align-items: center; justify-content: center; width: 96px; height: 72px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface-2); font-size: 11px; color: var(--muted); text-align: center; padding: 2px; text-decoration: none; }
+.peek-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.peek-comment { display: flex; gap: 8px; align-items: flex-end; margin-top: 8px; }
+.peek-comment textarea { flex: 1; resize: vertical; min-height: 40px; }
+.sprint-select { display: inline-flex; flex-direction: column; gap: 3px; max-width: 100%; }
+.sprint-select-error { font-size: 11.5px; color: var(--tint-red-fg); }
+
+/* List view: Sprint column + label chips (components/TaskTree.js) */
+.tl-sprint { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted); }
+.tl-sprint--active { color: var(--tint-blue-fg); font-weight: 600; }
+.tl-label { display: inline-flex; align-items: center; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 7px; border-radius: 999px; font-size: 11px; line-height: 18px; background: color-mix(in srgb, var(--status-color) 15%, transparent); color: color-mix(in srgb, var(--status-color) 70%, var(--text)); border: 1px solid color-mix(in srgb, var(--status-color) 30%, transparent); }

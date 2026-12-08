@@ -22,6 +22,13 @@ import { statusOptions } from '../lib/subtask-status'
 import MoreMenu from './MoreMenu'
 import { reworkNote } from '../lib/qa-note'
 import MoveVersionModal from './MoveVersionModal'
+import { useTaskPeek } from './TaskPeekModal'
+import SprintSelect from './SprintSelect'
+import { useSprintIndex } from '../lib/sprints'
+
+// Tree-wide actions for every row: open the full task card, the sprint index (which
+// open sprint holds each story), and the "Add to sprint" picker.
+const TreeCtx = createContext({ openTask: () => {}, sprintIdx: { byStory: {}, canManage: false }, openSprint: () => {} })
 
 // Opens "Move to version…" for a story row; null when the tree has no versions to offer.
 const MoveVersionCtx = createContext(null)
@@ -161,18 +168,7 @@ function flattenForBoard(nodes, inherited) {
   return out
 }
 
-// A card on a story's board can be a sub-task or a sub-sub-task, so the lookup
-// has to walk, not scan one level.
-function findDescendant(node, id) {
-  for (const c of (node.children || [])) {
-    if (c.id === id) return c
-    const found = findDescendant(c, id)
-    if (found) return found
-  }
-  return null
-}
-
-function TaskNode({ node, apiBase, onRefresh, depth = 0, assignees = [], currentUser, dnd, taskAcl, taskPrefix, onContextMenu, columns = [], categories = [], catById = {}, inheritedCategory = '', inheritedQa = null, labels = [], focusId, expandSignal, epics = [], epicById = {} }) {
+function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignees = [], currentUser, dnd, taskAcl, taskPrefix, onContextMenu, columns = [], categories = [], catById = {}, inheritedCategory = '', inheritedQa = null, labels = [], focusId, expandSignal, epics = [], epicById = {} }) {
   const [expanded, setExpanded] = useState(true)
   const [copied, setCopied] = useState(false)
   const rowRef = useRef(null)
@@ -183,13 +179,9 @@ function TaskNode({ node, apiBase, onRefresh, depth = 0, assignees = [], current
   const [updateText, setUpdateText] = useState('')
   const [updateAuthor, setUpdateAuthor] = useState('')
   const [localStatus, setLocalStatus] = useState(node.status)
-  const [showDetail, setShowDetail] = useState(false)
-  const [detailEditing, setDetailEditing] = useState(false)
-  // 'details' | 'board' — the opened task's shared board, same one the kanban
-  // view's modal shows, so a task reads the same however it was opened.
-  const [detailTab, setDetailTab] = useState('details')
   const [showBoard, setShowBoard] = useState(false)
   const openMoveVersion = useContext(MoveVersionCtx)
+  const tree = useContext(TreeCtx)
 
   useEffect(() => { setLocalStatus(node.status) }, [node.status])
 
@@ -273,37 +265,6 @@ function TaskNode({ node, apiBase, onRefresh, depth = 0, assignees = [], current
     enqueueUpdate({ status: next }, `Set “${node.title}” to ${next}`)
   }
 
-  // Same queue, a different task — the board in the detail moves descendants,
-  // not this row. `enqueueUpdate` above is bound to `node.id`, so it can't serve.
-  function enqueueUpdateFor(taskId, patch, label) {
-    enqueue({
-      url: `${apiBase}/${taskId}`,
-      method: 'PUT',
-      body: patch,
-      label,
-      optimistic: { entity: 'task', op: 'update', scope: apiBase, id: taskId, patch },
-    })
-  }
-
-  // Drop handler for the detail's Board tab. Mirrors moveOnTaskBoard in
-  // KanbanBoard: an assignee may drag their own card between stages, but handing
-  // it to another department is an edit.
-  function moveOnTaskBoard(taskId, patch) {
-    const task = findDescendant(node, taskId)
-    if (!task) return
-    if ('status' in patch) {
-      if (!cardIsMovable(task)) { alert('You can only move tasks you are assigned to.'); return }
-      if (!statusAllowed(patch.status, task)) { alert('You are not allowed to move tasks to this status.'); return }
-    }
-    if ('category' in patch && !canEdit) {
-      alert('Only an admin can change a task’s category.')
-      return
-    }
-    enqueueUpdateFor(taskId, patch, `Move “${task.title}”`)
-  }
-
-  const cardIsMovable = task => canEdit || (!!currentUser?.name && (Array.isArray(task.assignees) ? task.assignees : (task.assignee ? [task.assignee] : []))
-    .some(a => (typeof a === 'object' ? a?.name : a) === currentUser.name))
 
   // Board cards carry label chips, and a card only holds label *ids*.
   const labelById = Object.fromEntries(labels.map(l => [l.id, l]))
@@ -460,7 +421,10 @@ function TaskNode({ node, apiBase, onRefresh, depth = 0, assignees = [], current
   // and hand-set overrides; on a story it would just repeat the ID.
   const showNumber = !!node.number && (!!node.parentId || !!node.numberOverride || node.seq == null)
   const nodeEpics = node.parentId ? [] : epicIdsOf(node)
-  const hasMeta = nodeEpics.length > 0 || effCategory || (hasChildren && descTotal > 0) || coverSrc(node)
+  const nodeLabels = (Array.isArray(node.labelIds) ? node.labelIds : []).map(lid => labelById[lid]).filter(Boolean)
+  // A sub-task is in its story's sprint.
+  const storySprint = tree.sprintIdx.byStory[rootId || node.id] || null
+  const hasMeta = nodeEpics.length > 0 || nodeLabels.length > 0 || effCategory || (hasChildren && descTotal > 0) || coverSrc(node)
     || (node.attachments?.length > 0) || (node.updates?.length > 0) || Number(node.carryOver) > 0
   const dueTone = (() => {
     if (!node.dueDate || localStatus === 'done' || localStatus === 'obsolete') return null
@@ -515,7 +479,7 @@ function TaskNode({ node, apiBase, onRefresh, depth = 0, assignees = [], current
               <button
                 type="button"
                 className="task-title task-title--clickable tl-title"
-                onClick={() => { setShowDetail(true); setDetailEditing(false) }}
+                onClick={() => tree.openTask(node)}
                 title="Open details"
               >
                 {node.title}
@@ -527,6 +491,9 @@ function TaskNode({ node, apiBase, onRefresh, depth = 0, assignees = [], current
                   <span key={eid} className="tl-epic" style={{ '--status-color': epicById[eid]?.color || '#94a3b8' }} title={`Epic: ${epicById[eid]?.name || 'Unknown epic'}`}>
                     <span className="tl-epic-name">{epicById[eid]?.name || 'Unknown epic'}</span>
                   </span>
+                ))}
+                {nodeLabels.map(l => (
+                  <span key={l.id} className="tl-label" style={{ '--status-color': l.color || '#94a3b8' }} title={`Label: ${l.name}`}>{l.name}</span>
                 ))}
                 {effCategory && (
                   <span
@@ -580,6 +547,12 @@ function TaskNode({ node, apiBase, onRefresh, depth = 0, assignees = [], current
           )}
         </div>
 
+        <div className="tl-cell tl-cell-sprint">
+          {storySprint
+            ? <span className={`tl-sprint${storySprint.status === 'active' ? ' tl-sprint--active' : ''}`} title={`${storySprint.name}${storySprint.status === 'active' ? ' (active)' : ' (planned)'}${node.parentId ? ' — via its story' : ''}`}>{storySprint.name}</span>
+            : <span className="tl-empty">—</span>}
+        </div>
+
         <div className="tl-cell tl-cell-priority">
           <span className={`tl-priority tl-priority--${node.priority || 'medium'}`} title={`${PRIORITY_LABEL[node.priority || 'medium']} priority`}>
             <span className="tl-priority-dot" style={{ background: PRIORITY_COLOR[node.priority || 'medium'] }} aria-hidden="true" />
@@ -621,7 +594,9 @@ function TaskNode({ node, apiBase, onRefresh, depth = 0, assignees = [], current
           <MoreMenu
             label={`More actions for ${node.title}`}
             items={[
-              { label: 'Open details', onClick: () => { setShowDetail(true); setDetailEditing(false) } },
+              { label: 'Open details', onClick: () => tree.openTask(node) },
+              // Stories only; sprint writes need project:update (server/api/projects/[slug]/sprint.js).
+              { label: storySprint ? 'Move to another sprint…' : 'Add to sprint…', onClick: () => tree.openSprint(node), hidden: !(tree.sprintIdx.canManage && !node.parentId && !node.archived) },
               { label: 'Edit', onClick: () => { setEditing(v => !v); setAddingChild(false); setShowUpdates(false) }, hidden: !canEdit },
               { label: 'Add sub-task', onClick: () => { setAddingChild(true); setEditing(false); setExpanded(true) }, hidden: !canCreate },
               { label: copied ? 'Link copied' : 'Copy link', onClick: copyLink },
@@ -757,155 +732,11 @@ function TaskNode({ node, apiBase, onRefresh, depth = 0, assignees = [], current
         </div>
       )}
 
-      {showDetail && (
-        <div className="kanban-modal-overlay" onClick={e => { if (e.target === e.currentTarget) { setShowDetail(false); setDetailEditing(false); setDetailTab('details') } }}>
-          <div className={`kanban-modal${detailTab === 'board' ? ' kanban-modal--board' : ''}`}>
-            <div className="kanban-modal-header">
-              <span>{detailEditing ? 'Edit Task' : `Task ${node.seq != null ? (taskPrefix ? `${taskPrefix}-${node.seq}` : `#${node.seq}`) : node.number}`}</span>
-              <button className="kanban-modal-close" onClick={() => { setShowDetail(false); setDetailEditing(false); setDetailTab('details') }}>✕</button>
-            </div>
-
-            {/* Only a task with sub-tasks has a board worth drawing — a leaf
-                would render as one empty grid of every department. */}
-            {hasChildren && !detailEditing && (
-              <div className="task-modal-tabs" role="tablist">
-                <button
-                  role="tab"
-                  aria-selected={detailTab === 'details'}
-                  className={`task-modal-tab${detailTab === 'details' ? ' task-modal-tab--active' : ''}`}
-                  onClick={() => setDetailTab('details')}
-                >Details</button>
-                <button
-                  role="tab"
-                  aria-selected={detailTab === 'board'}
-                  className={`task-modal-tab${detailTab === 'board' ? ' task-modal-tab--active' : ''}`}
-                  onClick={() => setDetailTab('board')}
-                  title="This task’s shared board — every sub-task and sub-sub-task, by department and stage"
-                >
-                  Board
-                  {descTotal > 0 && <span className="kanban-subtask-count">{descDone}/{descTotal}</span>}
-                </button>
-              </div>
-            )}
-
-            {hasChildren && detailTab === 'board' && !detailEditing ? (
-              <div className="task-board-pane">
-                <TaskMiniBoard
-                  cards={flattenForBoard(node.children, effCategory)}
-                  columns={columns}
-                  categories={categories}
-                  taskPrefix={taskPrefix}
-                  storyTitle={node.title}
-                  labelById={labelById}
-                  onOpen={t => { setShowDetail(false); setDetailTab('details'); revealTask(t) }}
-                  onMove={moveOnTaskBoard}
-                  canMove={cardIsMovable}
-                  statusAllowed={statusAllowed}
-                  canSetCategory={canEdit}
-                  expand
-                  showAssignees
-                />
-              </div>
-            ) : detailEditing ? (
-              <TaskForm
-                isSubtask={!!node.parentId}
-                initial={{
-                  title: node.title,
-                  description: node.description || '',
-                  status: localStatus,
-                  priority: node.priority || 'medium',
-                  assignees: nodeAssignees,
-                  startDate: node.startDate || '',
-                  dueDate: node.dueDate || '',
-                  numberOverride: node.numberOverride || '',
-                  attachments: Array.isArray(node.attachments) ? node.attachments : [],
-                  cover: node.cover || null,
-                  labelIds: Array.isArray(node.labelIds) ? node.labelIds : [],
-                  epicIds: epicIdsOf(node),
-                  userStory: node.userStory || null,
-                  acceptance: Array.isArray(node.acceptance) ? node.acceptance : [],
-                }}
-                epics={epics}
-                showEpic={!node.parentId}
-                onSave={async form => { await handleSaveEdit(form); setDetailEditing(false) }}
-                onCancel={() => setDetailEditing(false)}
-                label="Update"
-                assignees={assignees}
-                columns={columns}
-                categories={categories}
-                inheritedCategory={inheritedCategory}
-                labels={labels}
-              />
-            ) : (
-              <div className="task-detail">
-                {qaBack && localStatus !== 'done' && (
-                  <div className="task-qa-banner task-qa-banner--rework" role="status">
-                    <strong>{node.parentId ? `Story “${qaBack.storyTitle}” sent back from QA` : 'Sent back from QA'}{qaBack.rounds > 1 ? ` (round ${qaBack.rounds})` : ''}</strong>
-                    <span>{qaBack.note}</span>
-                    {qaBack.by && <span className="task-qa-banner-meta">{qaBack.by}</span>}
-                  </div>
-                )}
-                <div className="task-detail-title">{node.title}</div>
-                <div className="task-detail-grid">
-                  <div className="task-detail-field">
-                    <span className="task-detail-label">Status</span>
-                    {canChangeStatus ? (
-                      <select className="form-input" value={localStatus} onChange={e => setStatus(e.target.value)} style={{ maxWidth: 180, fontSize: 12 }}>
-                        {statusOptions(columns, node, s => !statusAllowed(s)).map(c => <option key={c.status} value={c.status}>{c.label}</option>)}
-                      </select>
-                    ) : (
-                      <span {...statusPill} className={`${statusPill.className} task-detail-static`}>{statusLabel}</span>
-                    )}
-                  </div>
-                  <div className="task-detail-field"><span className="task-detail-label">Priority</span><span>{PRIORITY_LABEL[node.priority] || node.priority || '—'}</span></div>
-                  {categories.length > 0 && (
-                    <div className="task-detail-field">
-                      <span className="task-detail-label">Category</span>
-                      <span>{catDef?.name || effCategory || '—'}{effCategory && !ownCategory ? ' (inherited)' : ''}</span>
-                    </div>
-                  )}
-                  <div className="task-detail-field"><span className="task-detail-label">Start</span><span>{formatDate(node.startDate) || '—'}</span></div>
-                  <div className="task-detail-field"><span className="task-detail-label">Due</span><span>{formatDate(node.dueDate) || '—'}</span></div>
-                </div>
-                <div className="task-detail-field">
-                  <span className="task-detail-label">Assignees</span>
-                  <span>{nodeAssignees.length ? nodeAssignees.map(a => typeof a === 'object' ? a.name : a).map((n, i) => <span key={n}>{i > 0 && ', '}<PersonLink name={n} /></span>) : '—'}</span>
-                </div>
-                <div className="task-detail-field">
-                  <span className="task-detail-label">Assigned by</span>
-                  <span>{node.assignedBy || '—'}</span>
-                </div>
-                <div className="task-detail-field">
-                  <span className="task-detail-label">Description</span>
-                  <span className="task-detail-desc">{node.description || '—'}</span>
-                </div>
-                {Array.isArray(node.attachments) && node.attachments.length > 0 && (
-                  <div className="task-detail-field">
-                    <span className="task-detail-label">Images</span>
-                    <div className="task-detail-thumbs">
-                      {node.attachments.map(att => (
-                        <a key={att.id} href={attSrc(att)} target="_blank" rel="noopener noreferrer" title={att.name}>
-                          <img src={attSrc(att)} alt={att.name} className="task-detail-thumb" loading="lazy" decoding="async" />
-                        </a>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                {canEdit && (
-                  <div className="task-detail-actions">
-                    <button className="btn-primary" style={{ fontSize: 12 }} onClick={() => setDetailEditing(true)}>Edit</button>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
 
       {expanded && hasChildren && (
         <div className="task-children">
           {node.children.map(child => (
-            <TaskNode key={child.id} node={child} apiBase={apiBase} onRefresh={onRefresh} depth={depth + 1} assignees={assignees} currentUser={currentUser} dnd={dnd} taskAcl={taskAcl} taskPrefix={taskPrefix} onContextMenu={onContextMenu} columns={columns} categories={categories} catById={catById} inheritedCategory={effCategory} inheritedQa={qaBack} labels={labels} focusId={focusId} expandSignal={expandSignal} epics={epics} epicById={epicById} />
+            <TaskNode key={child.id} node={child} rootId={rootId || node.id} apiBase={apiBase} onRefresh={onRefresh} depth={depth + 1} assignees={assignees} currentUser={currentUser} dnd={dnd} taskAcl={taskAcl} taskPrefix={taskPrefix} onContextMenu={onContextMenu} columns={columns} categories={categories} catById={catById} inheritedCategory={effCategory} inheritedQa={qaBack} labels={labels} focusId={focusId} expandSignal={expandSignal} epics={epics} epicById={epicById} />
           ))}
         </div>
       )}
@@ -920,6 +751,7 @@ function ListHead() {
       <span className="tl-cell tl-cell-id">ID</span>
       <span className="tl-cell-title">Task</span>
       <span className="tl-cell tl-cell-status">Status</span>
+      <span className="tl-cell tl-cell-sprint">Sprint</span>
       <span className="tl-cell tl-cell-priority">Priority</span>
       <span className="tl-cell tl-cell-points">Pts</span>
       <span className="tl-cell tl-cell-people">People</span>
@@ -938,6 +770,14 @@ function countDescendants(node) {
 
 export default function TaskTree({ tasks, apiBase, slug, onRefresh, currentUser, taskAcl, taskPrefix, focusTaskId, version = null, versions = [] }) {
   const [moveTask, setMoveTask] = useState(null)
+  const sprintIdx = useSprintIndex(slug)
+  const [peek, openPeek] = useTaskPeek(onRefresh)
+  const [sprintTask, setSprintTask] = useState(null)
+  const treeCtx = useMemo(() => ({
+    openTask: n => openPeek({ slug, version, id: n.id, prefix: taskPrefix }),
+    sprintIdx,
+    openSprint: setSprintTask,
+  }), [slug, version, taskPrefix, sprintIdx, openPeek])
   const canMoveVersion = versions.some(v => v.version !== version) ? setMoveTask : null
   const [addingRoot, setAddingRoot] = useState(false)
   const [expandSignal, setExpandSignal] = useState(null)  // { n, value } broadcast to every TaskNode
@@ -1198,6 +1038,7 @@ export default function TaskTree({ tasks, apiBase, slug, onRefresh, currentUser,
   }
 
   return (
+    <TreeCtx.Provider value={treeCtx}>
     <MoveVersionCtx.Provider value={canMoveVersion}>
     <div className="task-tree">
       <div className="task-tree-toolbar">
@@ -1451,7 +1292,30 @@ export default function TaskTree({ tasks, apiBase, slug, onRefresh, currentUser,
           onMoved={() => onRefresh?.()}
         />
       )}
+      {peek}
+      {sprintTask && (
+        <div className="kanban-modal-overlay" onClick={e => { if (e.target === e.currentTarget) setSprintTask(null) }}>
+          <div className="kanban-modal" role="dialog" aria-label="Sprint">
+            <div className="kanban-modal-header">
+              <span>Sprint</span>
+              <button className="kanban-modal-close" onClick={() => setSprintTask(null)} aria-label="Close">✕</button>
+            </div>
+            <div className="task-form">
+              <div className="move-version-story">{taskLabel(sprintTask) ? <strong>{taskLabel(sprintTask)}</strong> : null} {sprintTask.title}</div>
+              <label className="task-form-date">
+                <span className="task-form-date-label">Sprint</span>
+                <SprintSelect slug={slug} storyId={sprintTask.id} index={sprintIdx} onDone={() => { setSprintTask(null); onRefresh?.() }} />
+              </label>
+              <div className="task-form-hint">Its sub-tasks come along. Picking another sprint moves it out of its current one.</div>
+              <div className="sprint-modal-actions">
+                <button className="btn-ghost" onClick={() => setSprintTask(null)}>Close</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
     </MoveVersionCtx.Provider>
+    </TreeCtx.Provider>
   )
 }

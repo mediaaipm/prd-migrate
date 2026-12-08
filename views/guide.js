@@ -241,7 +241,7 @@ export default function Guide({ currentUser }) {
                 <li><em>Filters</em> narrows by status, priority, category, label, dates or person. A story shown faded is there only because one of its sub-tasks matches.</li>
               </ul>
               <h3>List</h3>
-              <p>The same tree as a table — status, priority, points, people, due date and ID in columns. Change a status right from its pill, expand a story to see its sub-tasks, drag rows to reorder or re-nest, and use a row's <em>⋯</em> menu to add a sub-task, edit, copy a link, open its board, comment or archive. Leads can also pick <em>Move to version…</em> on a story to move it, with all its sub-tasks, to another version — its ID, sprint, epics, comments and history go with it.</p>
+              <p>The same tree as a table — status, sprint, priority, points, people, due date and ID in columns, with labels, epics and category beside the title. Click a title to open the full task card (every detail; <em>Edit</em>, <em>Sprint</em>, comments and activity right there). Change a status right from its pill, expand a story to see its sub-tasks, drag rows to reorder or re-nest, and use a row's <em>⋯</em> menu to add a sub-task, edit, copy a link, open its board, comment, archive, or <em>Add to sprint…</em> (team leads, managers and admins; a sub-task goes with its story). Leads can also pick <em>Move to version…</em> on a story to move it, with all its sub-tasks, to another version — its ID, sprint, epics, comments and history go with it.</p>
               <h3>Calendar</h3>
               <p>Tasks on their due dates. Drag a task to another day to move its due date.</p>
             </Section>

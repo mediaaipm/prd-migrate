@@ -18,6 +18,8 @@ import CategoryManager from './CategoryManager'
 import CellPeekModal from './CellPeekModal'
 import TaskMiniBoard from './TaskMiniBoard'
 import { isSuperAdmin, canAddUnder, hasPerm } from '../lib/client-permissions'
+import SprintSelect from './SprintSelect'
+import { useSprintIndex } from '../lib/sprints'
 import { withRev, bumpRev, assigneesUrl } from '../lib/config-cache'
 import { statusOptimistic } from '../lib/task-cascade'
 import PointsSelect from './PointsSelect'
@@ -250,6 +252,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
   // Seed values only — TaskForm owns the live fields once the dialog is open.
   const [subAddForm, setSubAddForm] = useState(blankForm())
   const [editingTask, setEditingTask] = useState(null)
+  const sprintIdx = useSprintIndex(slug)
   const [editStack, setEditStack] = useState([])   // task ids visited before the current one
   const [editForm, setEditForm] = useState(null)
   // 'details' | 'board' — the open task's own swimlane board, where the whole
@@ -3794,6 +3797,17 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
                     ))}
                   </select>
                 </div>
+
+                {/* Sprint — stories only, saved at once (not with the form); a sub-task
+                    rides with its story. Needs project:update (sprintIdx.canManage). */}
+                {!editingTask.parentId && (sprintIdx.canManage || sprintIdx.byStory[editingTask.id]) && (
+                  <div className="task-modal-field">
+                    <span className="task-modal-field-label">Sprint</span>
+                    {sprintIdx.canManage && !editingTask.archived
+                      ? <SprintSelect slug={slug} storyId={editingTask.id} index={sprintIdx} />
+                      : <span>{sprintIdx.byStory[editingTask.id]?.name}</span>}
+                  </div>
+                )}
 
                 <div className="task-modal-field">
                   <span className="task-modal-field-label">Priority</span>
