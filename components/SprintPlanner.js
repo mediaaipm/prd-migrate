@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { useTaskPeek, peekClick, taskPageHref } from './TaskPeekModal'
 import { reworkNote } from '../lib/qa-note'
 import { addStoriesToSprint, removeStoriesFromSprint, dateRange, pointsOf, SPRINT_STATUS } from '../lib/sprints'
+import { SprintFormModal } from './SprintModals'
 
 // Sprint planning: unplanned stories on the left, the chosen sprint on the right.
 // Membership is by story — a story's sub-tasks come with it, and its points are the
@@ -18,6 +19,7 @@ const PRIORITY_RANK = { critical: 0, high: 1, medium: 2, low: 3 }
 export default function SprintPlanner({ slug, sprints, velocity, canManage, initialSprintId, onCreateSprint, onChanged }) {
   const open = useMemo(() => sprints.filter(s => s.status !== 'completed'), [sprints])
   const [sprintId, setSprintId] = useState(initialSprintId || '')
+  const [editing, setEditing] = useState(false)
   const [tasks, setTasks] = useState(null)
   const [query, setQuery] = useState('')
   const [epicFilter, setEpicFilter] = useState('')
@@ -186,10 +188,12 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, init
             {open.map(s => <option key={s.id} value={s.id}>{s.name} — {SPRINT_STATUS[s.status].label}</option>)}
           </select>
           {sprint && <span className="epic-muted">{dateRange(sprint)}</span>}
+          {sprint && canManage && <button className="btn-ghost epic-btn-sm planner-edit" onClick={() => setEditing(true)}>Edit</button>}
         </div>
         {sprint && (
           <>
             {sprint.goal && <div className="sprint-goal">🎯 {sprint.goal}</div>}
+            {sprint.description && <div className="sprint-desc">{sprint.description}</div>}
             <div className={`planner-load${over ? ' is-over' : ''}`}>
               <div className="planner-load-nums">
                 <strong>{plannedPoints}{pickedPoints ? ` + ${pickedPoints}` : ''}p</strong> planned
@@ -228,6 +232,7 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, init
         </div>
       </div>
       {peek}
+      {editing && sprint && <SprintFormModal slug={slug} sprint={sprint} onClose={() => setEditing(false)} onSaved={() => onChanged?.()} />}
     </div>
   )
 }

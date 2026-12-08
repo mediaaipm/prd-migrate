@@ -263,7 +263,8 @@ export default function Guide({ currentUser }) {
               <h3>Running a sprint</h3>
               <ul>
                 <li><em>Plan</em> — pick stories from the backlog into a sprint. Their sub-tasks come along automatically. Click a story's title (either list) to open its card right there — details, status, sub-tasks, acceptance criteria.</li>
-                <li><em>Current sprint</em> — the sprint's goal, days left, progress, and its own board.</li>
+                <li><em>Current sprint</em> — the sprint's goal, description, days left, progress, and its own board.</li>
+                <li><strong>Edit</strong> a sprint's name, goal, description, dates and capacity from <em>Current sprint</em>, <em>Plan</em> (beside the sprint picker) or <em>All sprints</em> — team leads, managers and admins.</li>
                 <li><em>Metrics</em> — burndown, velocity and what was carried over, for every sprint.</li>
               </ul>
               {isAdmin && <Tip>Admins can change all of this in <em>Sprints → ⚙ Settings</em>: length, start and end day, auto-close, auto-start, always opening the next sprint, and allowing early completion. The same window has <em>Sprint board columns</em>: untick a status to leave its column off the sprint board (a view only — the status can still be set; a hidden column of open work comes back while a sprint story is in it, hidden Done/Obsolete stay hidden).</Tip>}

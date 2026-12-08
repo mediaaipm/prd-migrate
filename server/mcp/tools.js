@@ -446,7 +446,7 @@ const TOOLS = [
       return {
         canManage: !!d.canManage,
         sprints: (d.sprints || []).filter(keep).map(s => ({
-          id: s.id, name: s.name, status: s.status, startDate: s.startDate, endDate: s.endDate, goal: s.goal || '',
+          id: s.id, name: s.name, status: s.status, startDate: s.startDate, endDate: s.endDate, goal: s.goal || '', description: clip(s.description, 500),
           stories: (s.storyIds || []).map(id => byId.get(id)).filter(Boolean).map(t => ({ key: ctx.keyOf(p, t), title: t.title, status: t.status, points: t.points ?? null })),
         })),
       }
@@ -463,6 +463,28 @@ const TOOLS = [
       if (!ids.length) throw new ToolError('`stories` is empty.')
       await ctx.call(sprintH, { method: 'PATCH', query: { slug: p.slug, id: a.sprint_id }, body: { action: a.action === 'remove' ? 'removeStories' : 'addStories', storyIds: ids } })
       return { sprint: a.sprint_id, [a.action === 'remove' ? 'removed' : 'added']: ids.length }
+    },
+  },
+  {
+    name: 'update_sprint',
+    description: 'Edit a sprint\'s details (needs project:update: team lead, manager or admin). Send only what changes.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: S.project, sprint_id: { type: 'string', description: 'From list_sprints.' },
+        name: { type: 'string' }, goal: { type: 'string', description: 'The one outcome the sprint must deliver (max 500).' },
+        description: { type: 'string', description: 'Scope / notes (max 4000).' },
+        startDate: S.date, endDate: S.date, capacityPoints: { type: ['number', 'null'] },
+      },
+      required: ['project', 'sprint_id'],
+    },
+    run: async (a, ctx) => {
+      const p = await ctx.project(a.project)
+      const body = {}
+      for (const k of ['name', 'goal', 'description', 'startDate', 'endDate', 'capacityPoints']) if (a[k] !== undefined) body[k] = a[k]
+      if (!Object.keys(body).length) throw new ToolError('Nothing to change.')
+      const s = await ctx.call(sprintH, { method: 'PUT', query: { slug: p.slug, id: a.sprint_id }, body })
+      return { updated: true, id: s.id, name: s.name, goal: s.goal || '', description: clip(s.description, 500), startDate: s.startDate, endDate: s.endDate, capacityPoints: s.capacityPoints ?? null }
     },
   },
   {

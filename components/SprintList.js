@@ -41,6 +41,7 @@ function Row({ slug, sprint, today, canManage, canDeleteCompleted, hasActive, on
           {left != null && <> · <span className={left <= 2 ? 'epic-late' : ''}>{left > 0 ? `${left} day${left === 1 ? '' : 's'} left` : 'ends today'}</span></>}
         </div>
         {sprint.goal && <div className="sprint-row-goal">🎯 {sprint.goal}</div>}
+        {sprint.description && <div className="sprint-row-desc" title={sprint.description}>{sprint.description}</div>}
       </div>
       <div className="sprint-row-stats">
         <div className="epic-progress"><div className="epic-progress-fill" style={{ width: `${total ? (done / total) * 100 : 0}%` }} /></div>

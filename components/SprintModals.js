@@ -38,6 +38,7 @@ export function SprintFormModal({ slug, sprint, defaults, onClose, onSaved }) {
   const [form, setForm] = useState(() => ({
     name: sprint?.name || '',
     goal: sprint?.goal || '',
+    description: sprint?.description || '',
     startDate: sprint?.startDate || defaults?.startDate || '',
     endDate: sprint?.endDate || defaults?.endDate || '',
     capacityPoints: sprint?.capacityPoints ?? '',
@@ -51,8 +52,18 @@ export function SprintFormModal({ slug, sprint, defaults, onClose, onSaved }) {
   return (
     <Modal title={editing ? `Edit ${sprint.name}` : 'New sprint'} onClose={onClose}>
       {error && <div className="kanban-col-error">{error}</div>}
-      <input className="form-input" placeholder={editing ? 'Sprint name' : 'Name (blank = next “Sprint N”)'} value={form.name} onChange={set('name')} autoFocus maxLength={120} />
-      <textarea className="form-input sprint-textarea" placeholder="Sprint goal — the one outcome this sprint must deliver (optional)" value={form.goal} onChange={set('goal')} rows={2} maxLength={500} />
+      <label className="sprint-field">
+        <span className="task-form-date-label">Name</span>
+        <input className="form-input" placeholder={editing ? 'Sprint name' : 'Name (blank = next “Sprint N”)'} value={form.name} onChange={set('name')} autoFocus maxLength={120} />
+      </label>
+      <label className="sprint-field">
+        <span className="task-form-date-label">Goal</span>
+        <textarea className="form-input sprint-textarea" placeholder="The one outcome this sprint must deliver (optional)" value={form.goal} onChange={set('goal')} rows={2} maxLength={500} />
+      </label>
+      <label className="sprint-field">
+        <span className="task-form-date-label">Description</span>
+        <textarea className="form-input sprint-textarea" placeholder="Scope, focus areas, notes for the team (optional)" value={form.description} onChange={set('description')} rows={4} maxLength={4000} />
+      </label>
       <div className="task-form-row">
         <label className="task-form-date">
           <span className="task-form-date-label">Start</span>
@@ -145,6 +156,7 @@ export function SprintReviewModal({ slug, sprint, canEdit, onClose }) {
         {sprint.completedAt && ` on ${fmtDay(sprint.completedAt.slice(0, 10), true)}`}
       </div>
       {sprint.goal && <div className="sprint-goal">🎯 {sprint.goal}</div>}
+      {sprint.description && <div className="sprint-desc">{sprint.description}</div>}
       {sprint.summary ? (
         <div className="sprint-summary-grid">
           <div><strong>{sum.completedStories}/{scope}</strong><span>stories done</span></div>

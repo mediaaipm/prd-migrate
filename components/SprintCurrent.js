@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import SprintBoard from './SprintBoard'
-import { CompleteSprintModal } from './SprintModals'
+import { CompleteSprintModal, SprintFormModal } from './SprintModals'
 import { startSprint, dateRange, daysLeft, sprintProgress, fmtDay, WEEKDAYS } from '../lib/sprints'
 import { useOptimistic } from '../lib/optimistic'
 
@@ -10,6 +10,8 @@ import { useOptimistic } from '../lib/optimistic'
 export default function SprintCurrent({ slug, sprints, config, today, velocity, canManage, allTasks, currentUser, taskAcl, taskPrefix, onPlan, onCreateSprint }) {
   const [completing, setCompleting] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [editing, setEditing] = useState(null)
+  const editModal = editing && <SprintFormModal slug={slug} sprint={editing} onClose={() => setEditing(null)} />
   const active = sprints.find(s => s.status === 'active') || null
   const nextPlanned = sprints.filter(s => s.status === 'planned').sort((a, b) => String(a.startDate).localeCompare(String(b.startDate)))[0] || null
 
@@ -42,6 +44,7 @@ export default function SprintCurrent({ slug, sprints, config, today, velocity, 
             </div>
             {canManage && (
               <div className="sprint-hero-actions">
+                <button className="btn-ghost" onClick={() => setEditing(nextPlanned)}>Edit</button>
                 <button className="btn-ghost" onClick={() => onPlan(nextPlanned)}>Plan it</button>
                 <button className="btn-ghost" disabled={busy} onClick={async () => {
                   if (!window.confirm(`Start ${nextPlanned.name} now instead of ${startDay || 'its start day'}?`)) return
@@ -53,6 +56,7 @@ export default function SprintCurrent({ slug, sprints, config, today, velocity, 
             )}
           </div>
           {nextPlanned.goal && <div className="sprint-goal">🎯 {nextPlanned.goal}</div>}
+          {nextPlanned.description && <div className="sprint-desc">{nextPlanned.description}</div>}
           <div className="sprint-summary-grid">
             <div><strong>{p.stories}</strong><span>stories planned</span></div>
             <div><strong>{p.tasks}</strong><span>tasks</span></div>
@@ -67,6 +71,7 @@ export default function SprintCurrent({ slug, sprints, config, today, velocity, 
             <SprintBoard slug={slug} tasks={boardTasks} allTasks={allTasks} currentUser={currentUser} taskAcl={taskAcl} taskPrefix={taskPrefix} hiddenStatuses={config?.hiddenStatuses} />
           </div>
         )}
+        {editModal}
       </>
     )
   }
@@ -99,6 +104,7 @@ export default function SprintCurrent({ slug, sprints, config, today, velocity, 
             </div>
           </div>
           <div className="sprint-hero-actions">
+            {canManage && <button className="btn-ghost" onClick={() => setEditing(active)}>Edit</button>}
             {canManage && <button className="btn-ghost" onClick={() => onPlan(active)}>Add stories</button>}
             {canManage && (canCompleteNow
               ? <button className="btn-primary" onClick={() => setCompleting(true)}>Complete sprint</button>
@@ -106,6 +112,7 @@ export default function SprintCurrent({ slug, sprints, config, today, velocity, 
           </div>
         </div>
         {active.goal && <div className="sprint-goal">🎯 {active.goal}</div>}
+        {active.description && <div className="sprint-desc">{active.description}</div>}
         <div className="sprint-summary-grid">
           <div><strong>{p.storiesDone}/{p.stories}</strong><span>stories done</span></div>
           <div><strong>{p.tasksDone}/{p.tasks}</strong><span>tasks done</span></div>
@@ -127,6 +134,7 @@ export default function SprintCurrent({ slug, sprints, config, today, velocity, 
       {completing && (
         <CompleteSprintModal slug={slug} sprint={active} nextSprint={nextPlanned} onClose={() => setCompleting(false)} />
       )}
+      {editModal}
     </>
   )
 }
