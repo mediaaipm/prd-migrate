@@ -1,5 +1,6 @@
 const { requireProjectAccess, requirePermission } = require('../../../../lib/require-permission')
-const { isNestingCapped } = require('../../../../lib/task-nesting')
+const { getSessionUser } = require('../../../../lib/session')
+const { isLeadUser } = require('../../../../lib/roles')
 const { logAudit, getAuditUser } = require('../../../../lib/audit-log')
 const { recordTaskHistory } = require('../../../../lib/task-history-store')
 const { moveStoryToVersion } = require('../../../../lib/task-move-version')
@@ -12,7 +13,7 @@ export default async function handler(req, res) {
   if (!await requireProjectAccess(slug, req, res)) return
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
   if (!await requirePermission('task:update', slug)(req, res)) return
-  if (isNestingCapped(req)) return res.status(403).json({ error: 'Only a team lead, manager or admin can move a story to another version.' })
+  if (!isLeadUser(getSessionUser(req) || {})) return res.status(403).json({ error: 'Only a team lead, manager or admin can move a story to another version.' })
 
   const { taskId, fromVersion, toVersion } = req.body || {}
   if (typeof taskId !== 'string' || !taskId) return res.status(400).json({ error: 'taskId required' })

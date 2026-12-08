@@ -17,7 +17,7 @@ import { hasPerm, isNestingCapped } from '../lib/client-permissions'
 //   task list — only for a new story: the default list or one PRD version
 //
 // Same rules as everywhere else, checked again by the server: task:create on the
-// project; devs/QA/designers add sub-tasks only (isNestingCapped / lib/task-nesting.js);
+// project; devs/designers add sub-tasks only (isNestingCapped / lib/task-nesting.js);
 // a project with labels needs one. The new task is assigned to the creator by default.
 const NEW_STORY = '__story'
 

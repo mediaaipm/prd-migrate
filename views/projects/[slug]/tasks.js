@@ -12,7 +12,7 @@ import { useOptimistic } from '../../../lib/optimistic'
 import { reshapesTree } from '../../../lib/task-reconcile'
 import { hasChildren } from '../../../lib/task-cascade'
 import { scopeUserToProject } from '../../../lib/scoped-user'
-import { canAddUnder } from '../../../lib/client-permissions'
+import { isLeadUser } from '../../../lib/roles'
 import TaskTree from '../../../components/TaskTree'
 import dynamic from 'next/dynamic'
 
@@ -392,7 +392,7 @@ export default function TasksPage({ currentUser }) {
                 { label: 'Export as CSV', onClick: () => handleExport('csv') },
                 // Import builds trees from the root down, so it creates main tasks —
                 // admin and superadmin only. See lib/task-nesting.js.
-                { label: 'Import tasks…', hidden: !canAddUnder(currentUser, null), onClick: () => { setShowImport(true); setImportError(''); setImportSuccess(''); setImportFile(null) } },
+                { label: 'Import tasks…', hidden: !isLeadUser(currentUser), onClick: () => { setShowImport(true); setImportError(''); setImportSuccess(''); setImportFile(null) } },
                 { label: 'Task ID settings…', hidden: !(currentUser?.isAdmin && slug), onClick: openIdSettings },
               ]}
             />

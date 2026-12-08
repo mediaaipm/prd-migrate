@@ -225,8 +225,8 @@ export default function Guide({ currentUser }) {
               </div>
               <p>Sub-tasks can have their own sub-tasks. Every level counts towards the story's progress (shown as <em>2/3 sub</em> on its card).</p>
               <Tip>{capped
-                ? 'You can add sub-tasks under any story (and under its sub-tasks). New stories are added by a team lead, manager or admin.'
-                : 'Devs and QA add sub-tasks but not stories — stories are added by team leads, managers and admins.'}</Tip>
+                ? 'You can add sub-tasks under any story (and under its sub-tasks). New stories are added by a team lead, manager, admin or QA.'
+                : 'Devs and designers add sub-tasks but not stories — stories are added by team leads, managers, admins and QA (QA can assign the stories it writes to anyone).'}</Tip>
             </Section>
 
             <Section s={sec('board')} hidden={hidden}>
@@ -322,7 +322,7 @@ export default function Guide({ currentUser }) {
               </ol>
               <p><strong>Or a token (tools on your own machine, e.g. Cursor):</strong> account menu → <strong>API tokens (MCP)</strong> → <em>Create token</em>, copy it (shown once) and the setup snippet from the same page. Never put your token in a connector or config other people use — anyone using it acts as you.</p>
               <ul>
-                <li>The assistant works <strong>as you</strong>, with your permissions — the same rules as the app (a dev cannot add a story, QA verdicts need QA rights, and so on). Changes show in history and notifications under your name.</li>
+                <li>The assistant works <strong>as you</strong>, with your permissions — the same rules as the app (a dev cannot add a story — QA and leads can, QA verdicts need QA rights, and so on). Changes show in history and notifications under your name.</li>
                 <li>It can read projects, tasks, My tasks, sprints, epics, the QA board, Insights, teams and people, and create and edit tasks, change status, comment, tick acceptance criteria, give QA verdicts, create and edit epics, link stories to epics and plan sprints. It cannot delete anything or change admin settings.</li>
                 <li>Connected apps and tokens are listed under account menu → API tokens (MCP); <em>Revoke</em> disconnects one at once. A password change disconnects all of them. A token also expires (7 days to a year); a connected app stays signed in while it is used at least once a month. Up to 10 per person.</li>
               </ul>

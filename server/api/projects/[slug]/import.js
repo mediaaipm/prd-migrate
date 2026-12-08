@@ -2,7 +2,8 @@ import { getProject, listLabels } from '../../../../lib/prd-store'
 import { createTask } from '../../../../lib/task-store'
 import { requirePermission, requireProjectAccess } from '../../../../lib/require-permission'
 import { hasLabel } from '../../../../lib/require-label'
-import { isNestingCapped } from '../../../../lib/task-nesting'
+import { getSessionUser } from '../../../../lib/session'
+import { isLeadUser } from '../../../../lib/roles'
 
 // Import carries labels by id or by name, `;`-separated in CSV. Names because a
 // spreadsheet exported from anywhere else has names in it, not our ids — and
@@ -54,8 +55,9 @@ export default async function handler(req, res) {
   // top-level JSON entry is a main task. A regular user may not create those, so the
   // whole import is refused rather than half of it silently dropped.
   // See lib/task-nesting.js.
-  if (isNestingCapped(req)) {
-    return res.status(403).json({ error: 'Importing creates main tasks, which is admin-only. Ask an admin to run this import.' })
+  // Leads only — QA may add stories one at a time, not bulk-import them.
+  if (!isLeadUser(getSessionUser(req) || {})) {
+    return res.status(403).json({ error: 'Importing creates stories in bulk, which is for team leads, managers and admins. Ask one of them to run this import.' })
   }
 
   const project = await getProject(slug)

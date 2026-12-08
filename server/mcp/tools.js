@@ -233,7 +233,7 @@ const TOOLS = [
   },
   {
     name: 'create_task',
-    description: 'Create a story, or a sub-task under `parent`. Devs and QA can only add sub-tasks. A new story starts in backlog unless a status is given.',
+    description: 'Create a story, or a sub-task under `parent`. Devs and designers can only add sub-tasks; QA and leads can add stories and assign them. A new story starts in backlog unless a status is given.',
     inputSchema: {
       type: 'object',
       properties: {

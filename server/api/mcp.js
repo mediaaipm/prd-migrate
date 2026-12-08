@@ -19,7 +19,7 @@ const INSTRUCTIONS = [
   'Start with list_projects. Name tasks by key (e.g. ENG-123) or id. Use get_project for the status keys a project\'s board uses.',
   'Tasks live in PRD versions. The latest version (latestVersion) is the default list: new stories go there unless a version is named; move_story_version moves a story and its sub-tasks to another version.',
   'You act as the signed-in person with their permissions: a refusal ("Not allowed: …") is the app\'s rule — report it, do not work around it.',
-  'Devs/QA cannot create stories (only sub-tasks) and usually cannot move a story to Done or Rework — that is a QA verdict.',
+  'Devs and designers cannot create stories (only sub-tasks); QA and leads can, and may assign them. Devs usually cannot move a story to Done or Rework — that is a QA verdict.',
 ].join('\n')
 
 const rpcError = (id, code, message) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message } })
