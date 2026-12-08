@@ -231,7 +231,7 @@ async function route(req, res) {
     if (action === 'move') {
       // A drag names a target and a position, not a parent. Resolve the parent the
       // move will produce before deciding whether an admin may make it.
-      if (isNestingCapped(req)) {
+      if (await isNestingCapped(req, slug)) {
         const parentId = moveParentId(await listTasks(slug, v), targetId, position);
         if (parentId !== undefined && !await allowReparent(req, res, slug, v, [{ id: taskId, parentId }])) return;
       }
