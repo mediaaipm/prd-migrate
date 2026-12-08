@@ -11,7 +11,7 @@ const { allowCreateUnder } = require('../../../../../lib/task-nesting');
 const { requestedEpicIds, epicIdsOf } = require('../../../../../lib/epic-ids');
 const { epicLinkError } = require('../../../../../lib/epic-store');
 const { withCpuLog } = require('../../../../../lib/cpu-log');
-const { defaultVersion } = require('../../../../../lib/task-move-version');
+const { defaultVersion, foldRootList } = require('../../../../../lib/task-move-version');
 
 async function handler(req, res) {
   const { slug, version } = req.query;
@@ -19,7 +19,10 @@ async function handler(req, res) {
   let v = version || null;
   // No unversioned list once the project has a version: a read or write with no
   // version goes to the latest one (lib/task-move-version.js).
-  if (!v && !req.query.allVersions) v = await defaultVersion(slug);
+  if (!v && !req.query.allVersions) {
+    try { await foldRootList(slug); } catch (e) { console.error('foldRootList', slug, e && e.message); }
+    v = await defaultVersion(slug);
+  }
 
   if (req.method === 'GET') {
     if (!await requirePermission('task:view', slug)(req, res)) return;
