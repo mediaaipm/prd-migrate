@@ -237,7 +237,7 @@ export default function Guide({ currentUser }) {
                 <li>A story's sub-tasks are listed under its card, each with its own status pill — pick <em>{subStates}</em> right there. Sub-tasks do not drag.</li>
                 <li><strong>Moving a story to Done closes its open sub-tasks.</strong> Moving it anywhere else leaves sub-task statuses as they are. Finished sub-tasks are never reopened.</li>
                 <li>If a story has acceptance criteria that are not all met, moving it to Done asks you to confirm.</li>
-                <li>Every task has a <strong>Team</strong> — Frontend, Backend, Mobile, Design or QA (one or more; pick at least one when adding a task). The list is the same in every project and can't be edited.</li>
+                <li>Every task has a <strong>Team</strong> — Frontend, Backend, Mobile, Design or QA (optional; one or more). The list is the same in every project and can't be edited.</li>
                 <li>Click a card to open it: description, user story, acceptance criteria, checklist, attachments, comments (use <em>@name</em> to mention someone), history, and a <em>Board</em> tab showing all its sub-tasks by stage. Its header has <em>Copy link</em> and <em>History</em>; a story QA sent back shows the reason at the top; <em>⌘/Ctrl + Enter</em> saves.</li>
                 <li><em>Filters</em> narrows by status, priority, category, team, dates or person. A story shown faded is there only because one of its sub-tasks matches.</li>
               </ul>

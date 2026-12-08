@@ -250,7 +250,6 @@ export default function AddTaskModal({ currentUser, defaultProject = '', onClose
               columns={columns}
               categories={categories}
               labels={labels}
-              requireLabel
               epics={epics}
               showEpic={!parent}
               isSubtask={!!parent}

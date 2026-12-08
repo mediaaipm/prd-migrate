@@ -5,7 +5,6 @@ const { versionExists } = require('../../../../../../../lib/task-move-version');
 const { requirePermission, requireProjectAccess } = require('../../../../../../../lib/require-permission');
 const { stripTasksMedia, stripTaskMedia, validateAttachments, AttachmentError } = require('../../../../../../../lib/task-media');
 const { sendJsonCached } = require('../../../../../../../lib/etag');
-const { requireLabels } = require('../../../../../../../lib/require-label');
 const { sanitizeAcceptance, stampAcceptance } = require('../../../../../../../lib/task-acceptance');
 const { allowCreateUnder } = require('../../../../../../../lib/task-nesting');
 const { requestedEpicIds, epicIdsOf } = require('../../../../../../../lib/epic-ids');
@@ -36,7 +35,6 @@ async function handler(req, res) {
     const initialStatus = status || (parentId ? undefined : 'backlog');
     // Regular users may only add children, never a story — see lib/task-nesting.js.
     if (!await allowCreateUnder(req, res, slug, version, parentId)) return;
-    if (!await requireLabels(slug, labelIds, res)) return;
     // Prefer a name the creator typed in the form; fall back to the logged-in user.
     let assignedBy = (req.body && typeof req.body.assignedBy === 'string' && req.body.assignedBy.trim()) || null;
     if (!assignedBy) assignedBy = getAuditUser(req)?.name || null;

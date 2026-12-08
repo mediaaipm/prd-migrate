@@ -169,7 +169,6 @@ export default function ProjectBacklog({ currentUser }) {
               allowAddAnother
               columns={savedColumns}
               labels={labels}
-              requireLabel
               epics={epics}
               showEpic
             />

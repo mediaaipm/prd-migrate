@@ -2,7 +2,6 @@ import { getProject, listLabels } from '../../../../lib/prd-store'
 import { teamForName } from '../../../../lib/task-teams'
 import { createTask } from '../../../../lib/task-store'
 import { requirePermission, requireProjectAccess } from '../../../../lib/require-permission'
-import { hasLabel } from '../../../../lib/require-label'
 import { getSessionUser } from '../../../../lib/session'
 import { isLeadUser } from '../../../../lib/roles'
 
@@ -68,7 +67,6 @@ export default async function handler(req, res) {
   const { format, content, data } = req.body || {}
 
   const labels = await listLabels(slug).catch(() => [])
-  const labelsMandatory = Array.isArray(labels) && labels.length > 0
 
   if (format === 'csv') {
     if (!content) return res.status(400).json({ error: 'content required for CSV import' })
@@ -89,14 +87,6 @@ export default async function handler(req, res) {
       rows.push({ line: i + 1, row, labelIds: resolveLabelIds(row.teams || row.team || row.labels || row.label, labels) })
     }
 
-    // Validated in full before anything is written: a half-finished import that
-    // dies on row 180 is worse than one that refuses up front.
-    const unlabelled = labelsMandatory ? rows.filter(r => !hasLabel(r.labelIds)) : []
-    if (unlabelled.length) {
-      return res.status(400).json({
-        error: `Every task needs a team (Frontend, Backend, Mobile, Design or QA). ${unlabelled.length} row(s) have none — first at line ${unlabelled[0].line}. Add a "labels" column with label names or ids, separated by ";".`,
-      })
-    }
 
     const created = []
     for (const { row, labelIds } of rows) {
@@ -134,12 +124,6 @@ export default async function handler(req, res) {
     labelIds: resolveLabelIds(t.labelIds || t.teams || t.labels, labels),
   }))
 
-  const unlabelled = labelsMandatory ? resolved.filter(r => !hasLabel(r.labelIds)) : []
-  if (unlabelled.length) {
-    return res.status(400).json({
-      error: `Every task needs a team (Frontend, Backend, Mobile, Design or QA). ${unlabelled.length} task(s) have none — first is “${unlabelled[0].t.title || 'Untitled'}”. Give each task a labelIds array of label ids, or a labels array of names.`,
-    })
-  }
 
   const created = []
   const idMap = {}

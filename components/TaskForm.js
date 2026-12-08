@@ -36,7 +36,7 @@ export function blankForm() {
 // sub-task states instead of the board columns (lib/subtask-status.js). `isNew`: the
 // form creates one — an off-scale status inherited from the parent is snapped onto
 // the three rather than offered as an "(old)" choice.
-export default function TaskForm({ initial, onSave, onCancel, label, assignees = [], showCreator = false, currentUser = null, quickAdd = false, allowAddAnother = false, columns = [], categories = [], inheritedCategory = '', labels = [], requireLabel = false, titlePlaceholder, epics = [], showEpic = false, isSubtask = false, isNew = false }) {
+export default function TaskForm({ initial, onSave, onCancel, label, assignees = [], showCreator = false, currentUser = null, quickAdd = false, allowAddAnother = false, columns = [], categories = [], inheritedCategory = '', labels = [], titlePlaceholder, epics = [], showEpic = false, isSubtask = false, isNew = false }) {
   // Captured once: the legacy status the task arrived with, so it can stay selectable.
   const [arrivedStatus] = useState(() => (isNew ? null : initial?.status))
   function makeInitial() {
@@ -63,9 +63,6 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
   // onSave only enqueues now, so there is no response to await. SubmitButton owns the
   // busy state and the double-click guard.
   const formLabels = Array.isArray(form.labelIds) ? form.labelIds : []
-  // Mirrors lib/require-label.js: mandatory, but only once the project has labels
-  // to pick from — and only on create, never on an edit of an older task.
-  const labelMissing = requireLabel && labels.length > 0 && formLabels.length === 0
 
   function toggleLabel(id) {
     setForm(p => {
@@ -74,14 +71,10 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
     })
   }
 
-  // In the quick form everything below the title hides behind "More options" — a
-  // mandatory field cannot live there, or the Add button is dead for a reason the
-  // user cannot see. So when it is required, it comes out of the drawer.
-  const showLabelsInline = quickAdd && requireLabel && labels.length > 0
   const labelPicker = labels.length > 0 ? (
     <div className="task-form-labels">
       <span className="task-form-labels-title">
-        Team{requireLabel ? ' *' : ''}
+        Team <span className="task-form-optional">(optional)</span>
       </span>
       <div className="task-form-labels-chips">
         {labels.map(l => {
@@ -97,12 +90,11 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
           )
         })}
       </div>
-      {labelMissing && <span className="kanban-label-required">Pick at least one team</span>}
     </div>
   ) : null
 
   function submit() {
-    if (!form.title.trim() || labelMissing) return
+    if (!form.title.trim()) return
     const pending = pendingAssignee.current.trim()
     const cur = Array.isArray(form.assignees) ? form.assignees : []
     const assigneesFinal = pending && !cur.includes(pending) ? [...cur, pending] : cur
@@ -284,7 +276,7 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
           </select>
         )}
       </div>
-      {!showLabelsInline && labelPicker}
+      {labelPicker}
       {/* Stories only — a sub-task is in its story's epics, so the caller passes
           showEpic just for a root create/edit. A story may be in several epics. */}
       {showEpic && epics.length > 0 && (
@@ -336,7 +328,7 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
           <div style={{ display: 'flex', gap: 6, marginLeft: 'auto', alignItems: 'center' }}>
             {addAnotherBox}
             <button className="btn-ghost" type="button" onClick={onCancel} style={{ fontSize: 12 }}>Cancel</button>
-            <SubmitButton className="btn-primary" onClick={submit} style={{ fontSize: 12 }} disabled={!form.title.trim() || labelMissing}>
+            <SubmitButton className="btn-primary" onClick={submit} style={{ fontSize: 12 }} disabled={!form.title.trim()}>
               {label || 'Save'}
             </SubmitButton>
           </div>
@@ -371,12 +363,11 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
           autoFocus
           required
         />
-        <SubmitButton className="btn-primary task-quick-submit" onClick={submit} disabled={!form.title.trim() || labelMissing}>
+        <SubmitButton className="btn-primary task-quick-submit" onClick={submit} disabled={!form.title.trim()}>
           {label || 'Add'}
         </SubmitButton>
         <button className="btn-ghost task-quick-close" type="button" onClick={onCancel} title="Cancel (Esc)">✕</button>
       </div>
-      {showLabelsInline && labelPicker}
       {expanded && <div className="task-quick-advanced">{advanced}</div>}
       <div className="task-quick-footer">
         <button className="task-quick-toggle" type="button" onClick={() => setExpanded(v => !v)} aria-expanded={expanded}>

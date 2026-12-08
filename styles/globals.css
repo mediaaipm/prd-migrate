@@ -7684,3 +7684,4 @@ button.qa-card-name { background: none; border: none; padding: 0; text-align: le
 .pgrants-chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--tint-indigo-bg); color: var(--tint-indigo-fg); }
 .pgrants-actions { display: flex; gap: 6px; }
 .pgrants-edit { display: flex; flex-direction: column; gap: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); }
+.task-form-optional { font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--muted); }

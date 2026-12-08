@@ -727,7 +727,6 @@ function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignee
             categories={categories}
             inheritedCategory={effCategory}
             labels={labels}
-            requireLabel
           />
         </div>
       )}
@@ -1230,7 +1229,7 @@ export default function TaskTree({ tasks, apiBase, slug, onRefresh, currentUser,
 
       {addingRoot && (
         <div className="task-inline-form" style={{ marginTop: 8 }}>
-          <TaskForm initial={newStoryForm} onSave={handleAddRoot} onCancel={() => setAddingRoot(false)} label="Add Story" assignees={assignees} showCreator currentUser={currentUser} columns={columns} categories={categories} labels={labels} requireLabel epics={epics} showEpic />
+          <TaskForm initial={newStoryForm} onSave={handleAddRoot} onCancel={() => setAddingRoot(false)} label="Add Story" assignees={assignees} showCreator currentUser={currentUser} columns={columns} categories={categories} labels={labels} epics={epics} showEpic />
         </div>
       )}
 

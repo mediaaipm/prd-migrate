@@ -502,13 +502,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
 
   const labelsApi = slug ? `/api/projects/${slug}/labels` : null
   const labelById = Object.fromEntries(labels.map(l => [l.id, l]))
-  // Every new task must carry at least one label — but only once the project has
-  // labels to pick from, otherwise the first task in a new project is impossible
-  // to create. Mirrors lib/require-label.js, which is what actually enforces it;
-  // this is here so the form says no before the server has to.
-  const labelsRequired = labels.length > 0
-  const hasLabels = ids => Array.isArray(ids) && ids.length > 0
-  const labelsOk = ids => !labelsRequired || hasLabels(ids)
+  // Team (`labelIds`) is optional on every task (lib/task-teams.js).
 
   // Archived cards never show on the board.
   const boardTasks = tasks.filter(t => !t.archived)
@@ -738,7 +732,6 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
 
   function saveNew(form, opts = {}) {
     if (!form?.title.trim()) return
-    if (!labelsOk(form.labelIds)) return
     const status = form.status
 
     const root = enqueueCreate({
@@ -782,7 +775,6 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
   // so adding ten "backend" cards in a row is still one pick and ten titles.
   function quickAdd(status) {
     if (!quickAddTitle.trim()) return
-    if (!labelsOk(quickAddLabels)) return
     enqueueCreate({ title: quickAddTitle, status, priority: 'medium', labelIds: quickAddLabels })
     setQuickAddTitle('')
   }
@@ -793,10 +785,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
 
   // Says why the Add button is dead, next to the thing that would revive it. A
   // disabled button with no explanation is the worst version of this rule.
-  function renderLabelHint(ids) {
-    if (labelsOk(ids)) return null
-    return <div className="kanban-label-required">Pick at least one team</div>
-  }
+
 
   // A sub-task starts life looking like its parent — same column, priority, owners,
   // deadline and labels — so the common case is title-then-Enter.
@@ -851,7 +840,6 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
   // the "add another" reset, so this only has to queue what it hands back.
   function addSubtask(parent, form, opts = {}) {
     if (!form?.title.trim()) return
-    if (!labelsOk(form.labelIds)) return
     enqueueCreate({
       ...form,
       category: form.category || null,
@@ -2883,7 +2871,6 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
                       columns={columns}
                       categories={categories}
                       labels={labels}
-                      requireLabel
                     />
                     {renderSubFormChildren(addForm.children || [], [])}
                     <button
@@ -2933,9 +2920,8 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
                           })}
                         </div>
                       )}
-                      {renderLabelHint(quickAddLabels)}
                       <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-                        <button className="btn-primary" style={{ fontSize: 12, padding: '4px 12px' }} onClick={() => quickAdd(col.status)} disabled={!quickAddTitle.trim() || !labelsOk(quickAddLabels)}>Add card</button>
+                        <button className="btn-primary" style={{ fontSize: 12, padding: '4px 12px' }} onClick={() => quickAdd(col.status)} disabled={!quickAddTitle.trim()}>Add card</button>
                         <button className="btn-ghost" style={{ fontSize: 12, padding: '4px 10px' }} onClick={() => { setQuickAddFor(null); setQuickAddTitle('') }}>✕</button>
                       </div>
                     </div>
@@ -3137,7 +3123,6 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
                   categories={categories}
                   inheritedCategory={parent ? (catOf(parent) || '') : ''}
                   labels={labels}
-                  requireLabel
                   epics={epics}
                   showEpic={!parent}
                 />
