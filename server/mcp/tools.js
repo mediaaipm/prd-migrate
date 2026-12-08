@@ -15,6 +15,7 @@ import projectsIndex from '../api/projects/index.js'
 import projectOne from '../api/projects/[slug].js'
 import columnsH from '../api/projects/[slug]/columns.js'
 import labelsH from '../api/projects/[slug]/labels.js'
+import accessH from '../api/projects/[slug]/access.js'
 import { TEAMS, TEAM_IDS, teamForName } from '../../lib/task-teams.js'
 import categoriesH from '../api/projects/[slug]/categories.js'
 import rootTasks from '../api/projects/[slug]/tasks/index.js'
@@ -101,6 +102,8 @@ function teamArg(a) {
 const taskHandler = v => (v ? versionTask : rootTask)
 const taskQuery = (slug, t, v) => (v ? { slug, version: v, taskId: t.id } : { slug, taskId: t.id })
 
+const teamNames = t => (t.labelIds || []).map(id => TEAMS.find(x => x.id === id)?.name).filter(Boolean)
+
 function rowOf(ctx, p, t, byId) {
   const parent = t.parentId && byId ? byId.get(t.parentId) : null
   return {
@@ -116,6 +119,7 @@ function rowOf(ctx, p, t, byId) {
     dueDate: t.dueDate || null,
     parent: parent ? { key: ctx.keyOf(p, parent), title: parent.title } : (t.parentId || null),
     epicIds: epicIdsOf(t),
+    teams: teamNames(t),
   }
 }
 
@@ -157,13 +161,14 @@ const TOOLS = [
   },
   {
     name: 'get_project',
-    description: 'One project: description, versions (latestVersion = the default list the Tasks page shows and new stories go to), board columns (status keys and labels), teams (fixed: frontend, backend, mobile, design, qa) and categories.',
+    description: 'One project: description, versions (latestVersion = the default list the Tasks page shows and new stories go to), board columns (status keys and labels), teams (fixed: frontend, backend, mobile, design, qa), categories, and yourRights — what this account may do in this project (they vary per project and per person).',
     inputSchema: { type: 'object', properties: { project: S.project }, required: ['project'] },
     annotations: { readOnlyHint: true },
     run: async ({ project }, ctx) => {
       const p = await ctx.project(project)
       const soft = h => ctx.call(h, { query: { slug: p.slug } }).catch(() => null)
-      const [rec, columns, labels, categories] = await Promise.all([ctx.call(projectOne, { query: { slug: p.slug } }), soft(columnsH), soft(labelsH), soft(categoriesH)])
+      const [rec, columns, labels, categories, access] = await Promise.all([ctx.call(projectOne, { query: { slug: p.slug } }), soft(columnsH), soft(labelsH), soft(categoriesH), soft(accessH)])
+      const eff = new Set(Array.isArray(access?.effective) ? access.effective : [])
       return {
         slug: p.slug, name: rec.name, description: rec.description || '', status: rec.status, priority: rec.priority,
         taskPrefix: rec.taskPrefix || '', members: rec.members || [],
@@ -172,6 +177,10 @@ const TOOLS = [
         columns: (Array.isArray(columns) ? columns : columns?.columns || []).map(c => ({ status: c.status, label: c.label })),
         teams: (Array.isArray(labels) ? labels : []).map(l => ({ id: l.id, name: l.name })),
         categories: (Array.isArray(categories) ? categories : categories?.categories || []).map(c => ({ id: c.id, name: c.name })),
+        yourRights: access ? {
+          addStories: eff.has('story:create'), addSubtasks: eff.has('task:create'), editTasks: eff.has('task:update'),
+          planSprints: eff.has('project:update'), qaReview: eff.has('qa:review'),
+        } : null,
       }
     },
   },
@@ -220,18 +229,23 @@ const TOOLS = [
   },
   {
     name: 'get_task',
-    description: 'One task in full: description, user story, acceptance criteria (with ids), checklist, recent comments, its story and sub-tasks.',
+    description: 'One task in full: description, user story, acceptance criteria (with ids), checklist, recent comments, its story and sub-tasks, teams, and the open sprint it is in (a sub-task is in its story\'s sprint).',
     inputSchema: { type: 'object', properties: { project: S.project, task: S.task }, required: ['project', 'task'] },
     annotations: { readOnlyHint: true },
     run: async ({ project, task }, ctx) => {
       const { p, version, task: t } = await getTaskFull(ctx, project, task)
       const fam = t.family || {}
+      // Ancestors run parent → root; the story is the last one (or the task itself).
+      const rootId = (fam.ancestors || []).length ? fam.ancestors[fam.ancestors.length - 1].id : t.id
+      const sp = await ctx.call(sprintH, { query: { slug: p.slug, slim: '1' } }).catch(() => null)
+      const inSprint = (sp?.sprints || []).find(s => s.status !== 'completed' && (s.storyIds || []).includes(rootId))
       const slim = x => ({ key: ctx.keyOf(p, x), id: x.id, title: x.title, status: x.status, assignees: names(x.assignees) })
       return {
         key: ctx.keyOf(p, t), id: t.id, version, title: t.title, kind: t.parentId ? 'subtask' : 'story',
         status: t.status, priority: t.priority, points: t.points ?? null, assignees: names(t.assignees),
         startDate: t.startDate || null, dueDate: t.dueDate || null, epicIds: epicIdsOf(t), category: t.category || null,
-        teams: (t.labelIds || []).map(id => TEAMS.find(x => x.id === id)?.name).filter(Boolean), description: t.description || '', userStory: t.userStory || null,
+        teams: teamNames(t), sprint: inSprint ? { id: inSprint.id, name: inSprint.name, status: inSprint.status } : null,
+        assignedBy: t.assignedBy || null, archived: !!t.archived, description: t.description || '', userStory: t.userStory || null,
         acceptance: (t.acceptance || []).map(c => ({ id: c.id, text: c.text, done: !!c.done })),
         checklist: (t.checklist || []).map(c => ({ id: c.id, text: c.text, done: !!c.done })),
         qa: t.qa ? { state: t.qa.state, rounds: t.qa.rounds || 0, note: t.qa.note || null, devPass: !!t.qa.devPass } : null,
@@ -357,6 +371,29 @@ const TOOLS = [
     },
   },
   {
+    name: 'tag_team',
+    description: 'Add a team to a task (it keeps its other teams — a task may have several), or take one off (remove: true). Teams are fixed: frontend, backend, mobile, design, qa. To replace the whole list use update_task with teams. Needs the right to edit tasks.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: S.project, task: S.task,
+        team: { type: 'string', description: 'frontend, backend, mobile, design or qa (a name like "Frontend" works too).' },
+        remove: { type: 'boolean', description: 'Take this team off instead of adding it.' },
+      },
+      required: ['project', 'task', 'team'],
+    },
+    run: async ({ project, task, team, remove }, ctx) => {
+      const id = TEAM_IDS.has(team) ? team : teamForName(team)
+      if (!id) throw new ToolError('Unknown team. Use: frontend, backend, mobile, design, qa.')
+      const { p, t, version, task: full } = await getTaskFull(ctx, project, task)
+      const current = Array.isArray(full.labelIds) ? full.labelIds.filter(x => TEAM_IDS.has(x)) : []
+      const next = remove ? current.filter(x => x !== id) : [...new Set([...current, id])]
+      if (JSON.stringify(next) === JSON.stringify(current)) return { key: ctx.keyOf(p, t), teams: teamNames(full), changed: false }
+      const out = await ctx.call(taskHandler(version), { method: 'PUT', query: taskQuery(p.slug, t, version), body: { labelIds: next } })
+      return { key: ctx.keyOf(p, t), teams: teamNames(out && out.labelIds ? out : { labelIds: next }), changed: true }
+    },
+  },
+  {
     name: 'link_epic',
     description: 'Add a story to an epic (it keeps its other epics — a story may be in several), take it out of one (remove: true), or out of every epic (epic_id null). Stories only.',
     inputSchema: {
@@ -465,7 +502,7 @@ const TOOLS = [
   },
   {
     name: 'plan_sprint',
-    description: 'Add stories to a sprint or remove them (needs project:update). Sub-tasks ride along with their story.',
+    description: 'Add stories to a sprint or remove them (needs project:update). Sub-tasks ride along with their story. Adding a story that is in another open sprint moves it here.',
     inputSchema: { type: 'object', properties: { project: S.project, sprint_id: { type: 'string' }, action: { type: 'string', enum: ['add', 'remove'] }, stories: { type: 'array', items: { type: 'string' }, description: 'Story keys or ids.' } }, required: ['project', 'sprint_id', 'action', 'stories'] },
     run: async (a, ctx) => {
       const p = await ctx.project(a.project)

@@ -19,7 +19,7 @@ const INSTRUCTIONS = [
   'Start with list_projects. Name tasks by key (e.g. ENG-123) or id. Use get_project for the status keys a project\'s board uses.',
   'Tasks live in PRD versions. The latest version (latestVersion) is the default list: new stories go there unless a version is named; move_story_version moves a story and its sub-tasks to another version.',
   'You act as the signed-in person with their permissions: a refusal ("Not allowed: …") is the app\'s rule — report it, do not work around it.',
-  'Adding a story needs the project\'s "Add user stories" permission (by default leads and QA); others add sub-tasks only. Devs usually cannot move a story to Done or Rework — that is a QA verdict.',
+  'Adding a story needs the "Add user stories" right in that project (by default leads and QA; an admin can grant it per project and per person) — get_project.yourRights says what this account may do there; without it, add sub-tasks only. Devs usually cannot move a story to Done or Rework — that is a QA verdict.',
 ].join('\n')
 
 const rpcError = (id, code, message) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message } })
