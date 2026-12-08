@@ -145,7 +145,7 @@ function slugify(label, existingStatuses) {
   return `${base}-${i}`
 }
 
-export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl, onAclChange, taskPrefix, onPrefixChange, taskSeqStart, onSeqStartChange, focusTaskId }) {
+export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl, onAclChange, taskPrefix, onPrefixChange, taskSeqStart, onSeqStartChange, focusTaskId, onColumnTasksMoved }) {
   // Full edit for admins and leads holding task:update (lib/roles.js); everyone else
   // may only change the status of their own tasks.
   const canEditAll = !!currentUser?.isAdmin || (isLeadUser(currentUser) && hasPerm(currentUser, 'task:update'))
@@ -196,13 +196,14 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
 
   useEffect(() => { setColumns(serverColumns) }, [serverColumns])
 
-  function commitColumns(next) {
+  function commitColumns(next, moveTo) {
     setColumns(next)
     setColError('')
     // Saving broadcasts, so the task list and calendar pick the change up live.
-    saveColumns(slug, next).catch(err => {
+    return saveColumns(slug, next, moveTo).catch(err => {
       setColError(err.message || 'Could not save columns')
       setColumns(serverColumns)
+      if (moveTo) throw err   // the delete dialog shows it; other callers just see colError
     })
   }
 
@@ -1439,18 +1440,34 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
   // `boardTasks` so an archived card still protects its column — and the server
   // re-checks across every version (this board only ever sees one), so an empty
   // count here is a fast path, not the guarantee.
+  // Deleting asks where the column's work goes: the server moves every task in it
+  // (all versions, archived too) before dropping the column — sub-tasks snap onto
+  // their own statuses. The count here is this board's only; the server's is total.
+  const [deletingCol, setDeletingCol] = useState(null)   // { status, label, count, to, busy, error }
   function deleteColumn(status) {
     if (!canEditColumns) return
-    const taskCount = tasks.filter(t => t.status === status).length
-    if (taskCount > 0) {
-      setColError(`Cannot delete "${status}": ${taskCount} task${taskCount === 1 ? '' : 's'} still in it. Move them first.`)
-      return
-    }
     if (columns.length <= 1) {
       setColError('A board needs at least one column.')
       return
     }
-    commitColumns(columns.filter(c => c.status !== status))
+    const col = columns.find(c => c.status === status)
+    const others = columns.filter(c => c.status !== status)
+    // QA columns (qa-…, review) default to In review — they hold work waiting on QA.
+    const qaLike = /^qa-/.test(status) || status === 'review'
+    const to = ((qaLike && others.find(c => c.status === 'in-review')) || others.find(c => c.status === 'todo') || others[0]).status
+    setDeletingCol({ status, label: col?.label || status, count: tasks.filter(t => t.status === status).length, to, busy: false, error: '' })
+  }
+  async function confirmDeleteColumn() {
+    const d = deletingCol
+    if (!d) return
+    setDeletingCol({ ...d, busy: true, error: '' })
+    try {
+      await commitColumns(columns.filter(c => c.status !== d.status), { [d.status]: d.to })
+      setDeletingCol(null)
+      onColumnTasksMoved?.()
+    } catch (e) {
+      setDeletingCol({ ...d, busy: false, error: e.message || 'Could not delete the column' })
+    }
   }
 
   function toggleEditLabel(id) {
@@ -2695,6 +2712,30 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
           </div>
         </SidebarSection>
       </FilterSidebar>
+      {deletingCol && (
+        <div className="kanban-modal-overlay" onClick={e => { if (e.target === e.currentTarget && !deletingCol.busy) setDeletingCol(null) }}>
+          <div className="kanban-modal" role="dialog" aria-label="Delete column">
+            <div className="kanban-modal-header">
+              <span>Delete “{deletingCol.label}”</span>
+              <button className="kanban-modal-close" onClick={() => setDeletingCol(null)} disabled={deletingCol.busy} aria-label="Close">✕</button>
+            </div>
+            <div className="task-form">
+              {deletingCol.error && <div className="kanban-col-error">{deletingCol.error}</div>}
+              <p className="task-form-hint">Every task in this column — on this board {deletingCol.count ? `(${deletingCol.count} here)` : ''} and in every other version, archived ones too — moves to the column you pick. Sub-tasks move to the closest sub-task status.</p>
+              <label className="task-form-date">
+                <span className="task-form-date-label">Move its tasks to</span>
+                <select className="form-input" value={deletingCol.to} onChange={e => setDeletingCol({ ...deletingCol, to: e.target.value })} disabled={deletingCol.busy}>
+                  {columns.filter(c => c.status !== deletingCol.status).map(c => <option key={c.status} value={c.status}>{c.label}</option>)}
+                </select>
+              </label>
+              <div className="sprint-modal-actions">
+                <button className="btn-ghost" onClick={() => setDeletingCol(null)} disabled={deletingCol.busy}>Cancel</button>
+                <button className="btn-primary" onClick={confirmDeleteColumn} disabled={deletingCol.busy}>{deletingCol.busy ? 'Moving…' : 'Move tasks and delete'}</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
       {colError && <div className="kanban-col-error">{colError}</div>}
       {canEditColumns && layout === 'swimlanes' && addingCol && (
         <div className="swim-add-col">

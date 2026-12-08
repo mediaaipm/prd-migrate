@@ -367,7 +367,7 @@ export default function Guide({ currentUser }) {
                   <li><strong>Admin</strong> (account menu) — users, admins, groups, holidays, snapshots and the audit log. In the Users list, each row has the person's <em>Role</em> (Manager, Team lead, Design lead, Dev, Designer, QA — only admins can make someone a Manager; a super admin can also make someone an Admin or Super admin, or change an admin's role) and <em>Reports to</em> (their team). Sign-in, projects & permissions, rename and remove are in the row's <strong>⋯</strong> menu. Filter by role, or by <em>Can’t sign in</em> to find people with no username or password. Each section has its own link (<code>/admin?tab=audit</code>).</li>
                   {superAdmin && <li><strong>Access control</strong> — what each role may do, globally or per project, and which statuses regular users may not set. Groups bundle permissions and project visibility for many people at once.</li>}
                   <li><strong>Sprint cadence and sprint board columns</strong> — <em>Sprints → ⚙ Settings</em>.</li>
-                  <li><strong>Board columns and categories</strong> — edited from the board itself (super admin).</li>
+                  <li><strong>Board columns and categories</strong> — edited from the board itself (super admin). Deleting a column that still has tasks asks where they go (QA columns default to <em>In review</em>); every task in it moves, across all versions, and sub-tasks take the closest sub-task status.</li>
                   <li><strong>Snapshots</strong> — take one before a big change; it can be restored from Admin → Snapshots.</li>
                 </ul>
               </Section>

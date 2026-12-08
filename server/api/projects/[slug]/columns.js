@@ -1,5 +1,5 @@
 const { getBoardColumns, setBoardColumns } = require('../../../../lib/prd-store')
-const { statusCounts } = require('../../../../lib/task-store')
+const { statusCounts, remapStatus } = require('../../../../lib/task-store')
 const { logAudit } = require('../../../../lib/audit-log')
 const { requireProjectAccess } = require('../../../../lib/require-permission')
 const { requireSuperAdmin } = require('../../../../lib/require-superadmin')
@@ -30,6 +30,19 @@ export default async function handler(req, res) {
       const keeping = new Set(next.map(c => c && typeof c.status === 'string' ? c.status.trim() : '').filter(Boolean))
       const removed = current.map(c => c.status).filter(s => !keeping.has(s))
       if (removed.length) {
+        // `moveTo: { removedStatus: targetStatus }` — a super admin retiring a column
+        // that still holds work picks where it goes; every task in it (all versions,
+        // archived too) moves there first (lib/task-store.js remapStatus).
+        const moveTo = (req.body || {}).moveTo || {}
+        const targets = new Set([...keeping, 'obsolete'])
+        const moved = {}
+        for (const s of removed) {
+          const to = typeof moveTo[s] === 'string' ? moveTo[s] : null
+          if (!to) continue
+          if (!targets.has(to)) return res.status(400).json({ error: `Cannot move "${s}" tasks to "${to}" — that column is not on the board.` })
+          moved[s] = { to, count: await remapStatus(slug, s, to) }
+        }
+        if (Object.keys(moved).length) await logAudit(req, 'move_column_tasks', 'project', { slug, moved })
         const counts = await statusCounts(slug)
         const occupied = removed.filter(s => counts[s] > 0)
         if (occupied.length) {

@@ -89,7 +89,7 @@ Visibility perms (`project:view`, `version:view`, `proposal:view`, `task:view`, 
 | `lib/oauth.js` | MCP OAuth 2.1: metadata, client registration, consent checks, codes (PKCE). Endpoints `server/api/oauth/{register,token,authorize,server-metadata,protected-resource}.js`; consent page `views/oauth/authorize.js` (framing denied in `next.config.js`). Set `APP_URL` in prod if the host header is not the public origin |
 | `views/guide.js` | `/guide` — how to use the tool, linked from the top bar. Describes real behaviour (cadence defaults, sub-task rules, who can add what, roles table): **update it in the same change** when any of those rules change |
 | `views/projects/[slug]/tasks.js` | Task list + kanban toggle |
-| `components/KanbanBoard.js` | Kanban — columns are global per project, superadmin-only edit |
+| `components/KanbanBoard.js` | Kanban — columns are global per project, superadmin-only edit. Deleting a column asks where its tasks go: PUT `/columns` with `moveTo: { status: target }` runs `remapStatus()` (`lib/task-store.js`: every version, archived too; sub-tasks via `subtaskStatus()`) before the column is dropped — a column still holding work is otherwise refused (409) |
 | `lib/kanban-columns.js` | Column layout: server is truth (`columns:{slug}`), localStorage is a first-paint cache |
 | `lib/categories.js` | Task categories (`categories:{slug}`) — the second grouping axis; same server-is-truth pattern as columns |
 | `components/CategoryManager.js` | Categories modal — superadmin edits, everyone reads |
