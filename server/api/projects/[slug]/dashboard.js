@@ -5,6 +5,16 @@ const { getSprints, todayISO } = require('../../../../lib/sprint-store')
 const { listEpics } = require('../../../../lib/epic-store')
 const { requirePermission, requireProjectAccess, hasPermission } = require('../../../../lib/require-permission')
 const { sendJsonCached } = require('../../../../lib/etag')
+const { getSessionUser } = require('../../../../lib/session')
+const { allProfiles, canViewPerson } = require('../../../../lib/team')
+const { assigneesOf, blank, count, finish } = require('../../../../lib/person-stats')
+
+// People (Insights → People): per-person work done and efficiency in THIS project over
+// a window (?days=7|30|90, default 30), same maths as the Teams page / people pages
+// (lib/person-stats.js). Only people the caller may view (canViewPerson: self, their
+// team, everyone for managers/admins). A task with two assignees counts in full for each.
+const PEOPLE_DAYS = [7, 30, 90]
+const PEOPLE_WEEKS = 8
 
 // Insights: one read-only summary of a project, built around stories (root tasks),
 // the current sprint, sprint history and epics. Every date compares as a YYYY-MM-DD
@@ -65,11 +75,12 @@ export default async function handler(req, res) {
   if (!await requirePermission('dashboard:view', slug)(req, res)) return
 
   try {
-    const [project, groups, canSprints, canTasks] = await Promise.all([
+    const [project, groups, canSprints, canTasks, profiles] = await Promise.all([
       getProjectMeta(slug),
       listTasksByVersion(slug),
       hasPermission(req, 'sprint:view', slug),
       hasPermission(req, 'task:view', slug),
+      allProfiles(),
     ])
     if (!project) return res.status(404).json({ error: 'Project not found' })
 
@@ -121,6 +132,27 @@ export default async function handler(req, res) {
       })
     })
     const workload = Object.values(load).sort((a, b) => b.open - a.open)
+
+    // People: work done + efficiency per person over the window.
+    const days = PEOPLE_DAYS.includes(Number(req.query.days)) ? Number(req.query.days) : 30
+    const me = getSessionUser(req)
+    const roleOf = new Map(profiles.map(p => [p.name, p.role || 'dev']))
+    const perPerson = new Map()
+    const now = Date.now()
+    for (const t of tasks) {
+      for (const n of new Set(assigneesOf(t))) {
+        if (!perPerson.has(n)) {
+          if (!canViewPerson(profiles, me, n)) { perPerson.set(n, null); continue }
+          perPerson.set(n, blank(PEOPLE_WEEKS, days))
+        }
+        const st = perPerson.get(n)
+        if (st) count(st, t, now)
+      }
+    }
+    const peopleStats = [...perPerson.entries()]
+      .filter(([, st]) => st)
+      .map(([name, st]) => ({ name, role: roleOf.get(name) || '', stats: finish(st) }))
+      .sort((a, b) => b.stats.done30 - a.stats.done30 || a.name.localeCompare(b.name))
 
     // Current sprint — live status is right here: it is still running.
     let sprint = null
@@ -227,6 +259,7 @@ export default async function handler(req, res) {
       upcoming,
       slipping,
       workload,
+      people: { days, weeks: PEOPLE_WEEKS, rows: peopleStats },
       qa,
     })
   } catch (err) {

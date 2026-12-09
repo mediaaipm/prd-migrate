@@ -8,6 +8,7 @@ import { apiFetch } from '../../../lib/api-fetch'
 import { useColumns, labelForStatus } from '../../../lib/kanban-columns'
 import { Burndown, HistoryColumns, Sparkline, StackBar } from '../../../components/InsightsCharts'
 import { useTaskPeek, usePeekOpen, peekClick, PeekContext } from '../../../components/TaskPeekModal'
+import MemberPerformance from '../../../components/MemberPerformance'
 
 // Insights — the project at a glance, built to answer five questions in order:
 // how far along are we, is the sprint on track, how is QA going, what needs
@@ -425,6 +426,8 @@ export default function ProjectInsights() {
             </Card>
 
           </div>
+          {/* People — work done + efficiency per person (only people you may view) */}
+          {data.people && <PeopleCard slug={slug} initial={data.people} />}
           {/* 8 — Epics */}
           {can.epics && (
             <Card className="ins-span-12" title="Epics in progress" count={epics.length} action={<Link href={`/projects/${slug}/epics`} className="ins-link">All epics</Link>}>
@@ -454,6 +457,48 @@ export default function ProjectInsights() {
       </main>
       {peek}
     </PeekContext.Provider>
+  )
+}
+
+// Insights → People: the API's `people` block (server dashboard.js), window 7/30/90
+// days. Switching the window refetches with ?days=.
+const PEOPLE_DAYS = [7, 30, 90]
+function PeopleCard({ slug, initial }) {
+  const [people, setPeople] = useState(initial)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { setPeople(initial) }, [initial])
+  function pick(days) {
+    if (days === people.days || busy) return
+    setBusy(true)
+    apiFetch(`/api/projects/${slug}/dashboard?days=${days}`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => { if (d?.people) setPeople(d.people) })
+      .catch(() => {})
+      .finally(() => setBusy(false))
+  }
+  const switcher = (
+    <span className="ins-people-days" role="tablist" aria-label="Window">
+      {PEOPLE_DAYS.map(d => (
+        <button key={d} role="tab" aria-selected={people.days === d} className={`epic-filter${people.days === d ? ' is-on' : ''}`} disabled={busy} onClick={() => pick(d)}>{d}d</button>
+      ))}
+    </span>
+  )
+  return (
+    <Card className="ins-span-12" title="People" sub={`work done and efficiency · last ${people.days} days · open work as of now`} count={people.rows.length} action={switcher}>
+      {people.rows.length === 0 ? (
+        <div className="empty-state-sm">Nobody you can see has work in this project.</div>
+      ) : (
+        <>
+          <MemberPerformance members={people.rows} trend />
+          <p className="ins-people-note">
+            <strong>Done / Points</strong> — tasks finished in the window and their points (a task with two people counts in full for each).{' '}
+            <strong>On time</strong> — finished by the due date, of those with one. <strong>QA first pass</strong> — stories passed without rework.{' '}
+            <strong>Sent back</strong> — rework verdicts. <strong>Typical time</strong> — median days from start (or creation) to done. <strong>Trend</strong> — done per week, last {people.weeks} weeks.
+            {' '}Click a header to sort, a name for the full page.
+          </p>
+        </>
+      )}
+    </Card>
   )
 }
 

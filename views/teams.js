@@ -9,6 +9,7 @@ import { onSync } from '../lib/submit-queue'
 import { DEFAULT_COLUMNS, labelForStatus } from '../lib/kanban-columns'
 import { roleLabel } from '../lib/roles'
 import { Sparkline, StackBar, WeeklyBars } from '../components/InsightsCharts'
+import MemberPerformance, { pct, fmtPct, fmtDays } from '../components/MemberPerformance'
 
 // Teams — who is on each team and how it is doing (GET /api/teams). Managers and admins
 // see every team; a team lead sees their own (and any lead's under them). Numbers cover only the
@@ -43,73 +44,8 @@ function Card({ title, sub, action, children }) {
   )
 }
 
-const pct = (a, b) => (b ? Math.round((a / b) * 100) : null)
-const fmtPct = v => (v == null ? '—' : `${v}%`)
-const fmtDays = v => (v == null ? '—' : v < 1 ? '<1d' : `${v}d`)
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
-// Every member side by side, last 30 days unless it says open. Click a header to sort.
-const PERF_COLS = [
-  { key: 'open', label: 'Open', get: s => s.open },
-  { key: 'overdue', label: 'Overdue', get: s => s.overdue, late: true },
-  { key: 'done30', label: 'Done', get: s => s.done30 },
-  { key: 'points30', label: 'Points', get: s => s.points30 },
-  { key: 'onTime', label: 'On time', get: s => pct(s.onTime30, s.dueDone30), fmt: fmtPct },
-  { key: 'firstPass', label: 'QA first pass', get: s => pct(s.firstPass30, s.passed30), fmt: fmtPct },
-  { key: 'sentBack30', label: 'Sent back', get: s => s.sentBack30, warn: true },
-  { key: 'cycle', label: 'Typical time', get: s => s.cycleDaysMedian, fmt: fmtDays, asc: true },
-]
-
-function MemberPerformance({ members }) {
-  const [sort, setSort] = useState({ key: 'done30', dir: -1 })
-  const col = PERF_COLS.find(c => c.key === sort.key) || PERF_COLS[2]
-  const rows = [...members].sort((a, b) => {
-    const x = col.get(a.stats); const y = col.get(b.stats)
-    if (x == null && y == null) return a.name.localeCompare(b.name)
-    if (x == null) return 1
-    if (y == null) return -1
-    return (x - y) * sort.dir || a.name.localeCompare(b.name)
-  })
-  const pick = c => setSort(prev => (prev.key === c.key ? { key: c.key, dir: -prev.dir } : { key: c.key, dir: c.asc ? 1 : -1 }))
-  return (
-    <div className="person-table-wrap">
-      <table className="team-table team-perf">
-        <thead>
-          <tr>
-            <th>Person</th>
-            {PERF_COLS.map(c => (
-              <th key={c.key} aria-sort={sort.key === c.key ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}>
-                <button type="button" className={`team-sort${sort.key === c.key ? ' is-on' : ''}`} onClick={() => pick(c)}>
-                  {c.label}{sort.key === c.key ? (sort.dir > 0 ? ' ↑' : ' ↓') : ''}
-                </button>
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(m => (
-            <tr key={m.name}>
-              <td>
-                <span className="team-cell-name">
-                  <PersonLink name={m.name} className="my-person-avatar">{m.name.charAt(0).toUpperCase()}</PersonLink>
-                  <span>
-                    <PersonLink name={m.name} className="team-person-name" />
-                    <span className="team-cell-sub">{m.isLead ? 'Lead' : roleLabel(m.role)}</span>
-                  </span>
-                </span>
-              </td>
-              {PERF_COLS.map(c => {
-                const v = c.get(m.stats)
-                const tone = c.late && v ? 'team-num--late' : c.warn && v ? 'team-num--warn' : ''
-                return <td key={c.key} className={tone}>{c.fmt ? c.fmt(v) : v}</td>
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  )
-}
 const teamName = lead => `${lead}'s team`
 const tasksHref = (lead, person) => `/my-tasks?view=team&lead=${encodeURIComponent(lead)}${person ? `&person=${encodeURIComponent(person)}` : ''}`
 

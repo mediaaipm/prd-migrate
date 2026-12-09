@@ -66,7 +66,7 @@ Visibility perms (`project:view`, `version:view`, `proposal:view`, `task:view`, 
 | `lib/epics.js` | Client: `useEpics`, `setStoryEpics` / `addStoryEpic` / `removeStoryEpic` |
 | `lib/epic-ids.js` | A story's epics (shared client/server): `epicIdsOf(t)` reads `epicIds` or the legacy single `epicId`; `requestedEpicIds(body)` for writes. UI: `components/EpicPicker.js` (forms, chips) and `components/EpicMenu.js` (Backlog rows, dropdown) |
 | `views/projects/[slug]/epics.js` | Epics page — cards, progress, link/unlink stories |
-| `views/projects/[slug]/dashboard.js` | Insights — hero progress, stat tiles, burndown, pipeline, sprint history, QA, workload, epics. Data from `server/api/projects/[slug]/dashboard.js`; charts are hand-drawn SVG in `components/InsightsCharts.js` using the `--chart-*` tokens (blue/orange pair validated for CVD, both themes) |
+| `views/projects/[slug]/dashboard.js` | Insights — hero progress, stat tiles, burndown, pipeline, sprint history, QA, workload, epics. *People* card (`PeopleCard`): per-person work done + efficiency in this project, `?days=7|30|90` (API `people` block, `lib/person-stats.js` with `blank(weeks, days)`), rows limited by `canViewPerson()`; table = shared `components/MemberPerformance.js` (also Teams → Member performance). Data from `server/api/projects/[slug]/dashboard.js`; charts are hand-drawn SVG in `components/InsightsCharts.js` using the `--chart-*` tokens (blue/orange pair validated for CVD, both themes) |
 | `views/projects/[slug]/backlog.js` | Backlog — stories in `backlog` status, grouped by epic |
 | `components/PermissionGrid.js` | Shared permission chips + project picker |
 | `components/GroupsTab.js` | Admin → Groups: create/edit groups, add members |

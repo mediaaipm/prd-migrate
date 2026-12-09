@@ -303,6 +303,7 @@ export default function Guide({ currentUser }) {
 
             <Section s={sec('insights')} hidden={hidden}>
               <p>One page on how the project is going: overall progress, the current sprint's burndown (points left each day against the ideal line), where stories sit in the pipeline, sprint history (committed vs done) with velocity, the QA queue and first-time pass rate, what needs attention (overdue, due within 7 days, keeps slipping), who has what open (and how much of it is late), and epics in progress. Hover a chart for exact numbers; the sprint history also has a table.</p>
+              <p><strong>People</strong> — each person's work done and efficiency in this project over the last 7, 30 or 90 days: open and overdue work, tasks and points done, on-time rate (finished by the due date), QA first-pass rate, times sent back, typical time to finish (median days from start to done) and a done-per-week trend. Sort by any column; click a name for the full performance page. You see yourself, a team lead sees their team, and managers and admins see everyone. A task with two people counts in full for each.</p>
             </Section>
 
             <Section s={sec('notifications')} hidden={hidden}>
