@@ -198,11 +198,11 @@ export default function Guide({ currentUser }) {
               </ul>
               <Tip>Older tasks don't record when they were finished, so “done in the last 30 days” uses their last change for those.</Tip>
               <h3>Performance pages</h3>
-              <p>Every person has a performance page. Click a name or avatar anywhere — task list, board, sprint board, QA board, Insights workload, Teams, Admin, comments — or pick <em>My performance</em> from your account menu.</p>
+              <p>Every person has a performance page. Click a name or avatar anywhere — task list, board, sprint board, QA board, Insights workload and People, Teams, Admin, comments — or pick <em>My performance</em> from your account menu.</p>
               <ul>
-                <li>Open and overdue work, what was done in the last 30 days (and how much of it on time), a 12-week throughput chart, and open work by status.</li>
+                <li>Switch the window at the top — <em>7d, 30d, 90d</em> (30 days by default). Open and overdue work, what was done in that window (and how much of it on time), a 12-week throughput chart, and open work by status.</li>
                 <li><em>Quality &amp; flow</em>: how often QA passed their stories first time, how often work was sent back, the typical time from start to done, sprint carry-overs, comments written and — for QA — reviews given.</li>
-                <li>Their open and recently finished tasks, and a per-project breakdown. Use the project picker at the top to look at one project.</li>
+                <li>Their open and recently finished tasks, and a per-project breakdown — open, overdue, done, points, on time, QA first pass, sent back and typical time for each project. Use the project picker at the top to look at one project. A name clicked in Insights → People opens on that project and window.</li>
               </ul>
               <Tip>Who can open whose page: everyone sees their own; team leads see the people under them; managers and admins see everyone. A name you can't open shows as plain text. Numbers only cover projects you can open yourself.</Tip>
             </Section>

@@ -8,7 +8,8 @@ export const profileHref = name => `/people/${encodeURIComponent(name)}`
 // Plain text for viewers who may not open it (lib/roles.js canOpenProfile). Safe inside
 // clickable rows and draggable cards: the click never reaches the row, and the link
 // itself is not draggable.
-export default function PersonLink({ name, className = '', title, style, children }) {
+// `query` (e.g. "?project=x&days=7") opens the page pre-filtered.
+export default function PersonLink({ name, className = '', title, style, children, query = '' }) {
   const user = useCurrentUser()
   const content = children ?? name
   if (!name || !canOpenProfile(user, name)) {
@@ -17,7 +18,7 @@ export default function PersonLink({ name, className = '', title, style, childre
   const stop = e => e.stopPropagation()
   return (
     <Link
-      href={profileHref(name)}
+      href={profileHref(name) + query}
       className={`person-link ${className}`.trim()}
       title={title || `${name} — view performance`}
       style={style}

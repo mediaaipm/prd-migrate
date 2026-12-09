@@ -55,6 +55,7 @@ export default function Person({ currentUser }) {
   const router = useRouter()
   const name = decodeName(router.query.name)
   const project = typeof router.query.project === 'string' ? router.query.project : ''
+  const days = ['7', '90'].includes(router.query.days) ? Number(router.query.days) : 30
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [tab, setTab] = useState('open')
@@ -62,14 +63,17 @@ export default function Person({ currentUser }) {
   const load = useCallback(async () => {
     if (!name) return
     try {
-      const res = await apiFetch(`/api/people/${encodeURIComponent(name)}${project ? `?project=${encodeURIComponent(project)}` : ''}`)
+      const q = new URLSearchParams()
+      if (project) q.set('project', project)
+      if (days !== 30) q.set('days', String(days))
+      const res = await apiFetch(`/api/people/${encodeURIComponent(name)}${q.toString() ? `?${q}` : ''}`)
       const d = await res.json().catch(() => ({}))
       if (!res.ok) { setError(d.error || 'Could not load this person.'); setData(null); return }
       setError(''); setData(d)
     } catch {
       setError('Could not load this person.')
     }
-  }, [name, project])
+  }, [name, project, days])
   useEffect(() => { if (currentUser) { setData(null); load() } }, [currentUser, load])
   useEffect(() => onSync(load), [load])
   const [peek, openTask] = useTaskPeek(load)
@@ -77,9 +81,14 @@ export default function Person({ currentUser }) {
   const today = useMemo(() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime() }, [])
   const projectBySlug = useMemo(() => new Map((data?.byProject || []).map(p => [p.slug, p])), [data])
 
-  function pickProject(slug) {
-    router.push(`/people/${encodeURIComponent(name)}${slug ? `?project=${encodeURIComponent(slug)}` : ''}`)
+  function go(slug, d) {
+    const q = new URLSearchParams()
+    if (slug) q.set('project', slug)
+    if (d !== 30) q.set('days', String(d))
+    router.push(`/people/${encodeURIComponent(name)}${q.toString() ? `?${q}` : ''}`)
   }
+  const pickProject = slug => go(slug, days)
+  const pickDays = d => go(project, d)
 
   const s = data?.stats
   const fp = s ? pct(s.firstPass30, s.passed30) : null
@@ -101,12 +110,21 @@ export default function Person({ currentUser }) {
         <PageHeader
           title={name || 'Person'}
           subtitle={isMe ? 'Your work and how it is going, in the projects you can see.' : 'Their work and how it is going, in the projects you can see.'}
-          actions={data && data.projects.length > 1 ? (
-            <select className="form-input person-project" value={project} onChange={e => pickProject(e.target.value)} aria-label="Project">
-              <option value="">All projects</option>
-              {data.projects.map(p => <option key={p.slug} value={p.slug}>{p.name}</option>)}
-            </select>
-          ) : null}
+          actions={(
+            <div className="person-actions">
+              <span className="ins-people-days" role="tablist" aria-label="Window">
+                {[7, 30, 90].map(d => (
+                  <button key={d} role="tab" aria-selected={days === d} className={`epic-filter${days === d ? ' is-on' : ''}`} onClick={() => pickDays(d)}>{d}d</button>
+                ))}
+              </span>
+              {data && data.projects.length > 1 && (
+                <select className="form-input person-project" value={project} onChange={e => pickProject(e.target.value)} aria-label="Project">
+                  <option value="">All projects</option>
+                  {data.projects.map(p => <option key={p.slug} value={p.slug}>{p.name}</option>)}
+                </select>
+              )}
+            </div>
+          )}
         />
 
         {error && <div className="section-card epic-empty">{error}</div>}
@@ -139,8 +157,8 @@ export default function Person({ currentUser }) {
               </section>
               <Stat label="Open" value={s.open} sub={`${s.openPoints} pts · ${s.inProgress} in progress`} />
               <Stat label="Overdue" value={s.overdue} tone={s.overdue ? 'red' : 'green'} sub={s.dueSoon ? `${s.dueSoon} more due this week` : 'Nothing else due this week'} />
-              <Stat label="Done (30d)" value={s.done30} trend={<Sparkline values={s.weekly} label="Done per week" />} sub={`${s.points30} pts · ${thisWeek} this week, ${lastWeek} last`} />
-              <Stat label="On time (30d)" value={onTime == null ? '—' : `${onTime}%`} tone={onTime == null ? null : onTime >= 80 ? 'green' : onTime >= 50 ? 'amber' : 'red'} sub={s.dueDone30 ? `${s.onTime30} of ${plural(s.dueDone30, 'task')} with a due date` : 'Nothing with a due date finished'} />
+              <Stat label={`Done (${days}d)`} value={s.done30} trend={<Sparkline values={s.weekly} label="Done per week" />} sub={`${s.points30} pts · ${thisWeek} this week, ${lastWeek} last`} />
+              <Stat label={`On time (${days}d)`} value={onTime == null ? '—' : `${onTime}%`} tone={onTime == null ? null : onTime >= 80 ? 'green' : onTime >= 50 ? 'amber' : 'red'} sub={s.dueDone30 ? `${s.onTime30} of ${plural(s.dueDone30, 'task')} with a due date` : 'Nothing with a due date finished'} />
             </div>
 
             <div className="ins-layout">
@@ -148,13 +166,13 @@ export default function Person({ currentUser }) {
                 <Card title="Throughput" sub={`tasks done per week, last ${data.weeks} weeks`}>
                   <WeeklyBars values={s.weekly} label={`Tasks done per week by ${name}`} />
                 </Card>
-                <Card title={tab === 'open' ? 'Open tasks' : 'Done in the last 30 days'}>
+                <Card title={tab === 'open' ? 'Open tasks' : `Done in the last ${days} days`}>
                   <div className="epic-filters person-tabs" role="tablist">
                     <button role="tab" aria-selected={tab === 'open'} className={`epic-filter${tab === 'open' ? ' is-on' : ''}`} onClick={() => setTab('open')}>Open<span className="epic-filter-count">{data.openTotal}</span></button>
                     <button role="tab" aria-selected={tab === 'done'} className={`epic-filter${tab === 'done' ? ' is-on' : ''}`} onClick={() => setTab('done')}>Done<span className="epic-filter-count">{data.done.length}</span></button>
                   </div>
                   {(tab === 'open' ? data.open : data.done).length === 0 ? (
-                    <div className="empty-state-sm">{tab === 'open' ? 'Nothing open.' : 'Nothing finished in the last 30 days.'}</div>
+                    <div className="empty-state-sm">{tab === 'open' ? 'Nothing open.' : `Nothing finished in the last ${days} days.`}</div>
                   ) : (
                     <ul className="my-list person-list">
                       {(tab === 'open' ? data.open : data.done).map(item => (
@@ -168,7 +186,7 @@ export default function Person({ currentUser }) {
                 </Card>
               </div>
               <div className="ins-col">
-                <Card title="Quality & flow" sub="last 30 days">
+                <Card title="Quality & flow" sub={`last ${days} days`}>
                   <dl className="person-facts">
                     <div><dt>QA first pass</dt><dd>{fp == null ? '—' : `${fp}%`}<span>{s.passed30 ? `${s.firstPass30} of ${plural(s.passed30, 'story', 'stories')} passed first time` : 'No stories passed QA'}</span></dd></div>
                     <div><dt>Sent back by QA</dt><dd>{s.sentBack30}<span>{s.rework ? `${s.rework} in Rework now` : 'Nothing in Rework now'}</span></dd></div>
@@ -195,7 +213,7 @@ export default function Person({ currentUser }) {
                   <Card title="By project">
                     <div className="person-table-wrap">
                     <table className="team-table person-projects">
-                      <thead><tr><th>Project</th><th>Open</th><th>Overdue</th><th>Done (30d)</th><th>Points (30d)</th></tr></thead>
+                      <thead><tr><th>Project</th><th>Open</th><th>Overdue</th><th>Done ({days}d)</th><th>Points ({days}d)</th><th>On time</th><th>QA first pass</th><th>Sent back</th><th>Typical time</th></tr></thead>
                       <tbody>
                         {data.byProject.map(p => (
                           <tr key={p.slug} onClick={() => pickProject(p.slug)} tabIndex={0} onKeyDown={e => { if (e.key === 'Enter') pickProject(p.slug) }}>
@@ -204,6 +222,10 @@ export default function Person({ currentUser }) {
                             <td className={p.overdue ? 'team-num--late' : ''}>{p.overdue}</td>
                             <td>{p.done30}</td>
                             <td>{p.points30}</td>
+                            <td>{p.dueDone30 ? `${pct(p.onTime30, p.dueDone30)}%` : '—'}</td>
+                            <td>{p.passed30 ? `${pct(p.firstPass30, p.passed30)}%` : '—'}</td>
+                            <td className={p.sentBack30 ? 'team-num--warn' : ''}>{p.sentBack30}</td>
+                            <td>{p.cycleDaysMedian == null ? '—' : p.cycleDaysMedian < 1 ? '<1d' : `${p.cycleDaysMedian}d`}</td>
                           </tr>
                         ))}
                       </tbody>

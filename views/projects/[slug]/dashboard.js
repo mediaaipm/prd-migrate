@@ -489,12 +489,12 @@ function PeopleCard({ slug, initial }) {
         <div className="empty-state-sm">Nobody you can see has work in this project.</div>
       ) : (
         <>
-          <MemberPerformance members={people.rows} trend />
+          <MemberPerformance members={people.rows} trend linkQuery={`?project=${encodeURIComponent(slug)}${people.days !== 30 ? `&days=${people.days}` : ''}`} />
           <p className="ins-people-note">
             <strong>Done / Points</strong> — tasks finished in the window and their points (a task with two people counts in full for each).{' '}
             <strong>On time</strong> — finished by the due date, of those with one. <strong>QA first pass</strong> — stories passed without rework.{' '}
             <strong>Sent back</strong> — rework verdicts. <strong>Typical time</strong> — median days from start (or creation) to done. <strong>Trend</strong> — done per week, last {people.weeks} weeks.
-            {' '}Click a header to sort, a name for the full page.
+            {' '}Click a header to sort, a name for that person's page (this project, same window).
           </p>
         </>
       )}

@@ -23,7 +23,8 @@ const PERF_COLS = [
 ]
 
 // `trend` adds a column with done-per-week (stats.weekly) as a sparkline.
-export default function MemberPerformance({ members, trend = false }) {
+// `linkQuery` is appended to each person's page link (Insights passes project + window).
+export default function MemberPerformance({ members, trend = false, linkQuery = '' }) {
   const [sort, setSort] = useState({ key: 'done30', dir: -1 })
   const col = PERF_COLS.find(c => c.key === sort.key) || PERF_COLS[2]
   const rows = [...members].sort((a, b) => {
@@ -55,9 +56,9 @@ export default function MemberPerformance({ members, trend = false }) {
             <tr key={m.name}>
               <td>
                 <span className="team-cell-name">
-                  <PersonLink name={m.name} className="my-person-avatar">{m.name.charAt(0).toUpperCase()}</PersonLink>
+                  <PersonLink name={m.name} query={linkQuery} className="my-person-avatar">{m.name.charAt(0).toUpperCase()}</PersonLink>
                   <span>
-                    <PersonLink name={m.name} className="team-person-name" />
+                    <PersonLink name={m.name} query={linkQuery} className="team-person-name" />
                     <span className="team-cell-sub">{m.isLead ? 'Lead' : roleLabel(m.role)}</span>
                   </span>
                 </span>
