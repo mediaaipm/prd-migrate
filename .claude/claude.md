@@ -136,6 +136,7 @@ Visibility perms (`project:view`, `version:view`, `proposal:view`, `task:view`, 
 - Need only the project record (name, prefix, taskAcl)? `getProjectMeta()`, not `getProject()` — the latter loads every version's markdown and all proposals
 - Don't audit reads (`logAudit` on GET): the log is capped at 2000 and page views pushed real changes out
 - Heavy, non-default views load via `next/dynamic` (board, calendar, sprint metrics) — keep it that way for new big tabs
+- Task-list reads are cached per server instance (`readTaskLists()` in `lib/task-store.js`, used by `loadTasks` / `listTasksByVersion` / `statusCounts`): each list has a revision key `tasksrev:{listKey}` that `saveTasks()` replaces on every write, so a read costs one tiny GET unless the list changed (Upstash bandwidth limit hit 2026-12-09). Read lists only through these — a raw `kv.get('tasks:…')` bypasses the cache — and write only through `saveTasks()` (a raw SET leaves other instances serving the old list for up to 10 min)
 - Task-list writes go through `saveTasks()` inside `withTaskLock()`; the save is fenced on the lock token and throws `TaskLockError` (503, replayed by the client) if the lock expired mid-cycle. Never `SET` a `tasks:` key directly
 - Slug = lowercased kebab-case project name (immutable after creation)
 - Status values: `backlog | todo | in-progress | need-rework | in-review | blocked | done | obsolete` (extendable via custom columns). `in-review` is labelled **QA Review**; `need-rework` is **Rework**
