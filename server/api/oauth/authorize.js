@@ -1,4 +1,5 @@
 const { getSessionUser } = require('../../../lib/session')
+const { mcpAllowed } = require('../../../lib/roles')
 const { logAudit } = require('../../../lib/audit-log')
 const { checkAuthorizeRequest, issueCode, withParams, OAuthError } = require('../../../lib/oauth')
 
@@ -13,6 +14,7 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store')
   const user = getSessionUser(req)
   if (!user?.name) return res.status(401).json({ error: 'Not signed in.' })
+  if (!mcpAllowed(user)) return res.status(403).json({ error: 'MCP access is limited to admins. Ask an admin if you need it.' })
   const q = req.method === 'POST' ? (typeof req.body === 'object' && req.body ? req.body : {}) : req.query
 
   let checked

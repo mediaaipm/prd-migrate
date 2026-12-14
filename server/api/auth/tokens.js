@@ -1,4 +1,5 @@
 const { getSessionUser } = require('../../../lib/session')
+const { mcpAllowed } = require('../../../lib/roles')
 const { logAudit } = require('../../../lib/audit-log')
 const { createToken, listTokens, revokeToken, TokenError, EXPIRY_DAYS, DEFAULT_DAYS, MAX_TOKENS } = require('../../../lib/api-tokens')
 
@@ -16,6 +17,7 @@ export default async function handler(req, res) {
     return res.status(200).json({ tokens: await listTokens(user), expiryDays: EXPIRY_DAYS, defaultDays: DEFAULT_DAYS, max: MAX_TOKENS })
   }
   if (req.method === 'POST') {
+    if (!mcpAllowed(user)) return res.status(403).json({ error: 'MCP access is limited to admins.' })
     try {
       const { token, info } = await createToken(user, req.body || {})
       await logAudit(req, 'api_token_create', 'auth', { tokenId: info.id, label: info.label, expiresAt: info.expiresAt })

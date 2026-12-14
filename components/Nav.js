@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { roleLabel as roleName } from '../lib/roles'
+import { roleLabel as roleName, mcpAllowed } from '../lib/roles'
 import Link from 'next/link'
 import { useRouter } from '../lib/router-compat'
 import Image from 'next/image'
@@ -349,7 +349,7 @@ export default function Nav({ projectName }) {
                 {currentUser?.name && (
                   <DropdownMenuItem asChild><Link href={profileHref(currentUser.name)}><Gauge />My performance</Link></DropdownMenuItem>
                 )}
-                {currentUser?.name && (
+                {mcpAllowed(currentUser) && (
                   <DropdownMenuItem asChild><Link href="/settings/tokens"><KeyRound />API tokens (MCP)</Link></DropdownMenuItem>
                 )}
                 {isAdminUser && (

@@ -1,5 +1,6 @@
 const { verifyToken, overRateLimit, bearerOf, RATE_PER_MINUTE } = require('../../lib/api-tokens')
 const { originOf } = require('../../lib/oauth')
+const { mcpAllowed } = require('../../lib/roles')
 import { listTools, callTool } from '../mcp/tools.js'
 
 // POST /api/mcp — the task manager as an MCP server (Streamable HTTP, stateless,
@@ -23,6 +24,7 @@ const INSTRUCTIONS = [
 ].join('\n')
 
 const rpcError = (id, code, message) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message } })
+const body0 = req => (req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : null)
 const rpcResult = (id, result) => ({ jsonrpc: '2.0', id, result })
 
 async function dispatch(msg, user) {
@@ -71,6 +73,9 @@ export default async function handler(req, res) {
     const meta = `${originOf(req)}/.well-known/oauth-protected-resource/api/mcp`
     res.setHeader('WWW-Authenticate', `Bearer realm="task-manager", resource_metadata="${meta}"${bearerOf(req) ? ', error="invalid_token"' : ''}`)
     return res.status(401).json(rpcError(null, -32001, 'Missing, expired or revoked API token. Connect again (you will be asked to sign in), or create a token in the app under your account menu → API tokens.'))
+  }
+  if (!mcpAllowed(auth.user)) {
+    return res.status(403).json(rpcError(body0(req)?.id, -32003, 'MCP access is limited to admins. Ask an admin if you need it.'))
   }
   if (await overRateLimit(auth.tokenId)) {
     res.setHeader('Retry-After', '60')
