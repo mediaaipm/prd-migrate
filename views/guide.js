@@ -316,7 +316,7 @@ export default function Guide({ currentUser }) {
 
             <Section s={sec('mcp')} hidden={hidden}>
               <p>Connect an AI assistant — Claude Code, Cursor, Claude Desktop — to the task manager, so you can ask it things like “what is on my plate this sprint?”, “add a sub-task under ENG-123”, or “summarise the QA queue”.</p>
-              <p><strong>Admins only:</strong> MCP is open to Admin and Super admin accounts. Other accounts cannot connect, create tokens or use existing ones.</p>
+              <p><strong>Super admins only:</strong> MCP is open to Super admin accounts. Other accounts cannot connect, create tokens or use existing ones.</p>
               <p><strong>Recommended — sign in (claude.ai, Claude Desktop, Claude Code):</strong></p>
               <ol>
                 <li>Add a custom connector with the server URL <code>/api/mcp</code> on this site (Settings → Connectors → Add custom connector). On a Claude Team or Enterprise plan an owner adds it once for the whole team. Claude Code: <code>claude mcp add --transport http task-manager &lt;URL&gt;</code>, then <code>/mcp</code> → Authenticate.</li>
