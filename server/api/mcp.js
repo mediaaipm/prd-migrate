@@ -76,7 +76,7 @@ export default async function handler(req, res) {
     return res.status(401).json(rpcError(null, -32001, 'Missing, expired or revoked API token. Connect again (you will be asked to sign in), or create a token in the app under your account menu → API tokens.'))
   }
   if (!mcpAllowed(auth.user)) {
-    return res.status(403).json(rpcError(body0(req)?.id, -32003, 'MCP access is limited to super admins. Ask a super admin if you need it.'))
+    return res.status(403).json(rpcError(body0(req)?.id, -32003, 'MCP access is not enabled for this account.'))
   }
   if (await overRateLimit(auth.tokenId)) {
     res.setHeader('Retry-After', '60')

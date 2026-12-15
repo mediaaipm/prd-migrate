@@ -11,7 +11,7 @@ export default function ApiTokens({ currentUser }) {
       <Nav />
       <main className="page">
         <PageHeader title="MCP — connect an AI assistant" subtitle="Connect Claude (each person signs in with their own account) or create a personal token. The assistant works as you, with your permissions." />
-        {!currentUser ? null : mcpAllowed(currentUser) ? <McpTokens /> : <p className="muted">MCP access is limited to super admins. Ask a super admin if you need it.</p>}
+        {!currentUser ? null : mcpAllowed(currentUser) ? <McpTokens /> : <p className="muted">MCP access is not enabled for this account.</p>}
       </main>
     </>
   )
