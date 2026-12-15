@@ -7,7 +7,7 @@ import { useOptimistic } from '../lib/optimistic'
 // The sprint being worked: header with goal, time left and progress against capacity,
 // then the sprint's own board. With nothing active it shows the next planned sprint —
 // after a close that is the sprint the leftovers went to, waiting for its start day.
-export default function SprintCurrent({ slug, sprints, config, today, velocity, canManage, allTasks, currentUser, taskAcl, taskPrefix, onPlan, onCreateSprint }) {
+export default function SprintCurrent({ slug, sprints, config, today, velocity, canManage, currentUser, taskAcl, taskPrefix, onPlan, onCreateSprint }) {
   const [completing, setCompleting] = useState(false)
   const [busy, setBusy] = useState(false)
   const [editing, setEditing] = useState(null)
@@ -68,7 +68,7 @@ export default function SprintCurrent({ slug, sprints, config, today, velocity, 
           <div className="section-card epic-empty">Nothing planned yet.{canManage && <> <button className="btn-primary epic-btn-sm" onClick={() => onPlan(nextPlanned)}>Plan stories</button></>}</div>
         ) : (
           <div className="section-card sprint-current-board">
-            <SprintBoard slug={slug} tasks={boardTasks} allTasks={allTasks} currentUser={currentUser} taskAcl={taskAcl} taskPrefix={taskPrefix} hiddenStatuses={config?.hiddenStatuses} />
+            <SprintBoard slug={slug} tasks={boardTasks} currentUser={currentUser} taskAcl={taskAcl} taskPrefix={taskPrefix} hiddenStatuses={config?.hiddenStatuses} />
           </div>
         )}
         {editModal}
@@ -127,7 +127,7 @@ export default function SprintCurrent({ slug, sprints, config, today, velocity, 
         <div className="section-card epic-empty">This sprint has no stories yet.{canManage && <> <button className="btn-primary epic-btn-sm" onClick={() => onPlan(active)}>Plan stories</button></>}</div>
       ) : (
         <div className="section-card sprint-current-board">
-          <SprintBoard slug={slug} tasks={boardTasks} allTasks={allTasks} currentUser={currentUser} taskAcl={taskAcl} taskPrefix={taskPrefix} hiddenStatuses={config?.hiddenStatuses} />
+          <SprintBoard slug={slug} tasks={boardTasks} currentUser={currentUser} taskAcl={taskAcl} taskPrefix={taskPrefix} hiddenStatuses={config?.hiddenStatuses} />
         </div>
       )}
 

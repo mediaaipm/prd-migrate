@@ -5,6 +5,7 @@ const { recordTaskCreate } = require('../../../../../lib/task-history-store');
 const { requirePermission, requireProjectAccess } = require('../../../../../lib/require-permission');
 const { stripTasksMedia, stripTaskMedia, validateAttachments, AttachmentError } = require('../../../../../lib/task-media');
 const { sendJsonCached } = require('../../../../../lib/etag');
+const { hideOldClosed } = require('../../../../../lib/task-closed-filter');
 const { sanitizeAcceptance, stampAcceptance } = require('../../../../../lib/task-acceptance');
 const { allowCreateUnder } = require('../../../../../lib/task-nesting');
 const { requestedEpicIds, epicIdsOf } = require('../../../../../lib/epic-ids');
@@ -52,7 +53,17 @@ async function handler(req, res) {
         : merged;
       return sendJsonCached(req, res, slim);
     }
-    return sendJsonCached(req, res, stripTasksMedia(await listTasks(slug, v), slug, v));
+    // ?closedDays=N: stories closed (Done / Obsolete) more than N days ago are left out
+    // with their sub-tasks (lib/task-closed-filter.js) — the Tasks page default. The
+    // count goes in X-Hidden-Closed so the page can offer "Show all".
+    const all = stripTasksMedia(await listTasks(slug, v), slug, v);
+    const days = Number(req.query.closedDays);
+    if (days > 0) {
+      const { tasks: kept, hidden } = hideOldClosed(all, days);
+      res.setHeader('X-Hidden-Closed', String(hidden));
+      return sendJsonCached(req, res, kept);
+    }
+    return sendJsonCached(req, res, all);
   }
   if (req.method === 'POST') {
     if (!await requirePermission('task:create', slug)(req, res)) return;

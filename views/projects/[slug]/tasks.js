@@ -7,6 +7,7 @@ import PageHeader from '../../../components/PageHeader'
 import MoreMenu from '../../../components/MoreMenu'
 import SubmitButton from '../../../components/SubmitButton'
 import { apiFetch } from '../../../lib/api-fetch'
+import { hideOldClosed, CLOSED_DAYS } from '../../../lib/task-closed-filter'
 import { enqueue, onSync } from '../../../lib/submit-queue'
 import { useOptimistic } from '../../../lib/optimistic'
 import { reshapesTree } from '../../../lib/task-reconcile'
@@ -82,6 +83,13 @@ export default function TasksPage({ currentUser }) {
   const [showIdSettings, setShowIdSettings] = useState(false)
   const [idDraft, setIdDraft] = useState({ prefix: '', start: '1' })
   const [serverTasks, setServerTasks] = useState([])
+  // Stories closed more than CLOSED_DAYS ago are left out by default (server-side,
+  // ?closedDays=, lib/task-closed-filter.js); `hiddenClosed` is how many. "Show all"
+  // loads everything for this visit.
+  const [showAllClosed, setShowAllClosed] = useState(false)
+  const [hiddenClosed, setHiddenClosed] = useState(0)
+  const showAllRef = useRef(false)
+  useEffect(() => { showAllRef.current = showAllClosed }, [showAllClosed])
   const [loading, setLoading] = useState(true)
   const [versions, setVersions] = useState([])
   // The page opens on the project's latest version; ?version= switches. The old
@@ -130,17 +138,18 @@ export default function TasksPage({ currentUser }) {
     // reorder) keep the board mounted to avoid a whole-page flicker.
     if (!opts.background) setLoading(true)
     const seq = ++loadSeq.current
-    return apiFetch(apiBase)
-      .then(r => r.ok ? r.json() : null)
+    let hidden = 0
+    return apiFetch(showAllClosed ? apiBase : `${apiBase}?closedDays=${CLOSED_DAYS}`)
+      .then(r => { hidden = Number(r.headers.get('X-Hidden-Closed')) || 0; return r.ok ? r.json() : null })
       .then(data => {
         if (seq !== loadSeq.current) return // a newer fetch already answered
         // A failed GET means "unknown", not "empty" — keep what we have rather than
         // blanking the list.
-        if (Array.isArray(data)) setServerTasks(data)
+        if (Array.isArray(data)) { setServerTasks(data); setHiddenClosed(showAllClosed ? 0 : hidden) }
         setLoading(false)
       })
       .catch(() => { if (seq === loadSeq.current) setLoading(false) })
-  }, [apiBase])
+  }, [apiBase, showAllClosed])
 
   const refreshTasks = useCallback(() => loadTasks({ background: true }), [loadTasks])
 
@@ -180,7 +189,9 @@ export default function TasksPage({ currentUser }) {
     }
 
     if (method === 'PATCH' && Array.isArray(response)) {
-      settle(response)
+      // A reorder answers with the whole renumbered list — keep old closed stories
+      // out of it, as the GET does, unless "Show all" is on.
+      settle(showAllRef.current ? response : hideOldClosed(response).tasks)
       return
     }
     if (method === 'POST' && response && response.id) {
@@ -261,6 +272,12 @@ export default function TasksPage({ currentUser }) {
 
   // A shared ?task= link points at a row in the tree, which only the list view renders.
   useEffect(() => { if (focusTaskId) setViewMode('list') }, [focusTaskId])
+  // A link to a task that sits in the hidden old closed work: load everything.
+  useEffect(() => {
+    if (focusTaskId && !loading && hiddenClosed > 0 && !serverTasks.some(t => t.id === focusTaskId)) setShowAllClosed(true)
+  }, [focusTaskId, loading, hiddenClosed, serverTasks])
+  // Another version list starts with old closed work hidden again.
+  useEffect(() => { setShowAllClosed(false) }, [apiBase])
 
   async function handleExport(format) {
     setShowExportMenu(false)
@@ -421,6 +438,17 @@ export default function TasksPage({ currentUser }) {
           )}
           <div className="task-context-tools">
             {!loading && <StatusCounts tasks={tasks} />}
+            {!loading && hiddenClosed > 0 && (
+              <button type="button" className="btn-ghost task-closed-toggle" onClick={() => setShowAllClosed(true)}
+                title={`Stories closed more than ${CLOSED_DAYS} days ago are not loaded`}>
+                + {hiddenClosed} older closed {hiddenClosed === 1 ? 'story' : 'stories'} · Show all
+              </button>
+            )}
+            {!loading && showAllClosed && (
+              <button type="button" className="btn-ghost task-closed-toggle" onClick={() => setShowAllClosed(false)}>
+                Hide stories closed over {CLOSED_DAYS} days ago
+              </button>
+            )}
           </div>
         </div>
 

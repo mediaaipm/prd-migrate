@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useTaskSearch } from '../lib/use-task-search'
 import { isLeadUser, statusBlockedFor, subtaskDoneOpen } from '../lib/roles'
 import { hasPerm } from '../lib/client-permissions'
 import { assigneesUrl } from '../lib/config-cache'
@@ -42,7 +43,7 @@ function assigneeNames(task) {
 // Deliberately not KanbanBoard: that board owns column editing, filters, creation and
 // the full card modal, none of which belong inside a sprint banner. Moving a card is
 // the one mutation here; everything else is a click through to the task page.
-export default function SprintBoard({ slug, tasks, allTasks, currentUser, taskAcl, taskPrefix, hiddenStatuses }) {
+export default function SprintBoard({ slug, tasks, currentUser, taskAcl, taskPrefix, hiddenStatuses }) {
   const serverColumns = useColumns(slug)
   // A card parked in a status with no column (deleted, or set from another project's
   // layout) would otherwise be invisible — and invisible work in a sprint reads as
@@ -94,14 +95,19 @@ export default function SprintBoard({ slug, tasks, allTasks, currentUser, taskAc
 
   // Sprint membership.
   const byId = useMemo(() => new Map(tasks.map(t => [t.id, t])), [tasks])
-  // Everything the page can resolve: the project's task list plus the sprint's own
-  // copies (which win — they carry the version the card was hydrated from). A story
-  // pulled into a sprint without its parent still knows what it belongs to.
+  // Everything the board can resolve: the sprint's own tasks (its stories and their
+  // sub-tasks), plus — rarely — a parent that is not in the sprint, looked up by id on
+  // the server (lib/task-search.js) instead of downloading the project's whole list.
+  const missingParents = useMemo(() => {
+    const have = new Set(tasks.map(t => t.id))
+    return [...new Set(tasks.map(t => t.parentId).filter(id => id && !have.has(id)))].join(',')
+  }, [tasks])
+  const parents = useTaskSearch(slug, { ids: missingParents, assignee: 'all', limit: 200 }, { enabled: !!missingParents })
   const projectById = useMemo(() => {
-    const m = new Map((allTasks || []).map(t => [t.id, t]))
+    const m = new Map((parents.items || []).map(t => [t.id, t]))
     for (const t of tasks) m.set(t.id, t)
     return m
-  }, [allTasks, tasks])
+  }, [parents.items, tasks])
 
   // Direct children *in the sprint*, whatever column they sit in — that is what the
   // "n/m sub" chip counts.

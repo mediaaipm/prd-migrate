@@ -231,6 +231,7 @@ export default function Guide({ currentUser }) {
 
             <Section s={sec('board')} hidden={hidden}>
               <p>The Tasks page has three views — switch at the top right. The <em>All tasks</em> tab shows the project's <strong>latest version</strong>; the <em>Version</em> dropdown beside it switches to another version's list. New stories — from here, Backlog, <em>+ Add task</em> or the Claude connector — land in the latest version unless you have picked another version.</p>
+              <p>To keep the page fast, stories that were <strong>closed (Done or Obsolete) more than 30 days ago</strong> are not loaded, together with their sub-tasks. A button beside the status counts says how many are hidden — <em>Show all</em> loads them for that visit. A link to one of those tasks loads everything by itself.</p>
               <h3>Board</h3>
               <ul>
                 <li><strong>Only stories are cards.</strong> Drag a story to another column to change its status.</li>

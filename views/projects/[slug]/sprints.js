@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { accessUrl } from '../../../lib/config-cache'
 import { useRouter } from '../../../lib/router-compat'
 import Nav from '../../../components/Nav'
@@ -39,27 +39,16 @@ export default function ProjectSprints({ currentUser }) {
   const [taskAcl, setTaskAcl] = useState(null)
   const [taskPrefix, setTaskPrefix] = useState('')
   const [access, setAccess] = useState(null)
-  const [allTasks, setAllTasks] = useState([])
   const [creating, setCreating] = useState(false)
   const [showCadence, setShowCadence] = useState(false)
   const { sprints, config, velocity, today, canManage, canDeleteCompleted, loading, error, forbidden, reload } = useSprints(slug)
 
-  // The board resolves a card's story through the whole project, so it gets every
-  // version's tasks — not just the default list. Only the Current tab shows the board;
-  // the other tabs never download the list.
-  const loadTasks = useCallback(() => {
-    if (!slug || tab !== 'current') return Promise.resolve()
-    return apiFetch(`/api/projects/${slug}/tasks?allVersions=1`)
-      .then(r => (r.ok ? r.json() : null))
-      .then(data => { if (Array.isArray(data)) setAllTasks(data) })
-      .catch(() => {})
-  }, [slug, tab])
-  useEffect(() => { loadTasks() }, [loadTasks])
-
-  // A card moved or edited on the board changes sprint progress — refetch both.
+  // The sprint board works from the sprint's own tasks (its stories and their
+  // sub-tasks, from the sprint API) — no project-wide task list is downloaded.
+  // A card moved or edited on the board changes sprint progress — refetch the sprints.
   useEffect(() => onSync(item => {
-    if (item.optimistic?.entity === 'task') { loadTasks(); return reload() }
-  }), [loadTasks, reload])
+    if (item.optimistic?.entity === 'task') return reload()
+  }), [reload])
 
   useEffect(() => {
     if (!router.isReady || !slug) return
@@ -121,7 +110,6 @@ export default function ProjectSprints({ currentUser }) {
             today={today}
             velocity={velocity}
             canManage={canManage}
-            allTasks={allTasks}
             currentUser={scopedUser}
             taskAcl={taskAcl}
             taskPrefix={taskPrefix}

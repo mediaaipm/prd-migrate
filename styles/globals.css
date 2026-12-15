@@ -7718,3 +7718,6 @@ button.qa-card-name { background: none; border: none; padding: 0; text-align: le
 
 /* "Load more" under a server-paged list (lib/use-task-search.js) */
 .planner-more { display: block; width: 100%; margin: 8px 0 0; font-size: 13px; }
+
+/* Tasks page: old closed stories hidden by default (lib/task-closed-filter.js) */
+.task-closed-toggle { font-size: 12px; padding: 3px 10px; color: var(--muted); }
