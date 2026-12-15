@@ -10,6 +10,7 @@ import { ALL_PERMISSIONS, PERMISSION_LABELS } from '../lib/permissions'
 import PermissionGrid, { ProjectPicker } from '../components/PermissionGrid'
 import GroupsTab from '../components/GroupsTab'
 import HolidaysTab from '../components/HolidaysTab'
+import TaskStorageTab from '../components/TaskStorageTab'
 import UserAccessEditor from '../components/UserAccessEditor'
 import SubmitButton from '../components/SubmitButton'
 import { hasPerm } from '../lib/client-permissions'
@@ -18,6 +19,8 @@ import { enqueue, onSync } from '../lib/submit-queue'
 import { useOptimistic } from '../lib/optimistic'
 
 const ACTION_LABELS = {
+  task_storage_convert: 'Converted task storage',
+  task_storage_revert: 'Reverted task storage',
   login: 'Signed in',
   logout: 'Signed out',
   login_failed: 'Sign-in failed',
@@ -1123,6 +1126,7 @@ const TAB_META = {
   holidays: { label: 'Holidays', sub: 'Weekly offs and holidays — sprint working days skip them.' },
   snapshots: { label: 'Snapshots', sub: 'Backups of all data. Take one before a big change.' },
   audit: { label: 'Audit log', sub: 'Who changed what, newest first.' },
+  storage: { label: 'Task storage', sub: 'How task lists are stored in the database.' },
 }
 
 export default function AdminPage({ currentUser }) {
@@ -1131,7 +1135,7 @@ export default function AdminPage({ currentUser }) {
   // The holiday calendar is org-wide, so it is not gated on a project: a subadmin
   // holding holiday:manage gets the tab alongside every superadmin.
   const canHolidays = isSuperAdmin || hasPerm(currentUser, 'holiday:manage')
-  const tabs = ['users', ...(isSuperAdmin ? ['admins', 'groups'] : []), ...(canHolidays ? ['holidays'] : []), ...(currentUser?.isAdmin ? ['snapshots', 'audit'] : [])]
+  const tabs = ['users', ...(isSuperAdmin ? ['admins', 'groups'] : []), ...(canHolidays ? ['holidays'] : []), ...(currentUser?.isAdmin ? ['snapshots', 'audit'] : []), ...(isSuperAdmin ? ['storage'] : [])]
   // The tab lives in the URL (?tab=) so it survives a reload and can be linked.
   const tab = tabs.includes(router.query.tab) ? router.query.tab : 'users'
 
@@ -1166,6 +1170,7 @@ export default function AdminPage({ currentUser }) {
           {tab === 'holidays' && canHolidays && <HolidaysTab currentUser={currentUser} />}
           {tab === 'snapshots' && currentUser?.isAdmin && <Snapshots />}
           {tab === 'audit' && currentUser?.isAdmin && <AuditLog />}
+          {tab === 'storage' && isSuperAdmin && <TaskStorageTab />}
         </div>
       </main>
     </>

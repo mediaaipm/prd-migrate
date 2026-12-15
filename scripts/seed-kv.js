@@ -9,6 +9,13 @@ const fs = require('fs');
 const path = require('path');
 const { kv } = require('@vercel/kv');
 
+// A seeded list is written in the old one-value format; drop any per-task copy of it
+// (lib/task-store.js) first, or the app would keep reading that instead.
+async function clearTaskList(listKey) {
+  const s = listKey.slice('tasks:'.length);
+  await kv.del(`tasksseq:${s}`, `tasksh:${s}`, `tasksids:${s}`, `taskschg:${s}`, `tasksfrom:${s}`, `tasksrev:${listKey}`);
+}
+
 const DATA_DIR = path.join(__dirname, '..', 'prds');
 
 async function seed() {
@@ -65,6 +72,7 @@ async function seed() {
       for (const f of taskFiles) {
         const version = f.replace('-tasks.json', '');
         const tasks = JSON.parse(fs.readFileSync(path.join(versionsDir, f), 'utf8'));
+        await clearTaskList(`tasks:${slug}:${version}`);
         await kv.set(`tasks:${slug}:${version}`, tasks);
         console.log(`  tasks:${slug}:${version} (${tasks.length} tasks)`);
       }
@@ -74,6 +82,7 @@ async function seed() {
     const globalTasksPath = path.join(dir, 'tasks.json');
     if (fs.existsSync(globalTasksPath)) {
       const tasks = JSON.parse(fs.readFileSync(globalTasksPath, 'utf8'));
+      await clearTaskList(`tasks:${slug}:__root`);
       await kv.set(`tasks:${slug}:__root`, tasks);
       console.log(`  tasks:${slug}:__root (${tasks.length} tasks)`);
     }

@@ -69,6 +69,9 @@ async function scanKeys(pattern) {
   let totalMoved = 0, totalFreed = 0
 
   for (const key of keys) {
+    // A list converted to per-task storage (lib/task-store.js) keeps its old string only
+    // as a stale backup — never rewrite it. Converted lists hold no inline media anyway.
+    if (await kv.exists(`tasksseq:${key.slice('tasks:'.length)}`)) { console.log(`${key}: converted to per-task storage, skipped`); continue }
     const tasks = await kv.get(key)
     if (!Array.isArray(tasks)) { console.log(`${key}: not a task list, skipped`); continue }
 

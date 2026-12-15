@@ -1,0 +1,120 @@
+import { useState, useEffect } from 'react'
+import { apiFetch } from '../lib/api-fetch'
+import MoreMenu from './MoreMenu'
+
+// Admin → Task storage (super admin): moves task lists to per-task storage
+// (lib/task-storage-admin.js, API server/api/admin/task-storage.js) and back.
+// Convert = write the new format, read it back, compare with the old list; a mismatch
+// is undone automatically. The old list stays untouched as a backup.
+const FORMAT_LABEL = { hash: 'Per task', string: 'Old (one value)', empty: 'Empty' }
+const mb = b => (b >= 1048576 ? `${(b / 1048576).toFixed(2)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`)
+
+export default function TaskStorageTab() {
+  const [lists, setLists] = useState(null)
+  const [busy, setBusy] = useState('')
+  const [log, setLog] = useState([])
+  const [error, setError] = useState('')
+
+  async function load() {
+    setError('')
+    const res = await apiFetch('/api/admin/task-storage')
+    if (!res.ok) { setError('Could not load task storage.'); return }
+    setLists((await res.json()).lists)
+  }
+  useEffect(() => { load() }, [])
+
+  async function run(action, target, label) {
+    if (action === 'convert' && !confirm(`Convert ${label} to per-task storage? It is checked after writing and undone if anything differs.`)) return
+    if (action === 'revert' && !confirm(`Move ${label} back to the old format?`)) return
+    setBusy(`${action}:${target.key || target.slug}`)
+    try {
+      const res = await apiFetch('/api/admin/task-storage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, ...target }),
+      })
+      const d = await res.json().catch(() => ({}))
+      const at = new Date().toLocaleTimeString()
+      if (!res.ok) setLog(l => [{ at, action, key: label, ok: false, text: d.error || 'Failed' }, ...l])
+      else setLog(l => [...(d.results || []).map(r => ({
+        at, action, key: r.key, ok: r.ok,
+        text: r.ok
+          ? (r.already ? 'nothing to do' : `${r.tasks ?? 0} tasks${r.bytes ? ` · ${mb(r.bytes)}` : ''}${action === 'dry-run' ? ' · ready' : ' · done'}`)
+          : (r.problems || []).join('; '),
+      })), ...l])
+    } finally {
+      setBusy('')
+      load()
+    }
+  }
+
+  const projects = lists ? [...new Set(lists.map(l => l.slug))] : []
+
+  return (
+    <section className="section-card">
+      <div className="section-card-header">
+        <span>Task storage</span>
+        {lists && <span className="badge">{lists.filter(l => l.format === 'hash').length}/{lists.length} per task</span>}
+      </div>
+      <p className="ts-intro">
+        Per-task storage saves only the tasks that changed instead of the whole list, which cuts database bandwidth.
+        Try <em>Dry run</em> first. <em>Convert</em> writes the new format, reads it back and compares it with the old list — any difference is undone automatically. The old list is kept as a backup.
+      </p>
+      {error && <p className="ts-error">{error}</p>}
+      {!lists ? <p className="ts-intro">Loading…</p> : (
+        <div className="sa-table-scroll ts-table">
+          <table className="sa-table">
+            <thead><tr><th>Project</th><th>Version</th><th>Format</th><th className="sa-table-num">Old size</th><th className="sa-table-num">Tasks</th><th /></tr></thead>
+            <tbody>
+              {lists.map(l => {
+                const label = `${l.slug} ${l.version}`
+                const isBusy = busy.endsWith(`:${l.key}`) || busy.endsWith(`:${l.slug}`)
+                return (
+                  <tr key={l.key}>
+                    <td>{l.slug}</td>
+                    <td>{l.version}</td>
+                    <td><span className={`ts-chip ts-chip--${l.format}`}>{FORMAT_LABEL[l.format]}</span></td>
+                    <td className="sa-table-num">{l.oldBytes ? mb(l.oldBytes) : '—'}</td>
+                    <td className="sa-table-num">{l.tasks ?? '—'}</td>
+                    <td className="ts-actions">
+                      {l.format !== 'hash' && (
+                        <button type="button" className="btn-ghost ts-btn" disabled={!!busy} onClick={() => run('convert', { key: l.key }, label)}>
+                          {isBusy ? 'Working…' : 'Convert'}
+                        </button>
+                      )}
+                      <MoreMenu items={[
+                        { label: 'Dry run', onClick: () => run('dry-run', { key: l.key }, label), hidden: l.format === 'hash' || !!busy },
+                        { label: 'Move back to old format', onClick: () => run('revert', { key: l.key }, label), hidden: l.format !== 'hash' || !!busy, danger: true },
+                      ]} />
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {projects.length > 0 && (
+        <div className="ts-bulk">
+          <span>Whole project:</span>
+          {projects.map(s => (
+            <span key={s} className="ts-bulk-item">
+              <strong>{s}</strong>
+              <button type="button" className="btn-ghost ts-btn" disabled={!!busy} onClick={() => run('dry-run', { slug: s }, s)}>Dry run</button>
+              <button type="button" className="btn-ghost ts-btn" disabled={!!busy} onClick={() => run('convert', { slug: s }, `every list of ${s}`)}>Convert all</button>
+            </span>
+          ))}
+        </div>
+      )}
+      {log.length > 0 && (
+        <ul className="ts-log">
+          {log.map((r, i) => (
+            <li key={i} className={r.ok ? '' : 'ts-log--bad'}>
+              <span className="ts-log-at">{r.at}</span> {r.action} <code>{r.key}</code> — {r.text}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
