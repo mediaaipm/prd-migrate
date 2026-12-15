@@ -312,6 +312,7 @@ export default function Guide({ currentUser }) {
                 <li>The bell shows when you are assigned, mentioned, or a task you are on changes or is running late. Click one to jump to the task.</li>
                 <li>Changes show on screen immediately and save in the background. The sync indicator tells you if anything is still saving — wait for it before closing the tab or signing out.</li>
                 <li>If you are offline or the server is busy, your changes wait and send themselves when it is back.</li>
+                <li>You stay signed in while you use the app; after <strong>7 days without using it</strong> you are signed out and sign in again. Changing your password signs out your other sessions straight away.</li>
               </ul>
             </Section>
 

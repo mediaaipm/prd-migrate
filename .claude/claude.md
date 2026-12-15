@@ -44,7 +44,7 @@ Visibility perms (`project:view`, `version:view`, `proposal:view`, `task:view`, 
 | Path | Purpose |
 |------|---------|
 | `lib/prd-store.js` | All Redis CRUD — single source of truth |
-| `lib/session.js` | Signed session cookie — **the only** source of request identity |
+| `lib/session.js` | Signed session cookie — **the only** source of request identity. **Sliding 7-day session**: `SESSION_TTL_MS` = 7 days of inactivity; the route adapter calls `renewSessionCookie()` after each API handler — re-issued at most hourly (`RENEW_AFTER_MS`), only for a session `session-live` accepted, never when the handler set/cleared the cookie (login, logout) |
 | `lib/session-live.js` | Re-checks the cookie against `user:{name}` once per API request (run by the route adapter): role read live from Redis, deleted accounts and password changes (`sessV`) revoke sessions, built-in admin tied to the env secret |
 | `lib/password.js` | scrypt hash/verify (accepts legacy plaintext, flags for re-hash) |
 | `lib/login-rate-limit.js` | Per-username + per-IP login throttle |
