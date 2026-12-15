@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { isRetired } from '../../../lib/obsolete'
 import { useRouter } from '../../../lib/router-compat'
 import Link from 'next/link'
 import { useTaskPeek, peekClick } from '../../../components/TaskPeekModal'
 import Nav from '../../../components/Nav'
 import PageHeader from '../../../components/PageHeader'
 import { apiFetch } from '../../../lib/api-fetch'
+import { useTaskSearch } from '../../../lib/use-task-search'
 import {
   useEpics, createEpic, updateEpic, deleteEpic, fetchEpic, addStoryEpic, removeStoryEpic, epicIdsOf,
   EPIC_STATUSES, EPIC_STATUS, EPIC_COLORS, epicMap, pct,
@@ -127,31 +127,25 @@ function EpicFormModal({ initial, onSave, onDelete, onClose, canDelete }) {
 // --- Link stories picker -------------------------------------------------------------
 
 function LinkStoriesPanel({ slug, epic, epicsById, onDone, onCancel }) {
-  const [stories, setStories] = useState(null)
   const [query, setQuery] = useState('')
+  const [chosenRows, setChosenRows] = useState(() => new Map()) // id → row, kept across searches
   const [picked, setPicked] = useState(() => new Set())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  useEffect(() => {
-    apiFetch(`/api/projects/${slug}/tasks?allVersions=1&fields=picker`)
-      .then(r => (r.ok ? r.json() : []))
-      .then(list => setStories((Array.isArray(list) ? list : []).filter(t => !t.parentId && !isRetired(t) && !epicIdsOf(t).includes(epic.id))))
-      .catch(() => setStories([]))
-  }, [slug, epic.id])
+  // Stories not in this epic yet (not obsolete), searched on the server (lib/task-search.js).
+  const found = useTaskSearch(slug, { kind: 'story', assignee: 'all', notStatus: 'obsolete', notEpic: epic.id, limit: 100, q: query.trim(), qmode: 'phrase' }, { debounceMs: 200 })
+  const stories = found.items
+  const shown = stories || []
 
-  const shown = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return (stories || []).filter(s => !q || `${s.number} ${s.title}`.toLowerCase().includes(q))
-  }, [stories, query])
-
-  function toggle(id) {
-    setPicked(p => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n })
+  function toggle(s) {
+    setPicked(p => { const n = new Set(p); n.has(s.id) ? n.delete(s.id) : n.add(s.id); return n })
+    setChosenRows(m => { const n = new Map(m); n.has(s.id) ? n.delete(s.id) : n.set(s.id, s); return n })
   }
 
   async function link() {
     setBusy(true); setError('')
-    const chosen = (stories || []).filter(s => picked.has(s.id))
+    const chosen = [...chosenRows.values()].filter(s => picked.has(s.id))
     const failed = []
     for (const s of chosen) {
       try { await addStoryEpic(slug, s, epic.id) } catch (e) { failed.push(`${s.title}: ${e.message}`) }
@@ -169,13 +163,13 @@ function LinkStoriesPanel({ slug, epic, epicsById, onDone, onCancel }) {
       {error && <div className="kanban-col-error epic-pre">{error}</div>}
       <div className="epic-link-list">
         {stories === null && <div className="epic-muted">Loading stories…</div>}
-        {stories && shown.length === 0 && <div className="epic-muted">No stories to link.</div>}
+        {stories && shown.length === 0 && <div className="epic-muted">{query ? 'No story matches.' : 'No stories to link.'}</div>}
         {shown.map(s => {
           // A story may be in several epics: linking adds this one, the others stay.
           const others = epicIdsOf(s).map(id => epicsById[id]).filter(Boolean)
           return (
             <label key={`${s.version || ''}:${s.id}`} className="epic-link-row">
-              <input type="checkbox" checked={picked.has(s.id)} onChange={() => toggle(s.id)} />
+              <input type="checkbox" checked={picked.has(s.id)} onChange={() => toggle(s)} />
               <span className="task-number">{s.number}</span>
               <span className="epic-link-title">{s.title}</span>
               {s.version && <span className="epic-version">v{s.version}</span>}
@@ -184,6 +178,7 @@ function LinkStoriesPanel({ slug, epic, epicsById, onDone, onCancel }) {
             </label>
           )
         })}
+        {found.hasMore && <button type="button" className="btn-ghost planner-more" onClick={found.loadMore} disabled={found.loading}>{found.loading ? 'Loading…' : `Load more (${found.total - shown.length} left)`}</button>}
       </div>
       <div className="epic-form-actions">
         <span className="epic-muted">{picked.size} selected</span>

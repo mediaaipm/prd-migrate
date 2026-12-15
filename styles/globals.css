@@ -7715,3 +7715,6 @@ button.qa-card-name { background: none; border: none; padding: 0; text-align: le
 .ts-clean-row strong { color: var(--text); font-weight: 600; }
 .ts-flush { padding: 4px 0 0; }
 .ts-danger { color: var(--tint-red-fg); }
+
+/* "Load more" under a server-paged list (lib/use-task-search.js) */
+.planner-more { display: block; width: 100%; margin: 8px 0 0; font-size: 13px; }

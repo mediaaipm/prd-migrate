@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { isRetired } from '../lib/obsolete'
+import { useTaskSearch } from '../lib/use-task-search'
 import TaskForm, { blankForm } from './TaskForm'
 import { apiFetch } from '../lib/api-fetch'
 import { assigneesUrl, accessUrl } from '../lib/config-cache'
@@ -30,8 +30,8 @@ export default function AddTaskModal({ currentUser, defaultProject = '', onClose
   const [slug, setSlug] = useState('')
   const [versions, setVersions] = useState([])
   const [version, setVersion] = useState('')
-  const [tasks, setTasks] = useState(null)
   const [under, setUnder] = useState('')
+  const [picked, setPicked] = useState(null) // the chosen story's row (results change as you type)
   const [storyQuery, setStoryQuery] = useState('')
   const [access, setAccess] = useState(null)
   const [labels, setLabels] = useState([])
@@ -68,13 +68,13 @@ export default function AddTaskModal({ currentUser, defaultProject = '', onClose
     apiFetch(`/api/projects/${slug}/labels`).then(r => (r.ok ? r.json() : [])).then(l => setLabels(Array.isArray(l) ? l : [])).catch(() => {})
   }, [slug, projects])
 
-  // Every list's stories (slim picker rows, stories only, each stamped with its
-  // version), so a dev finds their story without knowing which version tab it lives on.
-  useEffect(() => {
-    setTasks(null); setUnder('')
-    if (!slug) return
-    apiFetch(`/api/projects/${slug}/tasks?allVersions=1&fields=picker&roots=1`).then(r => (r.ok ? r.json() : [])).then(l => setTasks(Array.isArray(l) ? l : [])).catch(() => setTasks([]))
-  }, [slug])
+  // Open stories from every version list, searched on the server (lib/task-search.js):
+  // only the first SHOW matches come back — newest version first, newest story first.
+  // Every word must match somewhere: ID (ENG-1390 / 1390), tree number, title, version.
+  const SHOW = 50
+  useEffect(() => { setUnder(''); setPicked(null) }, [slug])
+  const search = useTaskSearch(slug, { kind: 'story', open: '1', assignee: 'all', sort: 'newest', limit: SHOW, q: storyQuery.trim() }, { debounceMs: 200 })
+  const tasks = search.items
 
   const scoped = useMemo(() => scopeUserToProject(currentUser, access), [currentUser, access])
   const canCreate = !!access && hasPerm(scoped, 'task:create')
@@ -84,28 +84,14 @@ export default function AddTaskModal({ currentUser, defaultProject = '', onClose
   // What a story is called on the board: ENG-1390, else #1390, else its tree number.
   const storyId = useCallback(t => (t.seq != null ? (prefix ? `${prefix}-${t.seq}` : `#${t.seq}`) : (t.number ? `#${t.number}` : '')), [prefix])
 
-  // Open stories, newest version first, newest story first within it.
-  const allStories = useMemo(() => (tasks || [])
-    .filter(t => !t.parentId && !isRetired(t) && t.status !== 'done')
-    .sort((a, b) => String(b.version || '').localeCompare(String(a.version || ''), undefined, { numeric: true })
-      || (Number(b.seq) || 0) - (Number(a.seq) || 0)), [tasks])
-
-  // Every word must match somewhere: ID (ENG-1390 / 1390), tree number, title, version.
-  const stories = useMemo(() => {
-    const words = storyQuery.trim().toLowerCase().split(/\s+/).filter(Boolean)
-    if (!words.length) return allStories
-    return allStories.filter(t => {
-      const hay = `${storyId(t)} ${t.seq ?? ''} ${t.number || ''} ${t.title || ''} v${t.version || ''}`.toLowerCase()
-      return words.every(w => hay.includes(w))
-    })
-  }, [allStories, storyQuery, storyId])
-  const SHOW = 50
+  const stories = tasks || []
   const [hi, setHi] = useState(0) // highlighted result, for the arrow keys
   useEffect(() => { setHi(0) }, [storyQuery, slug])
   useEffect(() => { document.querySelector('.addtask-result.is-hi')?.scrollIntoView({ block: 'nearest' }) }, [hi])
 
   const key = t => `${t.version || ''}:${t.id}`
-  const parent = under && under !== NEW_STORY ? (tasks || []).find(t => key(t) === under) : null
+  const parent = under && under !== NEW_STORY ? picked : null
+  const choose = t => { setPicked(t); setUnder(key(t)) }
   // A sub-task goes into its story's list; a new story into the list picked below.
   const target = parent ? (parent.version || '') : version
   const ready = slug && canCreate && (under === NEW_STORY ? canStory : !!parent)
@@ -172,7 +158,7 @@ export default function AddTaskModal({ currentUser, defaultProject = '', onClose
                       ? <>{storyId(parent) && <span className="my-id">{storyId(parent)}</span>}{parent.title}{parent.version && <span className="addtask-ver">v{parent.version}</span>}</>
                       : <strong>New story (no parent)</strong>}
                   </span>
-                  <button type="button" className="btn-ghost" onClick={() => setUnder('')}>Change</button>
+                  <button type="button" className="btn-ghost" onClick={() => { setUnder(''); setPicked(null) }}>Change</button>
                 </div>
               ) : (
                 <div className="addtask-search">
@@ -187,7 +173,7 @@ export default function AddTaskModal({ currentUser, defaultProject = '', onClose
                       const n = Math.min(stories.length, SHOW)
                       if (e.key === 'ArrowDown') { e.preventDefault(); setHi(i => Math.min(i + 1, n - 1)) }
                       else if (e.key === 'ArrowUp') { e.preventDefault(); setHi(i => Math.max(i - 1, 0)) }
-                      else if (e.key === 'Enter' && n) { e.preventDefault(); setUnder(key(stories[hi])) }
+                      else if (e.key === 'Enter' && n) { e.preventDefault(); choose(stories[hi]) }
                     }}
                     aria-label="Search stories"
                   />
@@ -204,7 +190,7 @@ export default function AddTaskModal({ currentUser, defaultProject = '', onClose
                             aria-selected={i === hi}
                             className={`addtask-result${i === hi ? ' is-hi' : ''}`}
                             onMouseEnter={() => setHi(i)}
-                            onClick={() => setUnder(key(t))}
+                            onClick={() => choose(t)}
                           >
                             {storyId(t) && <span className="my-id">{storyId(t)}</span>}
                             <span className="addtask-result-title">{t.title}</span>
@@ -215,7 +201,7 @@ export default function AddTaskModal({ currentUser, defaultProject = '', onClose
                       {!stories.length && <li className="addtask-empty">{storyQuery ? 'No open story matches.' : 'This project has no open stories yet.'}</li>}
                     </ul>
                   )}
-                  {stories.length > SHOW && <small className="addtask-note">Showing {SHOW} of {stories.length} — keep typing to narrow it down.</small>}
+                  {search.total > SHOW && <small className="addtask-note">Showing {SHOW} of {search.total} — keep typing to narrow it down.</small>}
                 </div>
               )}
               {!canStory && <small className="addtask-note">You add sub-tasks to a story — stories are added by team leads, managers and admins.</small>}

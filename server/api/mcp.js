@@ -18,6 +18,7 @@ const SERVER_INFO = { name: 'task-manager', title: 'Task Manager', version: '1.0
 const INSTRUCTIONS = [
   'Task manager: projects → stories (root tasks) → sub-tasks; sprints plan stories; epics group stories; QA reviews stories.',
   'Start with list_projects. Name tasks by key (e.g. ENG-123) or id. Use get_project for the status keys a project\'s board uses.',
+  'search_tasks defaults by role — own tasks (Dev / Designer / QA), self + team (leads, managers), everyone (admins); `scope` in the reply says which. assignee "all" = everyone, "me" = only this account, or a name. When othersMatching > 0, say so and offer to search everyone.',
   'Tasks live in PRD versions. The latest version (latestVersion) is the default list: new stories go there unless a version is named; move_story_version moves a story and its sub-tasks to another version.',
   'You act as the signed-in person with their permissions: a refusal ("Not allowed: …") is the app\'s rule — report it, do not work around it.',
   'Adding a story needs the "Add user stories" right in that project (by default leads and QA; an admin can grant it per project and per person) — get_project.yourRights says what this account may do there; without it, add sub-tasks only. Devs usually cannot move a story to Done or Rework — that is a QA verdict.',

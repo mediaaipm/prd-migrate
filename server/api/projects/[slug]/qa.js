@@ -5,11 +5,15 @@ const { getSessionUser } = require('../../../../lib/session')
 const { isLeadUser } = require('../../../../lib/roles')
 const { qaQueue, qaVerdict, notifyVerdict, QaError } = require('../../../../lib/qa-store')
 const { resolveTaskVersion } = require('../../../../lib/task-move-version')
+const { filterQueue } = require('../../../../lib/qa-filter')
 
 // The QA board (lib/qa-store.js).
 //   GET   stories waiting for QA, passed on dev (still in review), sent back for rework,
 //         passed in the last 14 days.
 //         Anyone who can see the project's tasks.
+//         ?tab=review|devPassed|rework|passed (+ q, person, sort, limit, cursor) → one
+//         filtered page of that tab, plus counts / people (lib/qa-filter.js). Without
+//         `tab`: all four lists (MCP qa_queue).
 //   POST  { taskId, version, verdict: 'pass'|'dev-pass'|'rework', note, allowUnmet }
 //         needs qa:review. Pass → Done; dev-pass → stays in review, flagged as passed
 //         on the dev environment; rework → Rework on the current sprint.
@@ -20,6 +24,7 @@ export default async function handler(req, res) {
   if (req.method === 'GET') {
     if (!await requirePermission('task:view', slug)(req, res)) return
     const [queue, canReview] = await Promise.all([qaQueue(slug), hasPermission(req, 'qa:review', slug)])
+    if (req.query.tab) return res.status(200).json({ ...filterQueue(queue, req.query), canReview })
     return res.status(200).json({ ...queue, canReview })
   }
 

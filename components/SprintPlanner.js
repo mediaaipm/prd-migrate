@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { isRetired } from '../lib/obsolete'
-import { apiFetch } from '../lib/api-fetch'
+import { useTaskSearch } from '../lib/use-task-search'
 import { useEpics, epicMap, epicIdsOf } from '../lib/epics'
 import { useColumns } from '../lib/kanban-columns'
 import Link from 'next/link'
@@ -14,13 +13,10 @@ import { SprintFormModal } from './SprintModals'
 // whole subtree's. A story already in another open sprint is not offered; one carried
 // over keeps its ↻ count so slipping work is visible while planning.
 
-const PRIORITY_RANK = { critical: 0, high: 1, medium: 2, low: 3 }
-
 export default function SprintPlanner({ slug, sprints, velocity, canManage, initialSprintId, onCreateSprint, onChanged }) {
   const open = useMemo(() => sprints.filter(s => s.status !== 'completed'), [sprints])
   const [sprintId, setSprintId] = useState(initialSprintId || '')
   const [editing, setEditing] = useState(false)
-  const [tasks, setTasks] = useState(null)
   const [query, setQuery] = useState('')
   const [epicFilter, setEpicFilter] = useState('')
   const [onlyBacklog, setOnlyBacklog] = useState(false)
@@ -45,13 +41,23 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, init
     setSprintId((planned[0] || open[0])?.id || '')
   }, [open, sprintId])
 
-  const loadTasks = useCallback(() => {
-    return apiFetch(`/api/projects/${slug}/tasks?allVersions=1&fields=picker`)
-      .then(r => (r.ok ? r.json() : []))
-      .then(list => setTasks(Array.isArray(list) ? list.filter(t => !isRetired(t)) : []))
-      .catch(() => setTasks([]))
-  }, [slug])
-  useEffect(() => { loadTasks() }, [loadTasks, sprints])
+  // Unplanned stories, filtered, sorted and paged on the server (lib/task-search.js):
+  // not done / obsolete, not already in a planned or active sprint; most carried-over
+  // first, then priority. Points are each story's whole subtree (`subtreePoints`).
+  const avail = useTaskSearch(slug, {
+    kind: 'story', assignee: 'all', notStatus: 'done,obsolete', notInOpenSprint: '1', sort: 'planning', limit: 200,
+    q: query.trim(), qmode: 'phrase', epic: epicFilter, status: onlyBacklog ? 'backlog' : '',
+  }, { debounceMs: 200 })
+  const tasks = avail.items
+  const sprint = open.find(s => s.id === sprintId) || null
+  // The chosen sprint's stories, for their subtree points.
+  const plannedIds = (sprint?.storyIds || []).join(',')
+  const plannedRows = useTaskSearch(slug, { ids: plannedIds, assignee: 'all', limit: 200 }, { enabled: !!plannedIds })
+  const { reload: reloadAvail } = avail
+  const { reload: reloadPlanned } = plannedRows
+  const loadTasks = useCallback(() => { reloadAvail(); if (plannedIds) reloadPlanned() }, [reloadAvail, reloadPlanned, plannedIds])
+  // Sprint membership changed (add / remove / another tab): what is unplanned changed too.
+  useEffect(() => { loadTasks() }, [sprints]) // eslint-disable-line react-hooks/exhaustive-deps
   // A story opens as a card in place (status, details, sub-tasks, acceptance) —
   // planning stays where it was. Edits there refresh both lists.
   const [peek, openTask] = useTaskPeek(useCallback(() => { loadTasks(); onChanged?.() }, [loadTasks, onChanged]))
@@ -66,37 +72,13 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, init
     </Link>
   )
 
-  // Subtree points per story, within the story's own version list.
+  // Subtree points per story id, from whichever server rows we hold.
   const subtreePoints = useMemo(() => {
     const out = {}
-    const byId = {}
-    for (const t of tasks || []) byId[t.id] = t
-    for (const t of tasks || []) {
-      let cur = t
-      const seen = new Set()
-      while (cur && cur.parentId && !seen.has(cur.id)) { seen.add(cur.id); cur = byId[cur.parentId] }
-      if (cur && !cur.parentId) out[cur.id] = (out[cur.id] || 0) + pointsOf(t)
-    }
+    for (const t of [...(tasks || []), ...(plannedRows.items || [])]) if (t.subtreePoints != null) out[t.id] = t.subtreePoints
     return out
-  }, [tasks])
-
-  const sprint = open.find(s => s.id === sprintId) || null
-  const inOpenSprint = useMemo(() => {
-    const m = {}
-    for (const s of open) for (const id of s.storyIds || []) m[id] = s
-    return m
-  }, [open])
-
-  const available = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return (tasks || [])
-      .filter(t => !t.parentId && t.status !== 'done' && !inOpenSprint[t.id])
-      .filter(t => !onlyBacklog || t.status === 'backlog')
-      .filter(t => !q || `${t.number} ${t.title}`.toLowerCase().includes(q))
-      .filter(t => !epicFilter || (epicFilter === '__none' ? !epicIdsOf(t).length : epicIdsOf(t).includes(epicFilter)))
-      .sort((a, b) => (Number(b.carryOver) || 0) - (Number(a.carryOver) || 0)
-        || (PRIORITY_RANK[a.priority] ?? 2) - (PRIORITY_RANK[b.priority] ?? 2))
-  }, [tasks, inOpenSprint, query, epicFilter, onlyBacklog])
+  }, [tasks, plannedRows.items])
+  const available = tasks || []
 
   const planned = sprint ? (sprint.stories || []) : []
   const plannedPoints = planned.reduce((n, s) => n + (subtreePoints[s.id] || pointsOf(s)), 0)
@@ -140,7 +122,7 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, init
       <div className="planner-col section-card">
         <div className="planner-head">
           <strong>Unplanned stories</strong>
-          <span className="epic-muted">{available.length}</span>
+          <span className="epic-muted">{avail.total}</span>
         </div>
         <div className="planner-filters">
           <input className="form-input" placeholder="Search…" value={query} onChange={e => setQuery(e.target.value)} />
@@ -155,7 +137,7 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, init
         </div>
         <div className="planner-list">
           {tasks === null && <div className="epic-muted">Loading stories…</div>}
-          {tasks && available.length === 0 && <div className="epic-muted">Nothing left to plan.</div>}
+          {tasks && available.length === 0 && <div className="epic-muted">{query || epicFilter || onlyBacklog ? 'No story matches.' : 'Nothing left to plan.'}</div>}
           {available.map(t => {
             const storyEpics = epicIdsOf(t).map(id => epicsById[id]).filter(Boolean)
             return (
@@ -171,6 +153,7 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, init
               </label>
             )
           })}
+          {avail.hasMore && <button type="button" className="btn-ghost planner-more" onClick={avail.loadMore} disabled={avail.loading}>{avail.loading ? 'Loading…' : `Load more (${avail.total - available.length} left)`}</button>}
         </div>
         {canManage && (
           <div className="planner-foot">

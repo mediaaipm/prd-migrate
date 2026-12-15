@@ -5,6 +5,7 @@ import Nav from '../../../components/Nav'
 import PersonLink from '../../../components/PersonLink'
 import PageHeader from '../../../components/PageHeader'
 import { apiFetch } from '../../../lib/api-fetch'
+import { QA_SORTS } from '../../../lib/qa-filter'
 import { onSync } from '../../../lib/submit-queue'
 import { USER_STORY_PARTS } from '../../../lib/user-story'
 import { subtaskStatusDisplay } from '../../../lib/subtask-status'
@@ -28,45 +29,9 @@ const TABS = [
   { key: 'passed', label: 'Passed' },
 ]
 
-// Sort options for every tab (`?sort=`). "Default" is each tab's own order: Waiting
-// oldest hand-over first, Dev passed oldest dev pass first, Sent back / Passed newest
-// verdict first. "When" means the moment that tab is about (whenOf).
-const SORTS = [
-  { key: '', label: 'Default order' },
-  { key: 'oldest', label: 'Oldest first' },
-  { key: 'newest', label: 'Newest first' },
-  { key: 'priority', label: 'Priority (high first)' },
-  { key: 'points', label: 'Points (high first)' },
-  { key: 'rounds', label: 'Most rounds' },
-  { key: 'sprint', label: 'Sprint' },
-  { key: 'assignee', label: 'Assignee A–Z' },
-  { key: 'title', label: 'Title A–Z' },
-]
-const PAGE = 50 // cards rendered per page; *Show more* adds the next
-const PRIORITY_RANK = { critical: 0, high: 1, medium: 2, low: 3 }
-
-function whenOf(item, tab) {
-  const at = tab === 'review' ? (item.qa?.submittedAt || item.updatedAt)
-    : tab === 'devPassed' ? item.qa?.devPass?.at
-      : item.qa?.at
-  return Date.parse(at || 0) || 0
-}
-
-function sortItems(list, sort, tab) {
-  if (!sort) return list
-  const byTitle = (a, b) => (a.title || '').localeCompare(b.title || '')
-  const cmp = {
-    oldest: (a, b) => whenOf(a, tab) - whenOf(b, tab),
-    newest: (a, b) => whenOf(b, tab) - whenOf(a, tab),
-    priority: (a, b) => (PRIORITY_RANK[a.priority] ?? 2) - (PRIORITY_RANK[b.priority] ?? 2) || whenOf(a, tab) - whenOf(b, tab),
-    points: (a, b) => (b.points ?? -1) - (a.points ?? -1) || byTitle(a, b),
-    rounds: (a, b) => (Number(b.qa?.rounds) || 0) - (Number(a.qa?.rounds) || 0) || whenOf(a, tab) - whenOf(b, tab),
-    sprint: (a, b) => (a.sprint ? 0 : 1) - (b.sprint ? 0 : 1) || (a.sprint?.name || '').localeCompare(b.sprint?.name || '', undefined, { numeric: true }) || whenOf(a, tab) - whenOf(b, tab),
-    assignee: (a, b) => (a.assignees.length ? 0 : 1) - (b.assignees.length ? 0 : 1) || (a.assignees[0] || '').localeCompare(b.assignees[0] || '') || byTitle(a, b),
-    title: byTitle,
-  }[sort]
-  return cmp ? [...list].sort(cmp) : list
-}
+// Sort options (`?sort=`) — the sorting itself runs on the server (lib/qa-filter.js).
+const SORTS = QA_SORTS
+const PAGE = 50 // cards per page; *Show more* fetches the next page
 
 function ago(iso) {
   const t = Date.parse(iso || '')
@@ -421,19 +386,31 @@ export default function ProjectQa({ currentUser }) {
   const [query, setQuery] = useState('')
   const [person, setPerson] = useState('')
   const [flash, setFlash] = useState('')
-  const [limit, setLimit] = useState(PAGE)
-
-  const load = useCallback(() => {
-    if (!slug) return Promise.resolve()
-    return apiFetch(`/api/projects/${slug}/qa`)
-      .then(async r => {
-        if (r.status === 403) { setForbidden(true); return }
-        if (!r.ok) { setError((await r.json().catch(() => ({}))).error || 'Could not load the QA board.'); return }
-        setError(''); setData(await r.json())
-      })
-      .catch(() => setError('Could not load the QA board.'))
-  }, [slug])
-  useEffect(() => { load() }, [load])
+  // Search, person filter, sort and paging run on the server (lib/qa-filter.js): each
+  // request returns one page of the current tab, plus counts and the people list.
+  // Only the newest request may set data (typing fires several).
+  const seqRef = useRef(0)
+  const fetchPage = useCallback(async (cursor) => {
+    if (!slug) return
+    const mine = ++seqRef.current
+    const params = new URLSearchParams({ tab, limit: String(PAGE) })
+    if (query.trim()) params.set('q', query.trim())
+    if (person) params.set('person', person)
+    if (sort) params.set('sort', sort)
+    if (cursor) params.set('cursor', cursor)
+    try {
+      const r = await apiFetch(`/api/projects/${slug}/qa?${params}`)
+      if (mine !== seqRef.current) return
+      if (r.status === 403) { setForbidden(true); return }
+      if (!r.ok) { setError((await r.json().catch(() => ({}))).error || 'Could not load the QA board.'); return }
+      const d = await r.json()
+      if (mine !== seqRef.current) return
+      setError('')
+      setData(prev => (cursor && prev ? { ...d, items: [...prev.items, ...d.items] } : d))
+    } catch { if (mine === seqRef.current) setError('Could not load the QA board.') }
+  }, [slug, tab, query, person, sort])
+  const load = useCallback(() => fetchPage(null), [fetchPage])
+  useEffect(() => { const t = setTimeout(load, query ? 250 : 0); return () => clearTimeout(t) }, [load]) // eslint-disable-line react-hooks/exhaustive-deps
   // A card moved anywhere else (board, list, sprint) can enter or leave review.
   useEffect(() => onSync(item => { if (item.optimistic?.entity === 'task') load() }), [load])
 
@@ -467,20 +444,10 @@ export default function ProjectQa({ currentUser }) {
     }
   }
 
-  const list = (data && data[tab]) || []
-  const people = useMemo(() => {
-    const s = new Set()
-    for (const k of ['review', 'devPassed', 'rework', 'passed']) for (const i of (data?.[k] || [])) i.assignees.forEach(a => s.add(a))
-    return [...s].sort()
-  }, [data])
+  const tabCount = data?.counts?.[tab] || 0 // the whole tab, before search / person filter
+  const people = data?.people || []
   useEffect(() => { if (person && data && !people.includes(person)) setPerson('') }, [people, person, data])
-  const shown = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return sortItems(list.filter(i => (!person || i.assignees.includes(person))
-      && (!q || i.title.toLowerCase().includes(q) || String(i.seq ?? '').includes(q) || (i.description || '').toLowerCase().includes(q)
-        || (i.story?.title || '').toLowerCase().includes(q))), sort, tab)
-  }, [list, query, person, sort, tab])
-  useEffect(() => { setLimit(PAGE) }, [tab, query, person, sort])
+  const shown = data?.tab === tab ? data.items : []
 
   return (
     <>
@@ -495,7 +462,7 @@ export default function ProjectQa({ currentUser }) {
           {TABS.map(t => (
             <button key={t.key} role="tab" aria-selected={tab === t.key} className={`epic-filter${tab === t.key ? ' is-on' : ''}`} onClick={() => go(t.key)}>
               {t.label}
-              {data && <span className="epic-filter-count">{(data[t.key] || []).length}</span>}
+              {data?.counts && <span className="epic-filter-count">{data.counts[t.key] || 0}</span>}
             </button>
           ))}
         </div>
@@ -519,7 +486,7 @@ export default function ProjectQa({ currentUser }) {
 
         {data && (
           <>
-            {(list.length > 0) && (
+            {(tabCount > 0) && (
               <div className="qa-toolbar">
                 <input className="form-input" placeholder="Search stories…" value={query} onChange={e => setQuery(e.target.value)} />
                 {people.length > 0 && (
@@ -538,7 +505,7 @@ export default function ProjectQa({ currentUser }) {
             )}
             {shown.length === 0 ? (
               <div className="section-card epic-empty">
-                {list.length
+                {tabCount
                   ? 'Nothing matches that filter.'
                   : tab === 'review' ? 'Nothing is waiting for QA. A story shows up here when it is moved to QA Review.'
                     : tab === 'devPassed' ? 'Nothing has passed on the dev environment yet. Dev pass a story under Waiting for QA and it moves here.'
@@ -547,7 +514,7 @@ export default function ProjectQa({ currentUser }) {
               </div>
             ) : (
               <div className="qa-list">
-                {shown.slice(0, limit).map(item => (
+                {shown.map(item => (
                   <QaCard
                     key={`${item.version || ''}:${item.id}`}
                     item={item}
@@ -560,8 +527,8 @@ export default function ProjectQa({ currentUser }) {
                     onChanged={load}
                   />
                 ))}
-                {shown.length > limit && (
-                  <button className="btn-ghost" onClick={() => setLimit(l => l + PAGE)}>Show more ({shown.length - limit} left)</button>
+                {data.nextCursor && (
+                  <button className="btn-ghost" onClick={() => fetchPage(data.nextCursor)}>Show more ({data.total - shown.length} left)</button>
                 )}
               </div>
             )}

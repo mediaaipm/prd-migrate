@@ -6,6 +6,7 @@ import Nav from '../../../components/Nav'
 import PageHeader from '../../../components/PageHeader'
 import TaskForm, { blankForm } from '../../../components/TaskForm'
 import { apiFetch } from '../../../lib/api-fetch'
+import { useTaskSearch } from '../../../lib/use-task-search'
 import { useColumns } from '../../../lib/kanban-columns'
 import { scopeUserToProject } from '../../../lib/scoped-user'
 import { hasPerm, isNestingCapped } from '../../../lib/client-permissions'
@@ -19,7 +20,6 @@ import { useTaskPeek, peekClick } from '../../../components/TaskPeekModal'
 // task to `backlog` — and leave it when someone moves them to To Do (or drags them
 // on the board). Sub-tasks are not listed; they follow their story.
 
-const PRIORITY_RANK = { critical: 0, high: 1, medium: 2, low: 3 }
 const NO_EPIC = '__none'
 
 function storyHref(slug, story) {
@@ -33,7 +33,6 @@ export default function ProjectBacklog({ currentUser }) {
   const { slug } = router.query
   const [projectName, setProjectName] = useState('')
   const [access, setAccess] = useState(null)
-  const [tasks, setTasks] = useState(null)
   const [labels, setLabels] = useState([])
   const [assignees, setAssignees] = useState([])
   const [adding, setAdding] = useState(false)
@@ -48,15 +47,14 @@ export default function ProjectBacklog({ currentUser }) {
   const { sprints, canManage: canPlan } = useSprints(slug)
   const openSprints = sprints.filter(s => s.status !== 'completed')
 
-  const load = useCallback(() => {
-    if (!slug) return Promise.resolve()
-    return apiFetch(`/api/projects/${slug}/tasks?allVersions=1`)
-      .then(r => (r.ok ? r.json() : null))
-      .then(list => { if (Array.isArray(list)) setTasks(list) })
-      .catch(() => {})
-  }, [slug])
-
-  useEffect(() => { load() }, [load])
+  // Backlog stories, searched / filtered / sorted on the server (lib/task-search.js):
+  // priority first, then oldest. `count` is the unfiltered backlog size for "x of y".
+  const found = useTaskSearch(slug, { kind: 'story', assignee: 'all', status: 'backlog', sort: 'priority', limit: 200, q: query.trim(), qmode: 'phrase', epic: epicFilter }, { debounceMs: 200 })
+  const count = useTaskSearch(slug, { kind: 'story', assignee: 'all', status: 'backlog', limit: 1 })
+  const tasks = found.items
+  const { reload: reloadFound } = found
+  const { reload: reloadCount } = count
+  const load = useCallback(async () => { reloadFound(); reloadCount() }, [reloadFound, reloadCount])
   // A story opens as a card here (TaskPeekModal), not on the task page.
   const [peek, openTask] = useTaskPeek(load)
 
@@ -74,32 +72,10 @@ export default function ProjectBacklog({ currentUser }) {
   const canEdit = hasPerm(scopedUser, 'task:update')
   const hasTodo = savedColumns.some(c => c.status === 'todo')
 
-  // Sub-task counts per story, within the story's own version list.
-  const subCount = useMemo(() => {
-    const out = {}
-    const byKey = {}
-    for (const t of (tasks || [])) byKey[`${t.version || ''}:${t.id}`] = t
-    for (const t of (tasks || [])) {
-      if (!t.parentId || t.archived) continue
-      let cur = t
-      const seen = new Set()
-      while (cur && cur.parentId && !seen.has(cur.id)) { seen.add(cur.id); cur = byKey[`${t.version || ''}:${cur.parentId}`] }
-      if (cur && !cur.parentId) out[`${t.version || ''}:${cur.id}`] = (out[`${t.version || ''}:${cur.id}`] || 0) + 1
-    }
-    return out
-  }, [tasks])
-
   // The story's epics that still exist (a deleted epic's id may linger until saved).
   const liveEpics = useCallback(t => epicIdsOf(t).filter(id => epicsById[id]), [epicsById])
 
-  const stories = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return (tasks || [])
-      .filter(t => !t.parentId && !t.archived && t.status === 'backlog')
-      .filter(t => !q || `${t.number} ${t.title}`.toLowerCase().includes(q))
-      .filter(t => { if (!epicFilter) return true; const ids = liveEpics(t); return epicFilter === NO_EPIC ? !ids.length : ids.includes(epicFilter) })
-      .sort((a, b) => (PRIORITY_RANK[a.priority] ?? 2) - (PRIORITY_RANK[b.priority] ?? 2) || String(a.createdAt).localeCompare(String(b.createdAt)))
-  }, [tasks, query, epicFilter, liveEpics])
+  const stories = useMemo(() => tasks || [], [tasks])
 
   // Epic groups in the epics' own order, then "No epic" last.
   // A story in several epics is listed under each of them.
@@ -143,7 +119,7 @@ export default function ProjectBacklog({ currentUser }) {
     load()
   }
 
-  const total = (tasks || []).filter(t => !t.parentId && !t.archived && t.status === 'backlog').length
+  const total = count.total
 
   return (
     <>
@@ -182,7 +158,7 @@ export default function ProjectBacklog({ currentUser }) {
             {epics.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
             <option value={NO_EPIC}>No epic</option>
           </select>
-          <span className="epic-muted">{stories.length} of {total} stories</span>
+          <span className="epic-muted">{found.total} of {total} stories</span>
         </div>
 
         {error && <div className="kanban-col-error">{error}</div>}
@@ -203,7 +179,7 @@ export default function ProjectBacklog({ currentUser }) {
               <span className="epic-filter-count">{g.items.length}</span>
             </div>
             {g.items.map(s => {
-              const subs = subCount[`${s.version || ''}:${s.id}`] || 0
+              const subs = s.subtasks || 0
               return (
                 <div key={`${s.version || ''}:${s.id}`} className="backlog-row">
                   <span className={`backlog-priority backlog-priority--${s.priority || 'medium'}`} title={`${s.priority || 'medium'} priority`} />
@@ -249,6 +225,7 @@ export default function ProjectBacklog({ currentUser }) {
             })}
           </section>
         ))}
+        {found.hasMore && <button type="button" className="btn-ghost planner-more" onClick={found.loadMore} disabled={found.loading}>{found.loading ? 'Loading…' : `Load more (${found.total - stories.length} left)`}</button>}
       </main>
       {peek}
     </>

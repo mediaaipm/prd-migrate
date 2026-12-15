@@ -45,14 +45,15 @@ export default function ProjectSprints({ currentUser }) {
   const { sprints, config, velocity, today, canManage, canDeleteCompleted, loading, error, forbidden, reload } = useSprints(slug)
 
   // The board resolves a card's story through the whole project, so it gets every
-  // version's tasks — not just the default list.
+  // version's tasks — not just the default list. Only the Current tab shows the board;
+  // the other tabs never download the list.
   const loadTasks = useCallback(() => {
-    if (!slug) return Promise.resolve()
+    if (!slug || tab !== 'current') return Promise.resolve()
     return apiFetch(`/api/projects/${slug}/tasks?allVersions=1`)
       .then(r => (r.ok ? r.json() : null))
       .then(data => { if (Array.isArray(data)) setAllTasks(data) })
       .catch(() => {})
-  }, [slug])
+  }, [slug, tab])
   useEffect(() => { loadTasks() }, [loadTasks])
 
   // A card moved or edited on the board changes sprint progress — refetch both.

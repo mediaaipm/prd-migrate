@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo, useCallback, useDeferredValue, useRef, memo } from 'react'
+import { useState, useEffect, useMemo, useCallback, useRef, memo } from 'react'
+import { phaseOf } from '../lib/task-phase'
 import Link from 'next/link'
 import { useRouter } from '../lib/router-compat'
 import Nav from '../components/Nav'
@@ -38,14 +39,6 @@ const TABS = [
   { key: 'open', label: 'All open' },
 ]
 const TAB_KEYS = TABS.map(t => t.key)
-const TODO_STATUSES = new Set(['backlog', 'todo', 'up-next'])
-const REVIEW_STATUSES = new Set(['in-review', 'review', 'qa-ready', 'qa-prod'])
-function phaseOf(status) {
-  if (status === 'done') return 'done'
-  if (TODO_STATUSES.has(status) || !status) return 'todo'
-  if (REVIEW_STATUSES.has(status)) return 'review'
-  return 'progress'
-}
 const EMPTY = {
   progress: 'Nothing in progress.',
   todo: 'Nothing waiting to start.',
@@ -134,24 +127,11 @@ const PAGE = 50
 
 // Team progress (My team view): one row per person — what they are on now, what waits,
 // what finished this week — plus a plain-text update to paste into chat or email.
-// Counts follow the Team and Project filters; a task shared by two people counts for both
-// of them, once in the total.
-const WEEK = 7 * 86400000
-function progressOf(open, done, now, today) {
-  const s = { progress: 0, todo: 0, review: 0, blocked: 0, rework: 0, overdue: 0, done7: 0, done30: done.length }
-  for (const i of open) {
-    s[phaseOf(i.status)]++
-    if (i.status === 'blocked') s.blocked++
-    if (i.status === 'need-rework') s.rework++
-    if (bucketOf(i, today) === 'overdue') s.overdue++
-  }
-  for (const i of done) if (Date.parse(i.doneAt || i.updatedAt || 0) >= now - WEEK) s.done7++
-  return s
-}
-
+// Computed on the server (/api/my-tasks?mode=page → summary), following the Team and
+// Project filters; a task shared by two people counts for both of them, once in the total.
 function progressText(rows, total, today) {
   const date = new Date(today).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
-  const list = (items, mark) => items.slice(0, 5).map(i => `   ${mark} ${i.title}`).concat(items.length > 5 ? [`   … and ${items.length - 5} more`] : [])
+  const list = (l, mark) => l.titles.map(t => `   ${mark} ${t}`).concat(l.count > l.titles.length ? [`   … and ${l.count - l.titles.length} more`] : [])
   const out = [
     `Team update — ${date}`,
     `Done this week: ${total.done7} · In progress: ${total.progress} · In review: ${total.review} · Blocked: ${total.blocked} · Overdue: ${total.overdue}`,
@@ -159,34 +139,16 @@ function progressText(rows, total, today) {
   for (const r of rows) {
     const s = r.stats
     out.push('', `${r.member.name} — done ${s.done7} this week, ${s.progress} in progress${s.blocked ? ` (${s.blocked} blocked)` : ''}${s.overdue ? `, ${s.overdue} overdue` : ''}`)
-    out.push(...list(r.doneWeek, '✓'), ...list(r.now.filter(i => i.status !== 'blocked'), '→'), ...list(r.now.filter(i => i.status === 'blocked'), '⚠'))
-    if (!r.doneWeek.length && !r.now.length) out.push('   Nothing in progress')
+    out.push(...list(r.doneWeek, '✓'), ...list(r.active, '→'), ...list(r.blocked, '⚠'))
+    if (!r.doneWeek.count && !r.active.count && !r.blocked.count) out.push('   Nothing in progress')
   }
   return out.join('\n')
 }
 
-function TeamProgress({ members, open, done, today, person, onPerson }) {
+function TeamProgress({ summary, today, person, onPerson }) {
   const [copied, setCopied] = useState(false)
-  // One pass over the tasks into per-person buckets, then stats per person — instead
-  // of every member scanning every task. Recomputed only when the inputs change.
-  const { rows, total } = useMemo(() => {
-    const now = Date.now()
-    const openBy = groupByAssignee(open)
-    const doneBy = groupByAssignee(done)
-    return {
-      rows: members.map(m => {
-        const mine = openBy.get(m.name) || []
-        const fin = doneBy.get(m.name) || []
-        return {
-          member: m,
-          stats: progressOf(mine, fin, now, today),
-          now: mine.filter(i => phaseOf(i.status) === 'progress').sort(byDue),
-          doneWeek: fin.filter(i => Date.parse(i.doneAt || i.updatedAt || 0) >= now - WEEK),
-        }
-      }),
-      total: progressOf(open, done, now, today),
-    }
-  }, [members, open, done, today])
+  const rows = summary?.rows || []
+  const total = summary?.total || {}
   async function copy() {
     try { await navigator.clipboard.writeText(progressText(rows, total, today)); setCopied(true); setTimeout(() => setCopied(false), 2000) } catch { alert('Could not copy — your browser blocked the clipboard.') }
   }
@@ -237,9 +199,10 @@ export default function MyTasks({ currentUser }) {
   const view = router.query.view === 'team' ? 'team' : 'mine'
   const board = router.query.layout === 'board'
   const [loaded, setData] = useState(null)
-  // A reply for the other view (in flight when Mine ↔ My team switched) is never shown:
+  // A reply for the other view or tab (in flight when it switched) is never shown:
   // until the right one arrives, the page says Loading.
-  const data = loaded && loaded.view === view ? loaded : null
+  const wantTab = board ? 'board' : tab
+  const data = loaded && loaded.view === view && loaded.tab === wantTab ? loaded : null
   const [error, setError] = useState('')
   const [q, setQ] = useState('')
   // The picked filters. What applies is derived below (`project`, `person`): a pick that
@@ -252,13 +215,29 @@ export default function MyTasks({ currentUser }) {
   const [adding, setAdding] = useState(false)
   const [added, setAdded] = useState('') // flash after "Add task"
 
-  // Only the newest request may set the page: switching Mine ↔ My team quickly must not
-  // let a slow earlier reply (the team one is the big one) land last.
+  // Typing is debounced; the search runs on the server.
+  const [dq, setDq] = useState('')
+  useEffect(() => { const t = setTimeout(() => setDq(q.trim()), 250); return () => clearTimeout(t) }, [q])
+
+  // Every filter is applied on the server (/api/my-tasks?mode=page): the page gets the
+  // current tab's tasks, the counts, the alerts and the team summary — nothing to
+  // filter here. Only the newest request may set the page: switching Mine ↔ My team or
+  // tabs quickly must not let a slow earlier reply land last.
   const seq = useRef(0)
+  const filterKey = JSON.stringify([projectPick, personPick, lead])
   const load = useCallback(async () => {
     const mine = ++seq.current
+    const [pp, pe, ld] = JSON.parse(filterKey)
+    const d0 = new Date()
+    const today = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, '0')}-${String(d0.getDate()).padStart(2, '0')}`
+    const params = new URLSearchParams({ mode: 'page', tab: wantTab, today })
+    if (view === 'team') params.set('view', 'team')
+    if (dq) params.set('q', dq)
+    if (pp) params.set('project', pp)
+    if (view === 'team' && pe) params.set('person', pe)
+    if (view === 'team' && ld) params.set('lead', ld)
     try {
-      const res = await apiFetch(`/api/my-tasks${view === 'team' ? '?view=team' : ''}`)
+      const res = await apiFetch(`/api/my-tasks?${params}`)
       const d = await res.json().catch(() => ({}))
       if (mine !== seq.current) return
       if (!res.ok) { setError(d.error || 'Could not load tasks.'); return }
@@ -266,11 +245,11 @@ export default function MyTasks({ currentUser }) {
     } catch {
       if (mine === seq.current) setError('Could not load tasks.')
     }
-  }, [view])
+  }, [view, wantTab, dq, filterKey])
   // Keyed on the name, not the object: a fresh currentUser object for the same person
   // must not blank and refetch the page.
   const me = currentUser?.name
-  useEffect(() => { if (me) { setData(null); load() } }, [me, load])
+  useEffect(() => { if (me) load() }, [me, load])
   // A burst of background saves (a drag, a status change cascading) reloads once.
   useEffect(() => {
     let t
@@ -295,25 +274,10 @@ export default function MyTasks({ currentUser }) {
   // Managers see every team (lib/team.js) — let them narrow to one lead's team.
   const leads = useMemo(() => [...new Set(team.map(m => m.lead).filter(Boolean))].sort(), [team])
   const inTeam = m => !lead || m.lead === lead || m.name === lead
-  const shown = useMemo(() => new Set(team.filter(inTeam).map(m => m.name)), [team, lead]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Typing stays responsive: the list filters on a deferred copy of the query.
-  const dq = useDeferredValue(q)
-  const keep = useMemo(() => {
-    const term = dq.trim().toLowerCase()
-    return i =>
-      (!project || i.project === project) &&
-      (!person || i.assignees.includes(person)) &&
-      (!isTeam || !lead || i.assignees.some(a => shown.has(a))) &&
-      (!term || i.title.toLowerCase().includes(term) || (i.story?.title || '').toLowerCase().includes(term))
-  }, [dq, project, person, isTeam, lead, shown])
-  const items = useMemo(() => {
-    if (board) return []
-    const source = tab === 'done' ? data?.done : (data?.open || []).filter(i => tab === 'open' || phaseOf(i.status) === tab)
-    return (source || []).filter(keep)
-  }, [data, tab, keep, board])
-  const boardOpen = useMemo(() => (board ? (data?.open || []).filter(keep) : []), [board, data, keep])
-  const boardDone = useMemo(() => (board ? (data?.done || []).filter(keep) : []), [board, data, keep])
+  const items = useMemo(() => (board ? [] : data?.items || []), [data, board])
+  const boardOpen = useMemo(() => (board ? data?.open || [] : []), [board, data])
+  const boardDone = useMemo(() => (board ? data?.done || [] : []), [board, data])
 
   const groups = useMemo(() => {
     if (isTeam) {
@@ -335,20 +299,9 @@ export default function MyTasks({ currentUser }) {
     return BUCKETS.map(b => ({ ...b, items: sorted.filter(i => bucketOf(i, today) === b.key) })).filter(g => g.items.length)
   }, [items, tab, today, data, isTeam, team, person, dq, project, lead]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const counts = useMemo(() => {
-    if (!data) return null
-    const c = { progress: 0, todo: 0, review: 0, open: data.open.length, done: data.done.length }
-    for (const i of data.open) c[phaseOf(i.status)]++
-    return c
-  }, [data])
-  const { overdue, rework } = useMemo(() => ({
-    overdue: data ? data.open.filter(i => bucketOf(i, today) === 'overdue').length : 0,
-    rework: data ? data.open.filter(i => i.status === 'need-rework').length : 0,
-  }), [data, today])
-  // Team progress inputs, memoised so the table does not recount on every keystroke.
-  const progressOpen = useMemo(() => (isTeam ? (data?.open || []).filter(i => (!project || i.project === project) && (!lead || i.assignees.some(a => shown.has(a)))) : []), [isTeam, data, project, lead, shown])
-  const progressDone = useMemo(() => (isTeam ? (data?.done || []).filter(i => (!project || i.project === project) && (!lead || i.assignees.some(a => shown.has(a)))) : []), [isTeam, data, project, lead, shown])
-  const progressMembers = useMemo(() => team.filter(inTeam), [team, lead]) // eslint-disable-line react-hooks/exhaustive-deps
+  const counts = data?.counts || null
+  const overdue = data?.alerts?.overdue || 0
+  const rework = data?.alerts?.rework || 0
   // Groups showing all their rows ("Show more" pressed); reset when the view changes.
   const [expanded, setExpanded] = useState(() => new Set())
   useEffect(() => { setExpanded(new Set()) }, [view, tab, dq, project, person, lead])
@@ -420,9 +373,7 @@ export default function MyTasks({ currentUser }) {
 
         {isTeam && hasTeam && (
           <TeamProgress
-            members={progressMembers}
-            open={progressOpen}
-            done={progressDone}
+            summary={data?.summary}
             today={today}
             person={person}
             onPerson={setPerson}

@@ -36,6 +36,7 @@ import teamsH from '../api/teams.js'
 import personH from '../api/people/[name].js'
 import notificationsH from '../api/notifications/index.js'
 import notificationOne from '../api/notifications/[id].js'
+import taskSearchH from '../api/projects/[slug]/task-search.js'
 
 class ToolError extends Error {}
 
@@ -66,28 +67,23 @@ function context(user) {
     if (!p) throw new ToolError(`No visible project "${slug}". Use list_projects.`)
     return p
   }
-  // Every task in the project, every version, slim (the picker shape).
-  const index = slug => once(`idx:${slug}`, () => call(rootTasks, { query: { slug, allVersions: '1', fields: 'picker' } }))
-  const full = slug => once(`full:${slug}`, () => call(rootTasks, { query: { slug, allVersions: '1' } }))
+  // Search / lookups run on the server (lib/task-search.js via the task-search route):
+  // only matching rows come back, never the whole project.
+  const search = (slug, query) => call(taskSearchH, { query: { slug, ...query } })
   function keyOf(p, t) {
     if (t.seq == null) return t.number ? `#${t.number}` : t.id
     return p.taskPrefix ? `${p.taskPrefix}-${t.seq}` : `#${t.seq}`
   }
-  // "ENG-123", "#123", "123" or a task id → { task (slim), version }.
+  // "ENG-123", "#123", "123" or a task id → { task (row), version } — one server lookup.
   async function resolve(slug, ref) {
     if (ref == null || ref === '') throw new ToolError('`task` is required (key like ENG-123, or a task id).')
     const p = await project(slug)
-    const list = await index(p.slug)
     const s = String(ref).trim()
-    let t = list.find(x => x.id === s)
-    if (!t) {
-      const m = /^(?:([A-Za-z][A-Za-z0-9]*)-|#)?(\d+)$/.exec(s)
-      if (m) t = list.find(x => x.seq != null && String(x.seq) === m[2])
-    }
+    const t = (await once(`ref:${p.slug}:${s}`, () => search(p.slug, { ref: s }))).items[0]
     if (!t) throw new ToolError(`Task "${s}" not found in ${p.slug}.`)
     return { p, t, version: t.version || null }
   }
-  return { call, project, projects, index, full, resolve, keyOf }
+  return { call, project, projects, search, resolve, keyOf }
 }
 
 // `teams` (ids or names) — or the legacy `labelIds` — → team ids; null when neither given.
@@ -103,25 +99,6 @@ const taskHandler = v => (v ? versionTask : rootTask)
 const taskQuery = (slug, t, v) => (v ? { slug, version: v, taskId: t.id } : { slug, taskId: t.id })
 
 const teamNames = t => (t.labelIds || []).map(id => TEAMS.find(x => x.id === id)?.name).filter(Boolean)
-
-function rowOf(ctx, p, t, byId) {
-  const parent = t.parentId && byId ? byId.get(t.parentId) : null
-  return {
-    key: ctx.keyOf(p, t),
-    id: t.id,
-    version: t.version || null,
-    title: t.title,
-    kind: t.parentId ? 'subtask' : 'story',
-    status: t.status,
-    priority: t.priority || null,
-    points: t.points ?? null,
-    assignees: names(t.assignees),
-    dueDate: t.dueDate || null,
-    parent: parent ? { key: ctx.keyOf(p, parent), title: parent.title } : (t.parentId || null),
-    epicIds: epicIdsOf(t),
-    teams: teamNames(t),
-  }
-}
 
 async function getTaskFull(ctx, slug, ref) {
   const { p, t, version } = await ctx.resolve(slug, ref)
@@ -186,7 +163,7 @@ const TOOLS = [
   },
   {
     name: 'search_tasks',
-    description: 'Find tasks in a project. Filters combine (AND). Archived tasks are skipped; obsolete and done are included unless filtered out.',
+    description: 'Find tasks in a project. Default scope by role: Dev / Designer / QA — their own tasks; Team lead / Design lead / Manager — themselves and their team; Admin / Super admin — everyone. Pass assignee "all" for everyone\'s, "me" for only yours, or a person\'s name (sub-tasks of a `parent` story are always everyone\'s). Filters combine (AND). Archived tasks are skipped; obsolete and done are included unless filtered out. `othersMatching` = how many tasks the default hid; `nextCursor` = more results (pass it as cursor).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -195,36 +172,45 @@ const TOOLS = [
         status: { type: 'array', items: { type: 'string' }, description: 'Only these statuses.' },
         open_only: { type: 'boolean', description: 'Skip done and obsolete.' },
         kind: { type: 'string', enum: ['story', 'subtask', 'any'] },
-        assignee: { type: 'string', description: 'Display name; "me" = this account.' },
+        assignee: { type: 'string', description: 'Omit for the role default (own / team / everyone). "me" = only this account, "all" = everyone, or a display name.' },
         parent: { type: 'string', description: 'Only sub-tasks of this story (key or id).' },
         epic: { type: 'string', description: 'Epic id (from list_epics) — stories in it (a story may be in several epics).' },
         version: { type: 'string', description: 'Only this PRD version\'s list ("latest" = the project\'s latest version). Omit to search every version.' },
+        sort: { type: 'string', enum: ['order', 'updated', 'created', 'due', 'priority'], description: 'Default: list order. updated/created = newest first, due = soonest first.' },
         limit: { type: 'number', description: `Default 50, max ${LIMIT_MAX}.` },
+        cursor: { type: 'string', description: 'nextCursor from the previous page.' },
       },
       required: ['project'],
     },
     annotations: { readOnlyHint: true },
-    run: async (a, ctx, user) => {
+    run: async (a, ctx) => {
       const p = await ctx.project(a.project)
-      const all = (await ctx.full(p.slug)).filter(t => !t.archived)
-      const version = a.version === 'latest' ? p.latestVersion || null : a.version || null
-      const byId = new Map(all.map(t => [t.id, t]))
-      const words = String(a.query || '').toLowerCase().split(/\s+/).filter(Boolean)
-      const who = a.assignee === 'me' ? user.name : a.assignee
-      const statuses = Array.isArray(a.status) && a.status.length ? new Set(a.status) : null
-      let parentId = null
-      if (a.parent) parentId = (await ctx.resolve(p.slug, a.parent)).t.id
-      const hits = all.filter(t =>
-        (!statuses || statuses.has(t.status)) &&
-        (!a.open_only || (t.status !== 'done' && t.status !== 'obsolete')) &&
-        (!a.kind || a.kind === 'any' || (a.kind === 'story' ? !t.parentId : !!t.parentId)) &&
-        (!who || names(t.assignees).some(n => n.toLowerCase() === String(who).toLowerCase())) &&
-        (!parentId || t.parentId === parentId) &&
-        (!a.epic || epicIdsOf(t).includes(a.epic)) &&
-        (!version || t.version === version) &&
-        (!words.length || words.every(w => `${ctx.keyOf(p, t)} ${t.title}`.toLowerCase().includes(w))))
-      const limit = Math.min(Math.max(Number(a.limit) || 50, 1), LIMIT_MAX)
-      return { total: hits.length, shown: Math.min(limit, hits.length), tasks: hits.slice(0, limit).map(t => rowOf(ctx, p, t, byId)) }
+      // Filtering, scope, sort and paging all happen on the server (lib/task-search.js).
+      const d = await ctx.search(p.slug, {
+        q: a.query || undefined,
+        status: Array.isArray(a.status) && a.status.length ? a.status.join(',') : undefined,
+        open: a.open_only ? '1' : undefined,
+        kind: a.kind && a.kind !== 'any' ? a.kind : undefined,
+        assignee: a.assignee || undefined,
+        parent: a.parent || undefined,
+        epic: a.epic || undefined,
+        version: a.version || undefined,
+        sort: a.sort || undefined,
+        limit: a.limit != null ? String(a.limit) : undefined,
+        cursor: a.cursor || undefined,
+      })
+      return {
+        scope: d.scope,
+        total: d.total,
+        shown: d.items.length,
+        ...(d.othersMatching != null ? { othersMatching: d.othersMatching } : {}),
+        ...(d.nextCursor ? { nextCursor: d.nextCursor } : {}),
+        tasks: d.items.map(t => ({
+          key: t.key, id: t.id, version: t.version, title: t.title, kind: t.kind, status: t.status,
+          priority: t.priority, points: t.points, assignees: t.assignees, dueDate: t.dueDate,
+          parent: t.parent ? { key: t.parent.key, title: t.parent.title } : null, epicIds: t.epicIds, teams: t.teams,
+        })),
+      }
     },
   },
   {
@@ -431,24 +417,29 @@ const TOOLS = [
         view: { type: 'string', enum: ['mine', 'team'] },
         phase: { type: 'string', enum: ['progress', 'todo', 'review', 'done', 'open'], description: 'progress = in progress/blocked/rework; todo = backlog/todo/up-next; review = QA columns; done = last 30 days; open = all open (default).' },
         project: { type: 'string' }, person: { type: 'string', description: 'Team view: one person.' },
-        limit: { type: 'number' },
+        query: { type: 'string', description: 'Words that must all appear in the key or title.' },
+        limit: { type: 'number', description: `Default 100, max ${LIMIT_MAX}.` },
+        cursor: { type: 'string', description: 'nextCursor from the previous page.' },
       },
     },
     annotations: { readOnlyHint: true },
     run: async (a, ctx) => {
-      const d = await ctx.call(myTasksH, { query: a.view === 'team' ? { view: 'team' } : {} })
-      const TODO = new Set(['backlog', 'todo', 'up-next']); const REVIEW = new Set(['in-review', 'review', 'qa-ready', 'qa-prod'])
-      const phase = s => (s === 'done' ? 'done' : !s || TODO.has(s) ? 'todo' : REVIEW.has(s) ? 'review' : 'progress')
-      const want = a.phase || 'open'
-      const src = want === 'done' ? d.done : d.open.filter(i => want === 'open' || phase(i.status) === want)
-      const pre = new Map((d.projects || []).map(p => [p.slug, p.prefix]))
-      const hits = src.filter(i => (!a.project || i.project === a.project) && (!a.person || i.assignees.includes(a.person)))
-      const limit = Math.min(Math.max(Number(a.limit) || 100, 1), LIMIT_MAX)
+      // Tab, project, person, words and paging are filtered on the server (/api/my-tasks).
+      const d = await ctx.call(myTasksH, { query: {
+        ...(a.view === 'team' ? { view: 'team' } : {}),
+        tab: a.phase || 'open',
+        ...(a.project ? { project: a.project } : {}),
+        ...(a.person ? { person: a.person } : {}),
+        ...(a.query ? { q: a.query } : {}),
+        limit: String(Math.min(Math.max(Number(a.limit) || 100, 1), LIMIT_MAX)),
+        ...(a.cursor ? { cursor: a.cursor } : {}),
+      } })
       return {
-        total: hits.length,
+        total: d.total,
+        ...(d.nextCursor ? { nextCursor: d.nextCursor } : {}),
         team: a.view === 'team' ? (d.team || []).map(m => ({ name: m.name, role: m.role, lead: m.lead })) : undefined,
-        tasks: hits.slice(0, limit).map(i => ({
-          key: i.seq != null && pre.get(i.project) ? `${pre.get(i.project)}-${i.seq}` : i.id, id: i.id, project: i.project, version: i.version || null,
+        tasks: d.items.map(i => ({
+          key: i.key, id: i.id, project: i.project, version: i.version || null,
           title: i.title, kind: i.isStory ? 'story' : 'subtask', status: i.status, priority: i.priority || null, points: i.points ?? null,
           dueDate: i.dueDate || null, assignees: i.assignees, story: i.story?.title || null, qaNote: i.qaNote || null, doneAt: i.doneAt || undefined,
         })),
@@ -488,14 +479,17 @@ const TOOLS = [
     annotations: { readOnlyHint: true },
     run: async ({ project, status = 'open' }, ctx) => {
       const p = await ctx.project(project)
-      const [d, idx] = await Promise.all([ctx.call(sprintH, { query: { slug: p.slug } }), ctx.index(p.slug)])
-      const byId = new Map(idx.map(t => [t.id, t]))
+      const d = await ctx.call(sprintH, { query: { slug: p.slug } })
+      const storyIds = [...new Set((d.sprints || []).flatMap(sp => sp.storyIds || []))]
+      const rows = []
+      for (let i = 0; i < storyIds.length; i += 200) rows.push(...(await ctx.search(p.slug, { ids: storyIds.slice(i, i + 200).join(','), limit: '200' })).items)
+      const byId = new Map(rows.map(t => [t.id, t]))
       const keep = s => status === 'all' || (status === 'open' ? s.status !== 'completed' : s.status === status)
       return {
         canManage: !!d.canManage,
         sprints: (d.sprints || []).filter(keep).map(s => ({
           id: s.id, name: s.name, status: s.status, startDate: s.startDate, endDate: s.endDate, goal: s.goal || '', description: clip(s.description, 500),
-          stories: (s.storyIds || []).map(id => byId.get(id)).filter(Boolean).map(t => ({ key: ctx.keyOf(p, t), title: t.title, status: t.status, points: t.points ?? null })),
+          stories: (s.storyIds || []).map(id => byId.get(id)).filter(Boolean).map(t => ({ key: t.key, title: t.title, status: t.status, points: t.points ?? null })),
         })),
       }
     },
