@@ -51,6 +51,7 @@ export default function TaskStorageTab() {
   const projects = lists ? [...new Set(lists.map(l => l.slug))] : []
 
   return (
+    <>
     <section className="section-card">
       <div className="section-card-header">
         <span>Task storage</span>
@@ -115,6 +116,87 @@ export default function TaskStorageTab() {
           ))}
         </ul>
       )}
+    </section>
+    <CleanupCard />
+    </>
+  )
+}
+
+// Database cleanup — checked on demand (it scans key names), deleted on the server from
+// a fresh check, never from this list.
+function CleanupCard() {
+  const [data, setData] = useState(null)
+  const [busy, setBusy] = useState('')
+  const [msg, setMsg] = useState('')
+
+  async function check() {
+    setBusy('check'); setMsg('')
+    try {
+      const res = await apiFetch('/api/admin/task-storage?cleanup=1')
+      if (!res.ok) { setMsg('Could not check the database.'); return }
+      setData(await res.json())
+    } finally { setBusy('') }
+  }
+
+  async function remove(action, question) {
+    if (!confirm(question)) return
+    setBusy(action); setMsg('')
+    try {
+      const res = await apiFetch('/api/admin/task-storage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) })
+      const d = await res.json().catch(() => ({}))
+      if (!res.ok) setMsg(d.error || 'Failed')
+      else setMsg(action === 'delete-leftovers'
+        ? `Deleted ${d.deleted} keys (${(d.named || []).length} unused, ${d.historyLogs || 0} activity logs of deleted tasks).`
+        : `Deleted the old copy of ${(d.deleted || []).length} lists.`)
+    } finally { setBusy(''); check() }
+  }
+
+  const lo = data?.leftovers
+  const ob = data?.oldBackups || []
+  const obBytes = ob.reduce((n, r) => n + r.bytes, 0)
+  return (
+    <section className="section-card">
+      <div className="section-card-header">
+        <span>Database cleanup</span>
+        <button type="button" className="btn-ghost ts-btn" disabled={!!busy} onClick={check}>{busy === 'check' ? 'Checking…' : data ? 'Check again' : 'Check'}</button>
+      </div>
+      {!data ? <p className="ts-intro">Finds keys the app no longer reads. Nothing is deleted until you confirm.</p> : (
+        <div className="ts-clean">
+          <div className="ts-clean-row">
+            <div>
+              <strong>Unused keys</strong>
+              <p className="ts-intro ts-flush">
+                {lo.named.length || lo.historyLogs
+                  ? `${lo.named.length} unused (${lo.named.map(n => n.key).join(', ') || '—'}) and ${lo.historyLogs} activity logs of deleted tasks.`
+                  : 'None.'}
+              </p>
+            </div>
+            {(lo.named.length > 0 || lo.historyLogs > 0) && (
+              <button type="button" className="btn-ghost ts-btn" disabled={!!busy}
+                onClick={() => remove('delete-leftovers', `Delete ${lo.named.length + lo.historyLogs} unused keys? They are not read by the app.`)}>
+                {busy === 'delete-leftovers' ? 'Deleting…' : 'Delete'}
+              </button>
+            )}
+          </div>
+          <div className="ts-clean-row">
+            <div>
+              <strong>Old copies of converted task lists</strong>
+              <p className="ts-intro ts-flush">
+                {ob.length
+                  ? `${ob.length} lists, ${mb(obBytes)}. Kept as a backup from before per-task storage. After deleting, Revert still works; rolling the code back to before per-task storage would need every list reverted first.`
+                  : 'None.'}
+              </p>
+            </div>
+            {ob.length > 0 && (
+              <button type="button" className="btn-ghost ts-btn ts-danger" disabled={!!busy}
+                onClick={() => remove('delete-old-backups', `Delete the old copies of ${ob.length} converted task lists (${mb(obBytes)})? Take a snapshot first if you want a backup.`)}>
+                {busy === 'delete-old-backups' ? 'Deleting…' : 'Delete old copies'}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+      {msg && <p className="ts-intro">{msg}</p>}
     </section>
   )
 }

@@ -7710,3 +7710,8 @@ button.qa-card-name { background: none; border: none; padding: 0; text-align: le
 .ts-log { list-style: none; margin: 0; padding: 8px 16px 14px; border-top: 1px solid var(--border); font-size: 12px; display: flex; flex-direction: column; gap: 4px; color: var(--text); }
 .ts-log--bad { color: var(--tint-red-fg); }
 .ts-log-at { color: var(--muted); font-variant-numeric: tabular-nums; }
+.ts-clean { display: flex; flex-direction: column; }
+.ts-clean-row { display: flex; gap: 12px; justify-content: space-between; align-items: flex-start; padding: 12px 16px; border-top: 1px solid var(--border); font-size: 13px; }
+.ts-clean-row strong { color: var(--text); font-weight: 600; }
+.ts-flush { padding: 4px 0 0; }
+.ts-danger { color: var(--tint-red-fg); }

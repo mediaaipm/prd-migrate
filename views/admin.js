@@ -21,6 +21,8 @@ import { useOptimistic } from '../lib/optimistic'
 const ACTION_LABELS = {
   task_storage_convert: 'Converted task storage',
   task_storage_revert: 'Reverted task storage',
+  task_storage_delete_leftovers: 'Deleted unused database keys',
+  task_storage_delete_old_backups: 'Deleted old task-list backups',
   login: 'Signed in',
   logout: 'Signed out',
   login_failed: 'Sign-in failed',
