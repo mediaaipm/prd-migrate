@@ -52,7 +52,7 @@ export default function ProjectSprints({ currentUser }) {
 
   useEffect(() => {
     if (!router.isReady || !slug) return
-    apiFetch(`/api/projects/${slug}`).then(r => (r.ok ? r.json() : null)).then(p => {
+    apiFetch(`/api/projects/${slug}?slim=1`).then(r => (r.ok ? r.json() : null)).then(p => {
       if (!p) return
       setProjectName(p.name || '')
       setTaskAcl(p.taskAcl || null)

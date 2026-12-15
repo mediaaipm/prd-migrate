@@ -144,7 +144,7 @@ const TOOLS = [
     run: async ({ project }, ctx) => {
       const p = await ctx.project(project)
       const soft = h => ctx.call(h, { query: { slug: p.slug } }).catch(() => null)
-      const [rec, columns, labels, categories, access] = await Promise.all([ctx.call(projectOne, { query: { slug: p.slug } }), soft(columnsH), soft(labelsH), soft(categoriesH), soft(accessH)])
+      const [rec, columns, labels, categories, access] = await Promise.all([ctx.call(projectOne, { query: { slug: p.slug, slim: '1' } }), soft(columnsH), soft(labelsH), soft(categoriesH), soft(accessH)])
       const eff = new Set(Array.isArray(access?.effective) ? access.effective : [])
       return {
         slug: p.slug, name: rec.name, description: rec.description || '', status: rec.status, priority: rec.priority,
@@ -418,7 +418,7 @@ const TOOLS = [
         phase: { type: 'string', enum: ['progress', 'todo', 'review', 'done', 'open'], description: 'progress = in progress/blocked/rework; todo = backlog/todo/up-next; review = QA columns; done = last 30 days; open = all open (default).' },
         project: { type: 'string' }, person: { type: 'string', description: 'Team view: one person.' },
         query: { type: 'string', description: 'Words that must all appear in the key or title.' },
-        limit: { type: 'number', description: `Default 100, max ${LIMIT_MAX}.` },
+        limit: { type: 'number', description: `Default 50, max ${LIMIT_MAX}.` },
         cursor: { type: 'string', description: 'nextCursor from the previous page.' },
       },
     },
@@ -431,7 +431,7 @@ const TOOLS = [
         ...(a.project ? { project: a.project } : {}),
         ...(a.person ? { person: a.person } : {}),
         ...(a.query ? { q: a.query } : {}),
-        limit: String(Math.min(Math.max(Number(a.limit) || 100, 1), LIMIT_MAX)),
+        limit: String(Math.min(Math.max(Number(a.limit) || 50, 1), LIMIT_MAX)),
         ...(a.cursor ? { cursor: a.cursor } : {}),
       } })
       return {
@@ -448,17 +448,28 @@ const TOOLS = [
   },
   {
     name: 'qa_queue',
-    description: 'The QA board: stories waiting for QA, dev-passed, sent back, and passed (14 days).',
-    inputSchema: { type: 'object', properties: { project: S.project, list: { type: 'string', enum: ['review', 'devPassed', 'rework', 'passed', 'all'] } }, required: ['project'] },
+    description: 'The QA board: stories waiting for QA, dev-passed, sent back, and passed (14 days). Each list returns its first `limit` cards (default 25) and `counts` has every list\'s full size; pass one `list` with `cursor` (its nextCursor) for more, `query` / `person` to filter.',
+    inputSchema: { type: 'object', properties: {
+      project: S.project, list: { type: 'string', enum: ['review', 'devPassed', 'rework', 'passed', 'all'] },
+      query: { type: 'string' }, person: { type: 'string' },
+      limit: { type: 'number', description: `Cards per list. Default 25, max ${LIMIT_MAX}.` },
+      cursor: { type: 'string', description: 'nextCursor of a single list.' },
+    }, required: ['project'] },
     annotations: { readOnlyHint: true },
-    run: async ({ project, list = 'all' }, ctx) => {
+    run: async ({ project, list = 'all', query, person, limit, cursor }, ctx) => {
       const p = await ctx.project(project)
-      const d = await ctx.call(qaH, { query: { slug: p.slug } })
       const card = c => ({ key: ctx.keyOf(p, c), id: c.id, version: c.version || null, title: c.title, status: c.status, assignees: c.assignees, acceptance: `${c.acceptanceMet ?? 0}/${c.acceptanceTotal ?? 0}`, subtasks: c.subtasks ? `${c.subtasks.done}/${c.subtasks.total}` : undefined, rounds: c.qa?.rounds || 0, note: c.qa?.note || undefined, story: c.story?.title })
+      const n = String(Math.min(Math.max(Number(limit) || 25, 1), LIMIT_MAX))
       const keys = list === 'all' ? ['review', 'devPassed', 'rework', 'passed'] : [list]
-      const out = { canReview: !!d.canReview }
-      for (const k of keys) out[k] = (d[k] || []).slice(0, LIMIT_MAX).map(card)
-      if (list === 'all') out.counts = Object.fromEntries(keys.map(k => [k, (d[k] || []).length]))
+      // One filtered page per list, cut on the server (lib/qa-filter.js).
+      const pages = await Promise.all(keys.map(k => ctx.call(qaH, { query: {
+        slug: p.slug, tab: k, limit: n, ...(query ? { q: query } : {}), ...(person ? { person } : {}), ...(cursor && keys.length === 1 ? { cursor } : {}),
+      } })))
+      const out = { canReview: !!pages[0]?.canReview, counts: pages[0]?.counts || {} }
+      keys.forEach((k, i) => {
+        out[k] = (pages[i].items || []).map(card)
+        if (pages[i].nextCursor) out[`${k}NextCursor`] = pages[i].nextCursor
+      })
       return out
     },
   },
@@ -605,9 +616,23 @@ const TOOLS = [
   {
     name: 'person_stats',
     description: 'A person\'s performance page: open/overdue, done in 30 days, on-time rate, QA first pass, cycle time. Self always; others if you lead them or are a manager/admin.',
-    inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'Display name; "me" = this account.' } }, required: ['name'] },
+    inputSchema: { type: 'object', properties: {
+      name: { type: 'string', description: 'Display name; "me" = this account.' },
+      days: { type: 'number', enum: [7, 30, 90], description: 'Window for the "done" numbers. Default 30.' },
+      limit: { type: 'number', description: 'Open / done tasks listed. Default 15, max 100 (totals are always complete).' },
+    }, required: ['name'] },
     annotations: { readOnlyHint: true },
-    run: async ({ name }, ctx, user) => ctx.call(personH, { query: { name: name === 'me' ? user.name : name } }),
+    run: async ({ name, days, limit }, ctx, user) => {
+      const d = await ctx.call(personH, { query: { name: name === 'me' ? user.name : name, ...(days ? { days: String(days) } : {}) } })
+      const n = Math.min(Math.max(Number(limit) || 15, 1), 100)
+      const slim = t => ({ id: t.id, seq: t.seq ?? null, project: t.project, title: t.title, status: t.status, dueDate: t.dueDate || null, doneAt: t.doneAt || undefined })
+      const done = Array.isArray(d.done) ? d.done : []
+      return {
+        ...d, projects: undefined,
+        open: (d.open || []).slice(0, n).map(slim), openTotal: d.openTotal ?? (d.open || []).length,
+        done: done.slice(0, n).map(slim), doneListed: Math.min(n, done.length), doneTotal: done.length,
+      }
+    },
   },
   {
     name: 'notifications',

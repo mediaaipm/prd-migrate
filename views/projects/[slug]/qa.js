@@ -416,7 +416,7 @@ export default function ProjectQa({ currentUser }) {
 
   useEffect(() => {
     if (!router.isReady || !slug) return
-    apiFetch(`/api/projects/${slug}`).then(r => (r.ok ? r.json() : null)).then(p => { if (p) setProject(p) }).catch(() => {})
+    apiFetch(`/api/projects/${slug}?slim=1`).then(r => (r.ok ? r.json() : null)).then(p => { if (p) setProject(p) }).catch(() => {})
   }, [router.isReady, slug])
 
   function qaUrl(nextTab, nextSort) {

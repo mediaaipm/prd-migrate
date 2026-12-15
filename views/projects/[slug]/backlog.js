@@ -60,7 +60,7 @@ export default function ProjectBacklog({ currentUser }) {
 
   useEffect(() => {
     if (!router.isReady || !slug) return
-    apiFetch(`/api/projects/${slug}`).then(r => (r.ok ? r.json() : null)).then(p => p && setProjectName(p.name || '')).catch(() => {})
+    apiFetch(`/api/projects/${slug}?slim=1`).then(r => (r.ok ? r.json() : null)).then(p => p && setProjectName(p.name || '')).catch(() => {})
     apiFetch(accessUrl(slug)).then(r => (r.ok ? r.json() : null)).then(setAccess).catch(() => {})
     apiFetch(`/api/projects/${slug}/labels`).then(r => (r.ok ? r.json() : [])).then(l => setLabels(Array.isArray(l) ? l : [])).catch(() => {})
     apiFetch(assigneesUrl()).then(r => (r.ok ? r.json() : [])).then(a => setAssignees(Array.isArray(a) ? a : [])).catch(() => {})

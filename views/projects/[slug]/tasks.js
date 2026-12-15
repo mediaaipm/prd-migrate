@@ -235,7 +235,7 @@ export default function TasksPage({ currentUser }) {
 
   useEffect(() => {
     if (!router.isReady || !slug) return
-    apiFetch(`/api/projects/${slug}`)
+    apiFetch(`/api/projects/${slug}?slim=1`)
       .then(r => r.ok ? r.json() : null)
       .then(p => {
         if (p) {

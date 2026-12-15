@@ -1,4 +1,4 @@
-const { getProject, updateProject, deleteProject } = require('../../../lib/prd-store');
+const { getProject, getProjectMeta, listVersionNames, updateProject, deleteProject } = require('../../../lib/prd-store');
 const { logAudit } = require('../../../lib/audit-log');
 const { requirePermission, requireProjectAccess, hasPermission } = require('../../../lib/require-permission');
 const { requireSuperAdmin } = require('../../../lib/require-superadmin');
@@ -19,6 +19,16 @@ export default async function handler(req, res) {
     try { await migrateSubtaskReview(slug); } catch (e) { console.error('migrateSubtaskReview', slug, e && e.message); }
     // One-off: estimates above 13 → 13 (lib/points-cap-migrate.js).
     try { await migratePointsCap(slug); } catch (e) { console.error('migratePointsCap', slug, e && e.message); }
+    // ?slim=1 — the project record plus version *names*: no PRD markdown, no proposals.
+    // What every page needs that only shows the name / prefix / version picker
+    // (Tasks, Backlog, Sprints, Epics, QA) and MCP get_project. The full record loads
+    // every version's whole PRD text — only the PRD and Diff pages read that.
+    if (req.query.slim) {
+      const meta = await getProjectMeta(slug);
+      if (!meta) return res.status(404).json({ error: 'Project not found' });
+      const canVersions = await hasPermission(req, 'version:view', slug);
+      return res.status(200).json({ ...meta, versions: canVersions ? await listVersionNames(slug) : [], proposals: [] });
+    }
     const project = await getProject(slug);
     if (!project) return res.status(404).json({ error: 'Project not found' });
     // Reads are not audited: this route backs nearly every project page, and logging

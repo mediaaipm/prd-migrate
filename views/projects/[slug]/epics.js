@@ -299,7 +299,7 @@ export default function ProjectEpics() {
 
   useEffect(() => {
     if (!router.isReady || !slug) return
-    apiFetch(`/api/projects/${slug}`).then(r => (r.ok ? r.json() : null)).then(p => p && setProjectName(p.name || '')).catch(() => {})
+    apiFetch(`/api/projects/${slug}?slim=1`).then(r => (r.ok ? r.json() : null)).then(p => p && setProjectName(p.name || '')).catch(() => {})
   }, [router.isReady, slug])
 
   const epicsById = useMemo(() => epicMap(epics), [epics])
