@@ -8,6 +8,7 @@ import MoreMenu from '../../../components/MoreMenu'
 import SubmitButton from '../../../components/SubmitButton'
 import { apiFetch } from '../../../lib/api-fetch'
 import { hideOldClosed, CLOSED_DAYS } from '../../../lib/task-closed-filter'
+import { keepLoaded, PAGE } from '../../../lib/task-page'
 import { enqueue, onSync } from '../../../lib/submit-queue'
 import { useOptimistic } from '../../../lib/optimistic'
 import { reshapesTree } from '../../../lib/task-reconcile'
@@ -34,13 +35,19 @@ const STATUS_COUNT_COLUMNS = [
   { status: 'done',        label: 'Done',        color: '#16a34a' },
 ]
 
-function StatusCounts({ tasks }) {
-  const counts = tasks.reduce((acc, t) => {
-    if (t.archived) return acc
+// Status counts per task. The Tasks page adds the server's counts for stories not
+// loaded (`offPage`) to a live count of what is on screen, so a status change shows
+// at once without a reload.
+function countStatuses(tasks, into = {}) {
+  for (const t of tasks) {
+    if (t.archived) continue
     const s = t.status || 'todo'
-    acc[s] = (acc[s] || 0) + 1
-    return acc
-  }, {})
+    into[s] = (into[s] || 0) + 1
+  }
+  return into
+}
+function StatusCounts({ tasks, offPage }) {
+  const counts = countStatuses(tasks, { ...offPage })
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
       {/* The hue is data; the wash, border and dark-mode ink lift live in CSS,
@@ -55,6 +62,12 @@ function StatusCounts({ tasks }) {
       ))}
     </div>
   )
+}
+
+function subtractCounts(a, b) {
+  const out = { ...a }
+  for (const [k, n] of Object.entries(b)) out[k] = Math.max(0, (out[k] || 0) - n)
+  return out
 }
 
 function TaskSkeleton() {
@@ -79,6 +92,7 @@ export default function TasksPage({ currentUser }) {
   const [access, setAccess] = useState(null)
   const [taskAcl, setTaskAcl] = useState(null)
   const [taskPrefix, setTaskPrefix] = useState('')
+  useEffect(() => { prefixRef.current = taskPrefix }, [taskPrefix])
   const [taskSeqStart, setTaskSeqStart] = useState(1)
   const [showIdSettings, setShowIdSettings] = useState(false)
   const [idDraft, setIdDraft] = useState({ prefix: '', start: '1' })
@@ -90,6 +104,32 @@ export default function TasksPage({ currentUser }) {
   const [hiddenClosed, setHiddenClosed] = useState(0)
   const showAllRef = useRef(false)
   useEffect(() => { showAllRef.current = showAllClosed }, [showAllClosed])
+  // Server paging (lib/task-page.js): the page holds N stories with their subtrees.
+  // `filters` = the active view's search/filters/sort, reported by the view itself
+  // (onFiltersChange) and applied on the server; the view keeps narrowing inside what
+  // was loaded. `pageInfo` = totals, status counts, archived rows, due-date options.
+  const [filters, setFilters] = useState({})
+  const filtersKey = useMemo(() => new URLSearchParams(Object.entries(filters).sort()).toString(), [filters])
+  const [pageInfo, setPageInfo] = useState({ total: 0, nextCursor: null, counts: {}, archived: [], dueDates: [], undatedTotal: 0 })
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [offPage, setOffPage] = useState({})
+  const rootCount = useRef(0)
+  // The ID prefix only matters to a search by key (ENG-12); read it, don't refetch on it.
+  const prefixRef = useRef('')
+  const onFiltersChange = useCallback(next => {
+    // Only real narrowing counts — empty values and the defaults never refetch.
+    const clean = {}
+    for (const [k, v] of Object.entries(next || {})) {
+      const val = Array.isArray(v) ? v.join(',') : v == null ? '' : String(v)
+      if (val !== '') clean[k] = val
+    }
+    if (!clean.q) { delete clean.qperson; delete clean.qdesc }
+    if (clean.sort === 'order') delete clean.sort
+    setFilters(prev => {
+      const a = JSON.stringify(Object.entries(prev).sort()), b = JSON.stringify(Object.entries(clean).sort())
+      return a === b ? prev : clean
+    })
+  }, [])
   const [loading, setLoading] = useState(true)
   const [versions, setVersions] = useState([])
   // The page opens on the project's latest version; ?version= switches. The old
@@ -138,20 +178,59 @@ export default function TasksPage({ currentUser }) {
     // reorder) keep the board mounted to avoid a whole-page flicker.
     if (!opts.background) setLoading(true)
     const seq = ++loadSeq.current
-    let hidden = 0
-    return apiFetch(showAllClosed ? apiBase : `${apiBase}?closedDays=${CLOSED_DAYS}`)
-      .then(r => { hidden = Number(r.headers.get('X-Hidden-Closed')) || 0; return r.ok ? r.json() : null })
+    // A refresh reloads every story already on screen, not just the first page.
+    const params = new URLSearchParams(filtersKey)
+    params.set('page', '1')
+    params.set('limit', String(Math.max(PAGE, opts.keepCount ? rootCount.current : 0)))
+    if (!showAllClosed) params.set('closedDays', String(CLOSED_DAYS))
+    if (prefixRef.current) params.set('prefix', prefixRef.current)
+    if (focusTaskId) params.set('include', focusTaskId)
+    return apiFetch(`${apiBase}?${params}`)
+      .then(r => r.ok ? r.json() : null)
       .then(data => {
         if (seq !== loadSeq.current) return // a newer fetch already answered
         // A failed GET means "unknown", not "empty" — keep what we have rather than
         // blanking the list.
-        if (Array.isArray(data)) { setServerTasks(data); setHiddenClosed(showAllClosed ? 0 : hidden) }
+        if (data && Array.isArray(data.tasks)) {
+          setServerTasks(data.tasks)
+          rootCount.current = data.tasks.filter(t => !t.parentId).length
+          setHiddenClosed(showAllClosed ? 0 : data.hiddenClosed || 0)
+          setPageInfo(data)
+          setOffPage(subtractCounts(data.counts || {}, countStatuses(data.tasks)))
+        }
         setLoading(false)
       })
       .catch(() => { if (seq === loadSeq.current) setLoading(false) })
-  }, [apiBase, showAllClosed])
+  }, [apiBase, showAllClosed, filtersKey, focusTaskId])
 
-  const refreshTasks = useCallback(() => loadTasks({ background: true }), [loadTasks])
+  // Next page of stories, appended. A refresh after this reloads them all (keepCount).
+  const loadMore = useCallback(() => {
+    if (!apiBase || !pageInfo.nextCursor) return
+    const params = new URLSearchParams(filtersKey)
+    params.set('page', '1')
+    params.set('limit', String(PAGE))
+    params.set('cursor', pageInfo.nextCursor)
+    if (!showAllClosed) params.set('closedDays', String(CLOSED_DAYS))
+    if (prefixRef.current) params.set('prefix', prefixRef.current)
+    const seq = loadSeq.current
+    setLoadingMore(true)
+    apiFetch(`${apiBase}?${params}`)
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (seq !== loadSeq.current || !data || !Array.isArray(data.tasks)) return
+        setServerTasks(prev => {
+          const have = new Set(prev.map(t => t.id))
+          const next = [...prev, ...data.tasks.filter(t => !have.has(t.id))]
+          rootCount.current = next.filter(t => !t.parentId).length
+          return next
+        })
+        setPageInfo(p => ({ ...p, nextCursor: data.nextCursor, total: data.total }))
+        setOffPage(prev => subtractCounts(prev, countStatuses(data.tasks)))
+      })
+      .finally(() => setLoadingMore(false))
+  }, [apiBase, pageInfo.nextCursor, filtersKey, showAllClosed])
+
+  const refreshTasks = useCallback(() => loadTasks({ background: true, keepCount: true }), [loadTasks])
 
   // Fold in server-assigned fields (seq, number, order) once a queued write lands.
   // Moves (drag, ↑/↓) carry no optimistic descriptor — the server reindexes siblings and
@@ -191,7 +270,9 @@ export default function TasksPage({ currentUser }) {
     if (method === 'PATCH' && Array.isArray(response)) {
       // A reorder answers with the whole renumbered list — keep old closed stories
       // out of it, as the GET does, unless "Show all" is on.
-      settle(showAllRef.current ? response : hideOldClosed(response).tasks)
+      // Only the stories already loaded stay (the page is paged by story).
+      const roots = new Set(serverTasksRef.current.filter(t => !t.parentId).map(t => t.id))
+      settle(keepLoaded(showAllRef.current ? response : hideOldClosed(response).tasks, roots))
       return
     }
     if (method === 'POST' && response && response.id) {
@@ -200,6 +281,8 @@ export default function TasksPage({ currentUser }) {
     }
     if (method === 'PUT' && response && response.id) {
       const before = serverTasksRef.current.find(t => t.id === response.id)
+      // Not on the loaded page (e.g. restoring an archived card): reload the page.
+      if (!before) return refreshTasks()
       // A parent's status change may have moved its sub-tasks too (lib/task-cascade.js);
       // only the parent comes back, so the list is refetched.
       const cascaded = before && item.body && 'status' in item.body && item.body.status !== before.status
@@ -265,9 +348,14 @@ export default function TasksPage({ currentUser }) {
   // sprints page, which scopes the same user for its sprint board.
   const scopedUser = useMemo(() => scopeUserToProject(currentUser, access), [currentUser, access])
 
+  const firstLoad = useRef(true)
+  useEffect(() => { firstLoad.current = true }, [apiBase])
   useEffect(() => {
-    if (!router.isReady) return
-    loadTasks()
+    if (!router.isReady || !apiBase) return
+    // Skeleton only the first time per list; filter / sort / view changes refresh in
+    // place so the view (and its filter drawer) stays mounted.
+    loadTasks({ background: !firstLoad.current })
+    firstLoad.current = false
   }, [router.isReady, loadTasks])
 
   // A shared ?task= link points at a row in the tree, which only the list view renders.
@@ -332,7 +420,7 @@ export default function TasksPage({ currentUser }) {
     }
   }
 
-  const archivedTasks = tasks.filter(t => t.archived)
+  const archivedTasks = pageInfo.archived || []
 
   function restoreTask(id) {
     const patch = { archived: false, archivedAt: null }
@@ -388,17 +476,17 @@ export default function TasksPage({ currentUser }) {
             <div className="kanban-view-toggle">
               <button
                 className={`kanban-view-btn${viewMode === 'list' ? ' active' : ''}`}
-                onClick={() => setViewMode('list')}
+                onClick={() => { if (viewMode !== 'list') { setFilters({}); setViewMode('list') } }}
                 title="List view"
               >List</button>
               <button
                 className={`kanban-view-btn${viewMode === 'kanban' ? ' active' : ''}`}
-                onClick={() => setViewMode('kanban')}
+                onClick={() => { if (viewMode !== 'kanban') { setFilters({}); setViewMode('kanban') } }}
                 title="Kanban board"
               >Board</button>
               <button
                 className={`kanban-view-btn${viewMode === 'calendar' ? ' active' : ''}`}
-                onClick={() => setViewMode('calendar')}
+                onClick={() => { if (viewMode !== 'calendar') { setFilters({}); setViewMode('calendar') } }}
                 title="Calendar view"
               >Calendar</button>
             </div>
@@ -437,7 +525,7 @@ export default function TasksPage({ currentUser }) {
             </label>
           )}
           <div className="task-context-tools">
-            {!loading && <StatusCounts tasks={tasks} />}
+            {!loading && <StatusCounts tasks={tasks} offPage={offPage} />}
             {!loading && hiddenClosed > 0 && (
               <button type="button" className="btn-ghost task-closed-toggle" onClick={() => setShowAllClosed(true)}
                 title={`Stories closed more than ${CLOSED_DAYS} days ago are not loaded`}>
@@ -454,13 +542,22 @@ export default function TasksPage({ currentUser }) {
 
         <div className="section-card" style={{ marginTop: 0 }}>
           {loading ? <TaskSkeleton /> : viewMode === 'kanban' ? (
-            <KanbanBoard key={apiBase} tasks={tasks} apiBase={apiBase} slug={slug} currentUser={scopedUser} taskAcl={taskAcl} onAclChange={setTaskAcl} taskPrefix={taskPrefix} onPrefixChange={setTaskPrefix} taskSeqStart={taskSeqStart} onSeqStartChange={setTaskSeqStart} focusTaskId={focusTaskId} onColumnTasksMoved={refreshTasks} />
+            <KanbanBoard key={apiBase} tasks={tasks} onFiltersChange={onFiltersChange} dueDateOptions={pageInfo.dueDates} apiBase={apiBase} slug={slug} currentUser={scopedUser} taskAcl={taskAcl} onAclChange={setTaskAcl} taskPrefix={taskPrefix} onPrefixChange={setTaskPrefix} taskSeqStart={taskSeqStart} onSeqStartChange={setTaskSeqStart} focusTaskId={focusTaskId} onColumnTasksMoved={refreshTasks} />
           ) : viewMode === 'calendar' ? (
-            <CalendarView tasks={tasks} apiBase={apiBase} slug={slug} currentUser={scopedUser} />
+            <CalendarView tasks={tasks} onFiltersChange={onFiltersChange} undatedTotal={pageInfo.undatedTotal} apiBase={apiBase} slug={slug} currentUser={scopedUser} />
           ) : (
-            <TaskTree tasks={tasks} apiBase={apiBase} slug={slug} onRefresh={refreshTasks} currentUser={scopedUser} taskAcl={taskAcl} taskPrefix={taskPrefix} focusTaskId={focusTaskId} version={version || null} versions={versions} />
+            <TaskTree tasks={tasks} onFiltersChange={onFiltersChange} dueDateOptions={pageInfo.dueDates} apiBase={apiBase} slug={slug} onRefresh={refreshTasks} currentUser={scopedUser} taskAcl={taskAcl} taskPrefix={taskPrefix} focusTaskId={focusTaskId} version={version || null} versions={versions} />
           )}
         </div>
+
+        {!loading && viewMode !== 'calendar' && pageInfo.nextCursor && (
+          <div className="task-load-more">
+            <button type="button" className="btn-secondary" onClick={loadMore} disabled={loadingMore}>
+              {loadingMore ? 'Loading…' : `Show ${Math.min(PAGE, pageInfo.total - rootCount.current)} more stories`}
+            </button>
+            <span className="muted">{rootCount.current} of {pageInfo.total} stories loaded</span>
+          </div>
+        )}
 
         {archivedTasks.length > 0 && (
           <div className="section-card" style={{ marginTop: 12 }}>

@@ -147,7 +147,7 @@ function slugify(label, existingStatuses) {
   return `${base}-${i}`
 }
 
-export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl, onAclChange, taskPrefix, onPrefixChange, taskSeqStart, onSeqStartChange, focusTaskId, onColumnTasksMoved }) {
+export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl, onAclChange, taskPrefix, onPrefixChange, taskSeqStart, onSeqStartChange, focusTaskId, onColumnTasksMoved, onFiltersChange, dueDateOptions }) {
   // Full edit for admins and leads holding task:update (lib/roles.js); everyone else
   // may only change the status of their own tasks.
   const canEditAll = !!currentUser?.isAdmin || (isLeadUser(currentUser) && hasPerm(currentUser, 'task:update'))
@@ -574,9 +574,25 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
   }
 
   // Distinct due dates present on the board (YYYY-MM-DD), ascending — the "Pick dates" options.
-  const availableDueDates = [...new Set(
+  const availableDueDates = dueDateOptions || [...new Set(
     boardTasks.map(t => (t.dueDate || '').slice(0, 10)).filter(Boolean)
   )].sort()
+
+  // Server paging (lib/task-page.js): the page asks the server for stories matching
+  // these; matchesFilters() keeps narrowing inside what was loaded.
+  const kbSearchQ = kbSearch.toLowerCase().trim()
+  const kbPersonQuery = !!kbSearchQ && assignees.some(p => (p.name || '').toLowerCase().includes(kbSearchQ))
+  useEffect(() => {
+    if (!onFiltersChange) return
+    const t = setTimeout(() => onFiltersChange({
+      q: kbSearchQ, qperson: kbPersonQuery ? '1' : '', sort: 'board',
+      status: kbStatuses, priority: kbPriorities, team: kbLabels,
+      category: kbCategories.map(c => c || '__none'), person: kbPerson.trim(),
+      startFrom: kbStartFrom, startTo: kbStartTo, dueFrom: kbDueFrom, dueTo: kbDueTo,
+      dueDates: kbDueDates, dueWindow: kbDate,
+    }), kbSearchQ || kbPerson ? 300 : 0)
+    return () => clearTimeout(t)
+  }, [onFiltersChange, kbSearchQ, kbPersonQuery, kbStatuses, kbPriorities, kbLabels, kbCategories, kbPerson, kbStartFrom, kbStartTo, kbDueFrom, kbDueTo, kbDueDates, kbDate])
 
   const hasKbFilters = !!(kbSearch || kbPriorities.length || kbStatuses.length || kbDate ||
     kbStartFrom || kbStartTo || kbDueFrom || kbDueTo || kbDueDates.length || kbPerson || kbLabels.length ||

@@ -6,6 +6,7 @@ const { requirePermission, requireProjectAccess } = require('../../../../../lib/
 const { stripTasksMedia, stripTaskMedia, validateAttachments, AttachmentError } = require('../../../../../lib/task-media');
 const { sendJsonCached } = require('../../../../../lib/etag');
 const { hideOldClosed } = require('../../../../../lib/task-closed-filter');
+const { taskPage } = require('../../../../../lib/task-page');
 const { sanitizeAcceptance, stampAcceptance } = require('../../../../../lib/task-acceptance');
 const { allowCreateUnder } = require('../../../../../lib/task-nesting');
 const { requestedEpicIds, epicIdsOf } = require('../../../../../lib/epic-ids');
@@ -52,6 +53,13 @@ async function handler(req, res) {
         ? merged.map(t => ({ id: t.id, seq: t.seq ?? null, number: t.number, title: t.title, parentId: t.parentId, status: t.status, points: t.points, epicIds: epicIdsOf(t), archived: !!t.archived, priority: t.priority, carryOver: t.carryOver || 0, version: t.version }))
         : merged;
       return sendJsonCached(req, res, slim);
+    }
+    // ?page=1: one filtered, sorted page of stories with their subtrees — the Tasks
+    // page (lib/task-page.js). Paged on the raw list, media stripped on the page only.
+    if (req.query.page) {
+      const out = taskPage(await listTasks(slug, v), { query: req.query, prefix: String(req.query.prefix || '') });
+      out.tasks = stripTasksMedia(out.tasks, slug, v);
+      return sendJsonCached(req, res, out);
     }
     // ?closedDays=N: stories closed (Done / Obsolete) more than N days ago are left out
     // with their sub-tasks (lib/task-closed-filter.js) — the Tasks page default. The

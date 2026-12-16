@@ -232,6 +232,7 @@ export default function Guide({ currentUser }) {
             <Section s={sec('board')} hidden={hidden}>
               <p>The Tasks page has three views — switch at the top right. The <em>All tasks</em> tab shows the project's <strong>latest version</strong>; the <em>Version</em> dropdown beside it switches to another version's list. New stories — from here, Backlog, <em>+ Add task</em> or the Claude connector — land in the latest version unless you have picked another version.</p>
               <p>To keep the page fast, stories that were <strong>closed (Done or Obsolete) more than 30 days ago</strong> are not loaded, together with their sub-tasks. A button beside the status counts says how many are hidden — <em>Show all</em> loads them for that visit. A link to one of those tasks loads everything by itself.</p>
+              <p>The list and the board load <strong>50 stories at a time</strong> (each with all its sub-tasks); <em>Show more stories</em> at the bottom loads the next 50. Search, filters and sort run on the server over the whole list, so a search finds a task even in a story that isn't loaded yet. The status counts always cover the whole list. The calendar loads the month on screen, plus up to 100 unscheduled open tasks.</p>
               <h3>Board</h3>
               <ul>
                 <li><strong>Only stories are cards.</strong> Drag a story to another column to change its status.</li>

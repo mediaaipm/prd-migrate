@@ -6,6 +6,7 @@ const { requirePermission, requireProjectAccess } = require('../../../../../../.
 const { stripTasksMedia, stripTaskMedia, validateAttachments, AttachmentError } = require('../../../../../../../lib/task-media');
 const { sendJsonCached } = require('../../../../../../../lib/etag');
 const { hideOldClosed } = require('../../../../../../../lib/task-closed-filter');
+const { taskPage } = require('../../../../../../../lib/task-page');
 const { sanitizeAcceptance, stampAcceptance } = require('../../../../../../../lib/task-acceptance');
 const { allowCreateUnder } = require('../../../../../../../lib/task-nesting');
 const { requestedEpicIds, epicIdsOf } = require('../../../../../../../lib/epic-ids');
@@ -20,6 +21,13 @@ async function handler(req, res) {
     if (!await requirePermission('task:view', slug)(req, res)) return;
     // Attachment bytes are served by /api/projects/{slug}/media/... — see lib/task-media.js.
     // ETag'd for the same reason as the root list — see lib/etag.js.
+    // ?page=1: one filtered, sorted page of stories with their subtrees — the Tasks
+    // page (lib/task-page.js). Paged on the raw list, media stripped on the page only.
+    if (req.query.page) {
+      const out = taskPage(await listTasks(slug, version), { query: req.query, prefix: String(req.query.prefix || '') });
+      out.tasks = stripTasksMedia(out.tasks, slug, version);
+      return sendJsonCached(req, res, out);
+    }
     // ?closedDays=N: stories closed (Done / Obsolete) more than N days ago are left out
     // with their sub-tasks (lib/task-closed-filter.js) — the Tasks page default. The
     // count goes in X-Hidden-Closed so the page can offer "Show all".

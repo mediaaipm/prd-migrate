@@ -124,7 +124,7 @@ function dueKey(task) {
   return ymd(d)
 }
 
-export default function CalendarView({ tasks, apiBase, slug, currentUser }) {
+export default function CalendarView({ tasks, apiBase, slug, currentUser, onFiltersChange, undatedTotal }) {
   const today = new Date()
   const savedColumns = useColumns(slug)
   const columns = columnsWithTaskStatuses(savedColumns, tasks)
@@ -161,6 +161,14 @@ export default function CalendarView({ tasks, apiBase, slug, currentUser }) {
   const month = cursor.getMonth()
   const firstDow = new Date(year, month, 1).getDay()
   const daysInMonth = new Date(year, month + 1, 0).getDate()
+
+  // Server side (lib/task-page.js calendar mode): tasks due in the shown month, plus
+  // undated open work (capped — `undatedTotal` is the full count).
+  const ymdOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  const winFrom = ymdOf(new Date(year, month, 1)), winTo = ymdOf(new Date(year, month + 1, 0))
+  useEffect(() => {
+    if (onFiltersChange) onFiltersChange({ cal: '1', dueFrom: winFrom, dueTo: winTo })
+  }, [onFiltersChange, winFrom, winTo])
 
   const cells = []
   for (let i = 0; i < firstDow; i++) cells.push(null)
@@ -280,7 +288,7 @@ export default function CalendarView({ tasks, apiBase, slug, currentUser }) {
 
       {unscheduled.length > 0 && (
         <div className="cal-unscheduled">
-          <div className="cal-unscheduled-title">Unscheduled ({unscheduled.length})</div>
+          <div className="cal-unscheduled-title">Unscheduled ({undatedTotal > unscheduled.length ? `${unscheduled.length} of ${undatedTotal}` : unscheduled.length})</div>
           <div className="cal-unscheduled-list">
             {unscheduled.map(t => (
               <div

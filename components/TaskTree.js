@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, createContext, useContext } from 'react'
+import { useState, useEffect, useRef, useMemo, useDeferredValue, createContext, useContext } from 'react'
 import { isLeadUser, statusBlockedFor, subtaskDoneOpen } from '../lib/roles'
 import { apiFetch } from '../lib/api-fetch'
 import { enqueue } from '../lib/submit-queue'
@@ -767,7 +767,7 @@ function countDescendants(node) {
   return count
 }
 
-export default function TaskTree({ tasks, apiBase, slug, onRefresh, currentUser, taskAcl, taskPrefix, focusTaskId, version = null, versions = [] }) {
+export default function TaskTree({ tasks, apiBase, slug, onRefresh, currentUser, taskAcl, taskPrefix, focusTaskId, version = null, versions = [], onFiltersChange, dueDateOptions }) {
   const [moveTask, setMoveTask] = useState(null)
   const sprintIdx = useSprintIndex(slug)
   const [peek, openPeek] = useTaskPeek(onRefresh)
@@ -908,7 +908,7 @@ export default function TaskTree({ tasks, apiBase, slug, onRefresh, currentUser,
   const tree = buildTree(liveTasks, sortBy)
 
   // Distinct due dates present across tasks (YYYY-MM-DD), ascending.
-  const availableDueDates = [...new Set(
+  const availableDueDates = dueDateOptions || [...new Set(
     liveTasks.map(t => (t.dueDate || '').slice(0, 10)).filter(Boolean)
   )].sort()
 
@@ -956,6 +956,21 @@ export default function TaskTree({ tasks, apiBase, slug, onRefresh, currentUser,
     : null
   // Matched tasks plus their ancestors, nested so parents give context to matched children.
   const filteredTree = filtered ? buildFilteredTree(liveTasks, filtered, sortBy) : null
+
+  // The Tasks page pages by story on the server (lib/task-page.js): report the search,
+  // filters and sort so the server picks the matching stories. The rule above keeps
+  // narrowing inside what was loaded.
+  const deferredQ = useDeferredValue(q)
+  useEffect(() => {
+    if (!onFiltersChange) return
+    const t = setTimeout(() => onFiltersChange({
+      q: deferredQ, qperson: isPersonQuery ? '1' : '', qdesc: '1', sort: sortBy,
+      status: filterStatuses, priority: filterPriorities,
+      category: filterCategories.map(c => c || '__none'),
+      startFrom, startTo, dueFrom, dueTo, dueDates,
+    }), deferredQ ? 300 : 0)
+    return () => clearTimeout(t)
+  }, [onFiltersChange, deferredQ, isPersonQuery, sortBy, filterStatuses, filterPriorities, filterCategories, startFrom, startTo, dueFrom, dueTo, dueDates])
 
   // Board columns first (including empty ones the user just added), then any status
   // a task carries that no column covers.
