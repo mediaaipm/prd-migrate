@@ -16,7 +16,6 @@ import { useCategories, categoriesWithTaskValues, categoryMap, effectiveCategory
 import CategoryManager from './CategoryManager'
 import TaskMiniBoard from './TaskMiniBoard'
 import { taskShareLink, copyText } from '../lib/task-link'
-import { attSrc, coverSrc } from '../lib/attachment-src'
 import { withRev, assigneesUrl } from '../lib/config-cache'
 import { statusOptions } from '../lib/subtask-status'
 import MoreMenu from './MoreMenu'
@@ -281,8 +280,6 @@ function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignee
       dueDate: form.dueDate || null,
       numberOverride: form.numberOverride || null,
       points: form.points === '' || form.points == null ? null : Number(form.points),
-      attachments: form.attachments || [],
-      cover: form.cover || null,
       labelIds: form.labelIds || [],
       // Stories only — a sub-task is in its story's epics (the server enforces it).
       ...(node.parentId ? {} : { epicIds: Array.isArray(form.epicIds) ? form.epicIds : [] }),
@@ -424,8 +421,8 @@ function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignee
   const nodeLabels = (Array.isArray(node.labelIds) ? node.labelIds : []).map(lid => labelById[lid]).filter(Boolean)
   // A sub-task is in its story's sprint.
   const storySprint = tree.sprintIdx.byStory[rootId || node.id] || null
-  const hasMeta = nodeEpics.length > 0 || nodeLabels.length > 0 || effCategory || (hasChildren && descTotal > 0) || coverSrc(node)
-    || (node.attachments?.length > 0) || (node.updates?.length > 0) || Number(node.carryOver) > 0
+  const hasMeta = nodeEpics.length > 0 || nodeLabels.length > 0 || effCategory || (hasChildren && descTotal > 0)
+    || (node.updates?.length > 0) || Number(node.carryOver) > 0
   const dueTone = (() => {
     if (!node.dueDate || localStatus === 'done' || localStatus === 'obsolete') return null
     const d = new Date(); const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -509,10 +506,6 @@ function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignee
                     <span className="tl-progress-bar"><span style={{ width: `${Math.round((descDone / descTotal) * 100)}%` }} /></span>
                     {descDone}/{descTotal}
                   </span>
-                )}
-                {coverSrc(node) && <img src={coverSrc(node)} alt="" className="task-row-cover" title="Cover image" loading="lazy" decoding="async" />}
-                {Array.isArray(node.attachments) && node.attachments.length > 0 && (
-                  <span className="tl-meta-item" title={`${node.attachments.length} attachment(s)`}>📎 {node.attachments.length}</span>
                 )}
                 {node.updates && node.updates.length > 0 && (
                   <span className="tl-meta-item" title={`${node.updates.length} comment(s)`}>💬 {node.updates.length}</span>
@@ -642,8 +635,6 @@ function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignee
               dueDate: node.dueDate || '',
               numberOverride: node.numberOverride || '',
               points: node.points == null ? '' : String(node.points),
-              attachments: Array.isArray(node.attachments) ? node.attachments : [],
-              cover: node.cover || null,
               labelIds: Array.isArray(node.labelIds) ? node.labelIds : [],
               epicIds: epicIdsOf(node),
               userStory: node.userStory || null,

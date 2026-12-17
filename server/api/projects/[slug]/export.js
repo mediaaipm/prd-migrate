@@ -1,7 +1,7 @@
 import { getProject, listVersions, getVersion } from '../../../../lib/prd-store'
 import { listTasks } from '../../../../lib/task-store'
 import { requirePermission, requireProjectAccess } from '../../../../lib/require-permission'
-import { stripTasksMedia, hydrateTasksMedia } from '../../../../lib/task-media'
+import { stripTasksMedia } from '../../../../lib/task-media'
 
 function csvEscape(val) {
   if (val === null || val === undefined) return ''
@@ -15,7 +15,7 @@ function csvEscape(val) {
 export default async function handler(req, res) {
   if (req.method !== 'GET') return res.status(405).end()
 
-  const { slug, format = 'json', version, media } = req.query
+  const { slug, format = 'json', version } = req.query
 
   // This route had no identity check of any kind and no middleware covering it, so
   // the full contents of any project — attachments included — were downloadable by
@@ -50,13 +50,8 @@ export default async function handler(req, res) {
   const versions = await listVersions(slug)
   const prdVersions = await Promise.all(versions.map(v => getVersion(slug, v.version)))
 
-  // Attachment bytes are excluded unless ?media=1. A project export otherwise drags
-  // the entire image library through a function every time someone clicks Export;
-  // without media the tasks carry `url`s that resolve against the media route.
-  // With ?media=1 the bytes have to be read back out of their own keys — the task
-  // records no longer carry them.
-  const withMedia = media === '1'
-  const prep = (tasks, v) => (withMedia ? hydrateTasksMedia(slug, v, tasks) : stripTasksMedia(tasks, slug, v))
+  // File attachments were removed (2026-12-17); exports never carry them.
+  const prep = (tasks, v) => stripTasksMedia(tasks, slug, v)
 
   const rootTasks = await prep(await listTasks(slug, null), null)
   const versionTasksMap = {}

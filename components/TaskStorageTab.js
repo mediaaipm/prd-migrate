@@ -147,13 +147,16 @@ function CleanupCard() {
       if (!res.ok) setMsg(d.error || 'Failed')
       else setMsg(action === 'delete-leftovers'
         ? `Deleted ${d.deleted} keys (${(d.named || []).length} unused, ${d.historyLogs || 0} activity logs of deleted tasks).`
-        : `Deleted the old copy of ${(d.deleted || []).length} lists.`)
+        : action === 'delete-attachments'
+          ? `Deleted ${d.deleted} image keys (${mb(d.bytes || 0)}); cleared attachments on ${d.tasks} tasks in ${d.lists} lists and ${d.snapshots} snapshots.`
+          : `Deleted the old copy of ${(d.deleted || []).length} lists.`)
     } finally { setBusy(''); check() }
   }
 
   const lo = data?.leftovers
   const ob = data?.oldBackups || []
   const obBytes = ob.reduce((n, r) => n + r.bytes, 0)
+  const att = data?.attachments || { keys: 0, bytes: 0 }
   return (
     <section className="section-card">
       <div className="section-card-header">
@@ -177,6 +180,20 @@ function CleanupCard() {
                 {busy === 'delete-leftovers' ? 'Deleting…' : 'Delete'}
               </button>
             )}
+          </div>
+          <div className="ts-clean-row">
+            <div>
+              <strong>Attached images</strong>
+              <p className="ts-intro ts-flush">
+                {att.keys
+                  ? `${att.keys} stored images, ${mb(att.bytes)}. File attachments were removed from the app; deleting also clears the attachment fields on tasks and in snapshots. Cannot be undone.`
+                  : 'None stored. (Also clears any attachment fields left on tasks and in snapshots.)'}
+              </p>
+            </div>
+            <button type="button" className="btn-ghost ts-btn ts-danger" disabled={!!busy}
+              onClick={() => remove('delete-attachments', `Delete all ${att.keys} attached images (${mb(att.bytes)}) and clear attachments on every task and snapshot? This cannot be undone.`)}>
+              {busy === 'delete-attachments' ? 'Deleting…' : 'Delete images'}
+            </button>
           </div>
           <div className="ts-clean-row">
             <div>

@@ -52,7 +52,7 @@ function taskApi(slug, item) {
 
 // The story, read in place: description, acceptance criteria (tickable — ticking needs
 // only card access, the server's structure guard keeps authoring to editors), sub-tasks,
-// attachments, comments and the QA history. The verdict buttons sit in the footer.
+// comments and the QA history. The verdict buttons sit in the footer.
 function QaCardModal({ item, slug, id, cardHref, tab, actions, error, onClose, onChanged }) {
   const columns = useColumns(slug) // labels for sub-tasks still on an old column status
   const waiting = tab === 'review' || tab === 'devPassed'
@@ -90,7 +90,6 @@ function QaCardModal({ item, slug, id, cardHref, tab, actions, error, onClose, o
   const us = full ? full.userStory : item.userStory
   const met = acceptance.filter(a => a.done).length
   const description = full ? full.description : item.description
-  const attachments = (full?.attachments || []).filter(a => a && a.url)
   const comments = Array.isArray(full?.updates) ? full.updates : []
   const log = item.qa?.log || []
   const rounds = Number(item.qa?.rounds) || 0
@@ -165,17 +164,6 @@ function QaCardModal({ item, slug, id, cardHref, tab, actions, error, onClose, o
               </ul>
             )}
           </section>
-
-          {attachments.length > 0 && (
-            <section className="qa-modal-sec">
-              <h3>Attachments <span className="qa-modal-count">{attachments.length}</span></h3>
-              <ul className="qa-modal-files">
-                {attachments.map(a => (
-                  <li key={a.id}><a href={a.url} target="_blank" rel="noreferrer">{a.name || 'Attachment'}</a></li>
-                ))}
-              </ul>
-            </section>
-          )}
 
           {comments.length > 0 && (
             <section className="qa-modal-sec">

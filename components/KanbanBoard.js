@@ -26,7 +26,6 @@ import PointsSelect from './PointsSelect'
 import SubtaskList from './SubtaskList'
 import { statusOptions } from '../lib/subtask-status'
 import { taskShareLink, copyText } from '../lib/task-link'
-import { attSrc, coverSrc } from '../lib/attachment-src'
 import { makeChecklistItem, checklistProgress, MAX_CHECKLIST_TEXT } from '../lib/task-checklist'
 import { makeAcceptanceItem, acceptanceProgress, unmetAcceptance, MAX_ACCEPTANCE_TEXT, MAX_ACCEPTANCE_ITEMS } from '../lib/task-acceptance'
 import { USER_STORY_PARTS, MAX_USER_STORY_TEXT, blankUserStory } from '../lib/user-story'
@@ -36,8 +35,6 @@ import { reworkNote } from '../lib/qa-note'
 const PRIORITY_ORDER = ['critical', 'high', 'medium', 'low']
 const PRIORITY_COLOR = { low: '#64748b', medium: '#f59e0b', high: '#dc2626', critical: '#9f1239' }
 const PRIORITY_LABEL = { low: 'Low', medium: 'Med', high: 'High', critical: 'Crit' }
-
-const MAX_ATTACH_BYTES = 1024 * 1024 // 1MB cap per file (stored inline as data URL in Redis)
 
 function isOverdue(dueDate) {
   if (!dueDate) return false
@@ -76,15 +73,6 @@ function parseMentions(text, people) {
   return [...hits]
 }
 
-function readFileAsDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(reader.result)
-    reader.onerror = reject
-    reader.readAsDataURL(file)
-  })
-}
-
 // "18 Nov, 14:05" — short enough for the side rail.
 function fmtWhen(iso) {
   const d = new Date(iso)
@@ -120,8 +108,6 @@ function toEditForm(task) {
     // Empty string, not null: this is an <input> value, and the PUT normalises it back.
     points: task.points == null ? '' : String(task.points),
     labelIds: Array.isArray(task.labelIds) ? task.labelIds : [],
-    attachments: Array.isArray(task.attachments) ? task.attachments : [],
-    cover: task.cover || null,
     updates: Array.isArray(task.updates) ? task.updates : [],
     checklist: Array.isArray(task.checklist) ? task.checklist : [],
     acceptance: Array.isArray(task.acceptance) ? task.acceptance : [],
@@ -406,8 +392,6 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
   // Comments
   const [commentText, setCommentText] = useState('')
 
-  // Drop-zone highlight for the attachment area in the edit modal.
-  const [attachDragOver, setAttachDragOver] = useState(false)
 
   // Checklist composer in the edit modal: the pending new item, and which
   // existing item is open for inline rename.
@@ -1221,45 +1205,6 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
     e.stopPropagation()
     setUpdatesFor(task.id)
     setUpdateText('')
-  }
-
-  // --- Attachments / cover ---
-  async function addAttachments(fileList) {
-    const files = Array.from(fileList || [])
-    if (!files.length) return
-    const added = []
-    for (const f of files) {
-      if (f.size > MAX_ATTACH_BYTES) {
-        alert(`"${f.name}" is too large (max ${Math.round(MAX_ATTACH_BYTES / 1024)}KB).`)
-        continue
-      }
-      const dataUrl = await readFileAsDataUrl(f)
-      added.push({
-        id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        name: f.name,
-        type: f.type,
-        size: f.size,
-        dataUrl,
-        uploadedBy: currentUser?.name || null,
-        uploadedAt: new Date().toISOString(),
-      })
-    }
-    if (added.length) setEditForm(p => ({ ...p, attachments: [...(p.attachments || []), ...added] }))
-  }
-  function removeAttachment(id) {
-    setEditForm(p => ({
-      ...p,
-      attachments: (p.attachments || []).filter(a => a.id !== id),
-      cover: p.cover && p.cover.attId === id ? null : p.cover,
-    }))
-  }
-  function setCover(att) {
-    // Reference only — the bytes already live on the attachment, and storing a
-    // second copy here doubled every covered image in redis and on the wire.
-    setEditForm(p => ({ ...p, cover: { attId: att.id } }))
-  }
-  function clearCover() {
-    setEditForm(p => ({ ...p, cover: null }))
   }
 
   async function updateStatus(taskId, newStatus) {
@@ -2183,7 +2128,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
     // A swimlane cell is one of seven-plus columns inside one of many lanes, so a
     // card there gets a fraction of the width a column-board card gets. It carries
     // only what the grid cannot already say: which task, how urgent, and which
-    // labels it wears. Everything else — assignees, dates, attachments — is one
+    // labels it wears. Everything else — assignees, dates — is one
     // click away in the modal, and on the hover title so nothing is actually lost.
     if (swim) {
       const idLabel = task.number || (task.seq != null ? (taskPrefix ? `${taskPrefix}-${task.seq}` : `#${task.seq}`) : '')
@@ -2284,12 +2229,6 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
               <span className="kanban-card-parent-crumb-title">{parent.title}</span>
             </div>
           )}
-          {/* An <img>, not a CSS background: a background-image cannot be lazy-loaded,
-              so a column of cards would fetch every cover at once whether or not any
-              of them was ever scrolled into view. */}
-          {coverSrc(task) && (
-            <img src={coverSrc(task)} alt="" className="kanban-card-cover" loading="lazy" decoding="async" />
-          )}
           {renderCardLabels(task)}
           <div className="kanban-card-header">
             {renderCardCategory(task)}
@@ -2353,9 +2292,6 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
                 onClick={e => openUpdates(e, task)}
                 onKeyDown={e => { if (e.key === 'Enter') openUpdates(e, task) }}
               >💬 {task.updates.length}</span>
-            )}
-            {task.attachments?.length > 0 && (
-              <span className="task-meta-chip" title={`${task.attachments.length} attachment(s)`}>📎 {task.attachments.length}</span>
             )}
             {(() => {
               const { done, total } = checklistProgress(task)
@@ -3618,63 +3554,6 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
                     </div>
                   )
                 })()}
-
-                {/* Attachments + cover */}
-                <div className="task-modal-section">
-                  <div className="task-modal-section-title">
-                    Attachments
-                    {(editForm.attachments || []).length > 0 && (
-                      <span className="kanban-subtask-count">{editForm.attachments.length}</span>
-                    )}
-                  </div>
-                  {(editForm.attachments || []).length > 0 && (
-                    <div className="task-attach-grid">
-                      {editForm.attachments.map(att => {
-                        const isImg = (att.type || '').startsWith('image/')
-                        const isCover = editForm.cover?.attId === att.id
-                        return (
-                          <div key={att.id} className={`task-attach-tile${isCover ? ' is-cover' : ''}`}>
-                            <a className="task-attach-preview" href={attSrc(att)} target="_blank" rel="noopener noreferrer" title="Open">
-                              {isImg
-                                ? <img src={attSrc(att)} alt={att.name} loading="lazy" decoding="async" />
-                                : <span className="task-attach-icon">📄</span>}
-                            </a>
-                            {isCover && <span className="task-attach-flag">Cover</span>}
-                            <div className="task-attach-meta">
-                              <a href={attSrc(att)} target="_blank" rel="noopener noreferrer" className="kanban-attach-name" title={att.name}>{att.name}</a>
-                              {att.size ? <span className="task-attach-size">{Math.max(1, Math.round(att.size / 1024))} KB</span> : null}
-                            </div>
-                            <div className="task-attach-actions">
-                              <a href={attSrc(att)} download={att.name} className="task-attach-action" title="Download">⤓</a>
-                              {isImg && (
-                                <button type="button" className="task-attach-action" title={isCover ? 'Unset cover' : 'Set as cover'} onClick={() => isCover ? clearCover() : setCover(att)}>
-                                  {isCover ? '★' : '☆'}
-                                </button>
-                              )}
-                              <button type="button" className="task-attach-action task-attach-action--danger" title="Remove" onClick={() => removeAttachment(att.id)}>✕</button>
-                            </div>
-                          </div>
-                        )
-                      })}
-                    </div>
-                  )}
-                  <label
-                    className={`task-attach-drop${attachDragOver ? ' is-over' : ''}`}
-                    onDragOver={e => { e.preventDefault(); e.stopPropagation(); if (!attachDragOver) setAttachDragOver(true) }}
-                    onDragLeave={() => setAttachDragOver(false)}
-                    onDrop={e => { e.preventDefault(); e.stopPropagation(); setAttachDragOver(false); addAttachments(e.dataTransfer.files) }}
-                  >
-                    <input
-                      type="file"
-                      multiple
-                      className="task-attach-input"
-                      onChange={e => { addAttachments(e.target.files); e.target.value = '' }}
-                    />
-                    <span className="task-attach-drop-text">
-                      <span aria-hidden="true">📎</span> Drop files here or <strong>browse</strong>
-                    </span>
-                  </label>
-                </div>
 
                 {/* Comments / activity */}
                 <div className="task-modal-section">

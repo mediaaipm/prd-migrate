@@ -10,7 +10,7 @@ const { requirePermission, requireProjectAccess, hasPermission, isAssignee, assi
 const { requireSuperAdmin } = require('../../../../../lib/require-superadmin');
 const { getProjectMeta } = require('../../../../../lib/prd-store');
 const { getEffectiveRolePolicy, isStatusRestricted } = require('../../../../../lib/role-policy');
-const { stripTaskMedia, stripTasksMedia, mergeTaskMedia, validateAttachments, AttachmentError } = require('../../../../../lib/task-media');
+const { stripTaskMedia, stripTasksMedia } = require('../../../../../lib/task-media');
 const { sanitizeChecklist, stampChecklist } = require('../../../../../lib/task-checklist');
 const { sanitizeAcceptance, stampAcceptance, acceptanceStructureIntact } = require('../../../../../lib/task-acceptance');
 const { sanitizeUserStory } = require('../../../../../lib/user-story');
@@ -181,11 +181,8 @@ async function route(req, res) {
     const cascaded = [];
     let task;
     try {
-      validateAttachments(updates.attachments);
-      updates = mergeTaskMedia(updates, before);
       task = await updateTask(slug, v, taskId, updates, { cascade: canEditTask, cascaded });
     } catch (e) {
-      if (e instanceof AttachmentError) return res.status(413).json({ error: e.message });
       if (e && e.code === 'TASK_ID') return res.status(409).json({ error: e.message });
       if (e && (e.code === 'TASK_POINTS' || e.code === 'TASK_STATUS')) return res.status(400).json({ error: e.message });
       throw e;

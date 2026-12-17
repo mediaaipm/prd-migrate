@@ -2200,7 +2200,6 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
 .kanban-card--child .kanban-card-meta { gap: 3px; }
 .kanban-card--child .task-meta-chip { font-size: 10px; padding: 1px 5px; }
 .kanban-card--child .kanban-assignee-avatar { width: 18px; height: 18px; font-size: 9px; }
-.kanban-card--child .kanban-card-cover { height: 60px; }
 
 .kanban-sub-badge {
   font-size: 9px;
@@ -2918,101 +2917,6 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
   background: var(--tint-green-bg);
 }
 
-/* Attachments as tiles */
-.task-attach-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
-  gap: 10px;
-}
-.task-attach-tile {
-  position: relative;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface-2);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-.task-attach-tile.is-cover { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.task-attach-preview {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 92px;
-  background: var(--bg);
-  overflow: hidden;
-}
-.task-attach-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.task-attach-icon { font-size: 26px; }
-.task-attach-flag {
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: .04em;
-  text-transform: uppercase;
-  padding: 2px 6px;
-  border-radius: 10px;
-  background: var(--accent);
-  color: var(--on-accent);
-}
-.task-attach-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding: 6px 8px 8px;
-  min-width: 0;
-}
-.task-attach-meta .kanban-attach-name { font-size: 12px; }
-.task-attach-size { font-size: 10px; color: var(--muted); }
-.task-attach-actions {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  display: flex;
-  gap: 3px;
-  opacity: 0;
-  transition: opacity .12s;
-}
-.task-attach-tile:hover .task-attach-actions,
-.task-attach-tile:focus-within .task-attach-actions { opacity: 1; }
-.task-attach-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 5px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  font-size: 11px;
-  line-height: 1;
-  text-decoration: none;
-  cursor: pointer;
-}
-.task-attach-action:hover { background: var(--hover); }
-.task-attach-action--danger:hover { color: var(--danger); border-color: var(--danger); }
-
-.task-attach-drop {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 14px;
-  border: 1px dashed var(--border);
-  border-radius: 8px;
-  color: var(--muted);
-  font-size: 12px;
-  cursor: pointer;
-  transition: border-color .12s, background .12s, color .12s;
-}
-.task-attach-drop:hover { border-color: var(--accent); color: var(--text); }
-.task-attach-drop.is-over { border-color: var(--accent); background: var(--hover); color: var(--text); }
-.task-attach-drop strong { color: var(--accent); font-weight: 600; }
-.task-attach-input { display: none; }
-
 /* Comments — compose on top, thread below, initial avatar per author */
 .task-modal-comment-form {
   padding: 0;
@@ -3371,22 +3275,6 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
 .task-form-labels-chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .task-form-labels .kanban-label-required { margin-top: 0; }
 
-/* Card cover image */
-/* An <img> rather than a background-image so it can be lazy-loaded. The negative
-   margins cancel the card's 10px/12px padding to bleed the cover to the card edges,
-   so the width has to add those 12px back on each side. object-fit/position stand in
-   for what background-size/background-position used to do. */
-.kanban-card-cover {
-  display: block;
-  width: calc(100% + 24px);
-  height: 90px;
-  margin: -10px -12px 8px;
-  border-radius: var(--radius) var(--radius) 0 0;
-  object-fit: cover;
-  object-position: center;
-  background: var(--bg); /* placeholder while the lazy image is still pending */
-}
-
 /* Within-column drop indicators */
 /* Insertion indicator when dragging a card between others. The margin opens a
    gap so the drop point is obvious and the reflow reads as a smooth slide. */
@@ -3409,16 +3297,10 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
 .kanban-quick-add { padding: 4px 2px; }
 .kanban-quick-add textarea { width: 100%; box-sizing: border-box; resize: vertical; font-size: 13px; }
 
-/* Attachments */
-.kanban-attach-section, .kanban-comments-section {
+/* Comments */
+.kanban-comments-section {
   border-top: 1px solid var(--border); padding-top: 10px;
 }
-.kanban-attach-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
-.kanban-attach-item { display: flex; align-items: center; gap: 8px; font-size: 12px; }
-.kanban-attach-thumb { width: 40px; height: 40px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); }
-.kanban-attach-file { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; font-size: 18px; background: var(--bg); border-radius: 6px; }
-.kanban-attach-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); text-decoration: none; }
-.kanban-attach-name:hover { text-decoration: underline; }
 
 /* Label manager */
 .kanban-label-mgr-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
@@ -4230,27 +4112,9 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
 .cal-task-num { color: var(--muted); margin-right: 4px; }
 .cal-task-done { text-decoration: line-through; opacity: .6; }
 .cal-task { display: flex; align-items: center; gap: 4px; }
-.cal-task-cover { width: 16px; height: 16px; object-fit: cover; border-radius: 3px; flex-shrink: 0; }
-.cal-task-attach { margin-left: auto; font-size: 10px; }
 
 /* Task images — list + calendar forms */
-.task-form-images { display: flex; flex-direction: column; gap: 8px; }
-.task-form-thumbs { display: flex; flex-wrap: wrap; gap: 8px; }
-.task-form-thumb { position: relative; width: 64px; height: 64px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); }
-.task-form-thumb.is-cover { border-color: #f59e0b; box-shadow: 0 0 0 2px rgba(245,158,11,.3); }
-.task-form-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.task-form-thumb-cover, .task-form-thumb-remove {
-  position: absolute; top: 2px; border: none; cursor: pointer; line-height: 1;
-  background: rgba(0,0,0,.55); color: #fff; border-radius: 4px; padding: 1px 4px; font-size: 11px;
-}
-.task-form-thumb-cover { left: 2px; }
-.task-form-thumb-remove { right: 2px; }
-.task-form-image-add {
-  display: inline-block; align-self: flex-start; cursor: pointer; font-size: 12px; font-weight: 600;
-  color: var(--accent, #2563eb); padding: 4px 10px; border: 1px dashed var(--border); border-radius: 6px;
-}
-.task-form-image-add:hover { background: var(--bg); }
-.task-row-cover { width: 20px; height: 20px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border); vertical-align: middle; }
+
 .task-detail-thumbs { display: flex; flex-wrap: wrap; gap: 8px; }
 .task-detail-thumb { width: 90px; height: 90px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); }
 .cal-unscheduled { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px; }
@@ -7106,7 +6970,6 @@ html[data-mode="dark"] .task-assignee-avatar { filter: brightness(1.55) saturate
 .tl-progress-bar > span { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
 .tl-progress--complete { color: var(--tint-green-fg); }
 .tl-progress--complete .tl-progress-bar > span { background: var(--tint-green-fg); }
-.task-row .task-row-cover { width: 16px; height: 16px; }
 
 /* Status: dot + label, no box until you point at it. */
 .tl-status {
@@ -7536,7 +7399,7 @@ button.qa-card-name { background: none; border: none; padding: 0; text-align: le
 .qa-modal-count { text-transform: none; letter-spacing: 0; font-weight: 500; }
 .qa-modal-desc { margin: 0; font-size: 14px; line-height: 1.55; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
 .qa-modal-empty { margin: 0; font-size: 13px; color: var(--muted); font-style: italic; }
-.qa-modal-ac, .qa-modal-subs, .qa-modal-files, .qa-modal-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.qa-modal-ac, .qa-modal-subs, .qa-modal-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .qa-modal-ac label { display: flex; align-items: flex-start; gap: 8px; padding: 6px 8px; border-radius: calc(var(--radius) - 4px); font-size: 14px; color: var(--text); cursor: pointer; overflow-wrap: anywhere; }
 .qa-modal-ac label:hover { background: var(--hover); }
 .qa-modal-ac input { margin-top: 3px; accent-color: var(--accent); flex-shrink: 0; }
@@ -7554,7 +7417,6 @@ button.qa-card-name { background: none; border: none; padding: 0; text-align: le
 .qa-modal-sub-status--review { background: var(--tint-violet-bg); color: var(--tint-violet-fg); }
 .qa-modal-sub-status--blocked { background: var(--tint-red-bg); color: var(--tint-red-fg); }
 .qa-modal-sub-status--rework { background: var(--tint-amber-bg); color: var(--tint-amber-fg); }
-.qa-modal-files a { font-size: 13px; color: var(--accent); overflow-wrap: anywhere; }
 .qa-modal-log li { padding: 8px 10px; background: var(--surface-2); border-radius: calc(var(--radius) - 4px); font-size: 13px; }
 .qa-modal-log-head { color: var(--muted); font-size: 12px; }
 .qa-modal-log-head strong { color: var(--text); font-weight: 600; }
@@ -7658,9 +7520,6 @@ button.qa-card-name { background: none; border: none; padding: 0; text-align: le
 .peek-chip { display: inline-flex; align-items: center; margin: 0 6px 4px 0; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; background: color-mix(in srgb, var(--status-color) 16%, transparent); color: color-mix(in srgb, var(--status-color) 70%, var(--text)); border: 1px solid color-mix(in srgb, var(--status-color) 35%, transparent); }
 .peek-muted { color: var(--muted); font-size: 12px; }
 .peek-note { font-size: 12.5px; color: var(--muted); background: var(--surface-2); border-radius: 8px; padding: 6px 10px; }
-.peek-thumbs { display: flex; flex-wrap: wrap; gap: 8px; }
-.peek-thumb { display: flex; align-items: center; justify-content: center; width: 96px; height: 72px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface-2); font-size: 11px; color: var(--muted); text-align: center; padding: 2px; text-decoration: none; }
-.peek-thumb img { width: 100%; height: 100%; object-fit: cover; }
 .peek-comment { display: flex; gap: 8px; align-items: flex-end; margin-top: 8px; }
 .peek-comment textarea { flex: 1; resize: vertical; min-height: 40px; }
 .sprint-select { display: inline-flex; flex-direction: column; gap: 3px; max-width: 100%; }

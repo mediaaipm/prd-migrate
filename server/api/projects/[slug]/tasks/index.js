@@ -3,7 +3,7 @@ const { isRetired } = require('../../../../../lib/obsolete');
 const { logAudit, getAuditUser } = require('../../../../../lib/audit-log');
 const { recordTaskCreate } = require('../../../../../lib/task-history-store');
 const { requirePermission, requireProjectAccess } = require('../../../../../lib/require-permission');
-const { stripTasksMedia, stripTaskMedia, validateAttachments, AttachmentError } = require('../../../../../lib/task-media');
+const { stripTasksMedia, stripTaskMedia } = require('../../../../../lib/task-media');
 const { sendJsonCached } = require('../../../../../lib/etag');
 const { hideOldClosed } = require('../../../../../lib/task-closed-filter');
 const { taskPage } = require('../../../../../lib/task-page');
@@ -75,7 +75,7 @@ async function handler(req, res) {
   }
   if (req.method === 'POST') {
     if (!await requirePermission('task:create', slug)(req, res)) return;
-    const { id, title, description, status, priority, assignee, assignees, startDate, dueDate, parentId, numberOverride, attachments, cover, labelIds, category, points, acceptance, userStory } = req.body || {};
+    const { id, title, description, status, priority, assignee, assignees, startDate, dueDate, parentId, numberOverride, labelIds, category, points, acceptance, userStory } = req.body || {};
     if (!title) return res.status(400).json({ error: 'title is required' });
     const epicIds = requestedEpicIds(req.body) || [];
     const epicError = await epicLinkError(slug, epicIds, parentId);
@@ -93,10 +93,8 @@ async function handler(req, res) {
     const acceptanceList = stampAcceptance(sanitizeAcceptance(acceptance), [], getAuditUser(req)?.name || null);
     let task;
     try {
-      validateAttachments(attachments);
-      task = await createTask(slug, v, { id, title, description, status: initialStatus, priority, assignee, assignees, assignedBy, startDate, dueDate, parentId, numberOverride, attachments, cover, labelIds, category, points, epicIds, acceptance: acceptanceList, userStory });
+      task = await createTask(slug, v, { id, title, description, status: initialStatus, priority, assignee, assignees, assignedBy, startDate, dueDate, parentId, numberOverride, labelIds, category, points, epicIds, acceptance: acceptanceList, userStory });
     } catch (e) {
-      if (e instanceof AttachmentError) return res.status(413).json({ error: e.message });
       // The stored list would exceed what redis accepts in one write. Report it as
       // the storage problem it is instead of an unexplained 500.
       if (e && e.code === 'TASK_LIST_SIZE') return res.status(507).json({ error: e.message });

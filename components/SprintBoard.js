@@ -227,7 +227,7 @@ export default function SprintBoard({ slug, tasks, currentUser, taskAcl, taskPre
     apiFetch(`/api/projects/${slug}/labels`).then(r => (r.ok ? r.json() : [])).then(d => setLabels(Array.isArray(d) ? d : [])).catch(() => {})
   }
 
-  // The full card — comments, attachments, history, authoring acceptance criteria —
+  // The full card — comments, history, authoring acceptance criteria —
   // still lives on the task page. This is the link there, not a redirect on click.
   function fullCardHref(task) {
     const q = task.version
@@ -251,8 +251,6 @@ export default function SprintBoard({ slug, tasks, currentUser, taskAcl, taskPre
       numberOverride: task.numberOverride || '',
       // Empty string, not null: this is an <input> value, and the PUT normalises it back.
       points: task.points == null ? '' : String(task.points),
-      attachments: Array.isArray(task.attachments) ? task.attachments : [],
-      cover: task.cover || null,
       labelIds: Array.isArray(task.labelIds) ? task.labelIds : [],
       userStory: task.userStory || null,
       acceptance: Array.isArray(task.acceptance) ? task.acceptance : [],

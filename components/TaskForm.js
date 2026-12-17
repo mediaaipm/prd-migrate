@@ -5,24 +5,12 @@ import { statusOptions, isSubtaskStatus, subtaskStatus } from '../lib/subtask-st
 import AssigneeInput from './AssigneeInput'
 import AutoTextarea from './AutoTextarea'
 import SubmitButton from './SubmitButton'
-import { attSrc } from '../lib/attachment-src'
 import { makeAcceptanceItem, MAX_ACCEPTANCE_TEXT, MAX_ACCEPTANCE_ITEMS } from '../lib/task-acceptance'
 import { USER_STORY_PARTS, MAX_USER_STORY_TEXT, blankUserStory } from '../lib/user-story'
 import EpicPicker from './EpicPicker'
 
-const MAX_ATTACH_BYTES = 1024 * 1024 // 1MB cap per image (stored inline as data URL in Redis)
-
-function readFileAsDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(reader.result)
-    reader.onerror = reject
-    reader.readAsDataURL(file)
-  })
-}
-
 export function blankForm() {
-  return { title: '', description: '', status: 'todo', priority: 'medium', category: '', epicIds: [], assignees: [], assignedBy: '', startDate: '', dueDate: '', numberOverride: '', points: '', attachments: [], cover: null, labelIds: [], userStory: blankUserStory(), acceptance: [] }
+  return { title: '', description: '', status: 'todo', priority: 'medium', category: '', epicIds: [], assignees: [], assignedBy: '', startDate: '', dueDate: '', numberOverride: '', points: '', labelIds: [], userStory: blankUserStory(), acceptance: [] }
 }
 
 // The one task composer/editor. The list, the board and the board's modals all
@@ -111,7 +99,7 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
     if (!keepOpen) return
     // Keep the inherited defaults (status, priority, assignees, dates); clear what is
     // unique to the task just added.
-    setForm(p => ({ ...p, title: '', description: '', numberOverride: '', attachments: [], cover: null, userStory: blankUserStory(), acceptance: [] }))
+    setForm(p => ({ ...p, title: '', description: '', numberOverride: '', userStory: blankUserStory(), acceptance: [] }))
     pendingAssignee.current = ''
     requestAnimationFrame(() => titleRef.current?.focus())
   }
@@ -121,33 +109,6 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
   }
   function onTitleKeyDown(e) {
     if (e.key === 'Enter' && !e.nativeEvent?.isComposing) { e.preventDefault(); submit() }
-  }
-
-  async function addImages(fileList) {
-    const files = Array.from(fileList || [])
-    const added = []
-    for (const file of files) {
-      if (!(file.type || '').startsWith('image/')) continue
-      if (file.size > MAX_ATTACH_BYTES) { alert(`"${file.name}" is too large (max ${Math.round(MAX_ATTACH_BYTES / 1024)}KB).`); continue }
-      const dataUrl = await readFileAsDataUrl(file)
-      added.push({
-        id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        name: file.name, type: file.type, size: file.size, dataUrl,
-        uploadedAt: new Date().toISOString(),
-      })
-    }
-    if (added.length) setForm(p => ({ ...p, attachments: [...(p.attachments || []), ...added] }))
-  }
-  function removeImage(id) {
-    setForm(p => ({
-      ...p,
-      attachments: (p.attachments || []).filter(a => a.id !== id),
-      cover: p.cover && p.cover.attId === id ? null : p.cover,
-    }))
-  }
-  function toggleCover(att) {
-    // Reference only — see setCover in KanbanBoard.
-    setForm(p => ({ ...p, cover: p.cover?.attId === att.id ? null : { attId: att.id } }))
   }
 
   const addAnotherBox = allowAddAnother ? (
@@ -293,28 +254,6 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
           ? <div className="task-form-hint">Assigned by <strong>{form.assignedBy}</strong></div>
           : <input className="form-input" placeholder="Your name (added by)" value={form.assignedBy || ''} onChange={f('assignedBy')} />
       )}
-      <div className="task-form-images">
-        {(form.attachments || []).length > 0 && (
-          <div className="task-form-thumbs">
-            {(form.attachments || []).map(att => {
-              const isCover = form.cover?.attId === att.id
-              return (
-                <div key={att.id} className={`task-form-thumb${isCover ? ' is-cover' : ''}`}>
-                  <a href={attSrc(att)} target="_blank" rel="noopener noreferrer" title={att.name}>
-                    <img src={attSrc(att)} alt={att.name} />
-                  </a>
-                  <button type="button" className="task-form-thumb-cover" onClick={() => toggleCover(att)} title={isCover ? 'Unset cover' : 'Set as cover'}>{isCover ? '★' : '☆'}</button>
-                  <button type="button" className="task-form-thumb-remove" onClick={() => removeImage(att.id)} title="Remove">✕</button>
-                </div>
-              )
-            })}
-          </div>
-        )}
-        <label className="task-form-image-add">
-          + Add image
-          <input type="file" accept="image/*" multiple onChange={e => { addImages(e.target.files); e.target.value = '' }} style={{ display: 'none' }} />
-        </label>
-      </div>
       <div className="task-form-row">
         <label className="task-form-date">
           <span className="task-form-date-label">Start</span>

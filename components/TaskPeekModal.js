@@ -12,7 +12,6 @@ import { withRev, assigneesUrl, accessUrl } from '../lib/config-cache'
 import { scopeUserToProject } from '../lib/scoped-user'
 import { hasPerm } from '../lib/client-permissions'
 import { useSprintIndex, dateRange } from '../lib/sprints'
-import { attSrc } from '../lib/attachment-src'
 import PersonLink from './PersonLink'
 import TaskForm from './TaskForm'
 import SprintSelect from './SprintSelect'
@@ -174,8 +173,6 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
       dueDate: form.dueDate || null,
       numberOverride: form.numberOverride || null,
       points: form.points === '' || form.points == null ? null : Number(form.points),
-      attachments: form.attachments || [],
-      cover: form.cover || null,
       labelIds: form.labelIds || [],
       ...(task.parentId ? {} : { epicIds: Array.isArray(form.epicIds) ? form.epicIds : [] }),
       ...('userStory' in form ? { userStory: form.userStory } : {}),
@@ -201,7 +198,6 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
   const acceptance = Array.isArray(task?.acceptance) ? task.acceptance : []
   const checklist = Array.isArray(task?.checklist) ? task.checklist : []
   const comments = Array.isArray(task?.updates) ? task.updates : []
-  const attachments = (task?.attachments || []).filter(a => a && (a.url || a.dataUrl))
   const assigned = names(task?.assignees)
   const labelById = useMemo(() => Object.fromEntries(labels.map(l => [l.id, l])), [labels])
   const taskLabels = (task?.labelIds || []).map(lid => labelById[lid]).filter(Boolean)
@@ -239,8 +235,6 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
                 dueDate: task.dueDate || '',
                 numberOverride: task.numberOverride || '',
                 points: task.points == null ? '' : String(task.points),
-                attachments: Array.isArray(task.attachments) ? task.attachments : [],
-                cover: task.cover || null,
                 labelIds: Array.isArray(task.labelIds) ? task.labelIds : [],
                 epicIds: epicIdsOf(task),
                 userStory: task.userStory || null,
@@ -393,23 +387,6 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
                       </li>
                     ))}
                   </ul>
-                </section>
-              )}
-
-              {attachments.length > 0 && (
-                <section className="qa-modal-sec">
-                  <h3>Attachments <span className="qa-modal-count">{attachments.length}</span></h3>
-                  <div className="peek-thumbs">
-                    {attachments.map(a => {
-                      const src = attSrc(a)
-                      const img = /^image\//.test(a.type || '') || /\.(png|jpe?g|gif|webp|svg)$/i.test(a.name || '')
-                      return (
-                        <a key={a.id || src} href={src} target="_blank" rel="noreferrer" title={a.name || 'Attachment'} className="peek-thumb">
-                          {img ? <img src={src} alt={a.name || ''} loading="lazy" decoding="async" /> : <span>{a.name || 'Attachment'}</span>}
-                        </a>
-                      )
-                    })}
-                  </div>
                 </section>
               )}
 

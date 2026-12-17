@@ -236,7 +236,6 @@ const TOOLS = [
         checklist: (t.checklist || []).map(c => ({ id: c.id, text: c.text, done: !!c.done })),
         qa: t.qa ? { state: t.qa.state, rounds: t.qa.rounds || 0, note: t.qa.note || null, devPass: !!t.qa.devPass } : null,
         comments: (t.updates || []).slice(-20).map(u => ({ author: u.author, at: u.createdAt, text: u.text })),
-        attachments: (t.attachments || []).map(x => x?.name).filter(Boolean),
         story: (fam.ancestors || []).length ? slim(fam.ancestors[0]) : null,
         subtasks: (fam.children || []).map(slim),
       }
