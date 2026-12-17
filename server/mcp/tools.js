@@ -112,7 +112,7 @@ const S = {
   task: { type: 'string', description: 'Task key like ENG-123, or a task id.' },
   status: { type: 'string', description: 'Status key, e.g. backlog, todo, in-progress, in-review (QA Review), need-rework, blocked, done, obsolete — or a custom column key from get_project. Sub-tasks take only todo, in-progress, done, obsolete (no in-review on a sub-task).' },
   priority: { type: 'string', enum: ['low', 'medium', 'high'] },
-  assignees: { type: 'array', items: { type: 'string' }, description: 'Display names, as shown in the app.' },
+  assignees: { type: 'array', items: { type: 'string' }, description: 'Display names of people added in the task manager, as shown in the app — any other name is refused.' },
   date: { type: 'string', description: 'YYYY-MM-DD' },
   teams: { type: 'array', items: { type: 'string', enum: ['frontend', 'backend', 'mobile', 'design', 'qa'] }, description: 'Team(s) doing the work (optional): frontend, backend, mobile, design, qa.' },
   points: { type: 'number', description: 'Fibonacci: 1, 2, 3, 5, 8, 13.' },

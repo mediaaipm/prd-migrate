@@ -82,7 +82,7 @@ export default async function handler(req, res) {
           points: t.points ?? null,
           dueDate: t.dueDate || null,
           isStory: !t.parentId,
-          story: t.parentId && story !== t ? { id: story.id, title: story.title } : null,
+          story: t.parentId && story !== t ? { id: story.id, title: story.title, seq: story.seq ?? null } : null,
           assignees: list,
           // the story's note for its sub-tasks too (lib/qa-note.js); not on done work
           qaNote: t.status === 'done' ? null : (reworkNote(t, id => byId.get(id))?.note || null),

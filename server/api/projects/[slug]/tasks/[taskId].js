@@ -18,6 +18,7 @@ const { QA_STATUS, notifyQaReviewers } = require('../../../../../lib/qa-store');
 const { allowReparent, moveParentId, isNestingCapped, MOVE_ERROR } = require('../../../../../lib/task-nesting');
 const { requestedEpicIds } = require('../../../../../lib/epic-ids');
 const { epicLinkError } = require('../../../../../lib/epic-store');
+const { unknownAssigneeError } = require('../../../../../lib/assignee-check');
 
 // Fields a viewer may write on a task they can open, without task:update.
 // `acceptance` is here for the tick only — see the structure guard below.
@@ -154,6 +155,11 @@ async function route(req, res) {
       const parentAfter = 'parentId' in updates ? updates.parentId : before.parentId;
       const epicError = await epicLinkError(slug, nextEpicIds, parentAfter);
       if (epicError) return res.status(400).json({ error: epicError });
+    }
+    // Only people added in the task manager; names already on the task stay (lib/assignee-check.js).
+    if ('assignees' in updates || 'assignee' in updates) {
+      const assigneeError = await unknownAssigneeError(updates, before);
+      if (assigneeError) return res.status(400).json({ error: assigneeError });
     }
     // Changing a task's display id is an admin-level action.
     if ('seq' in updates && !(await hasPermission(req, 'task:update', slug))) {

@@ -1,5 +1,10 @@
 import { useState, useEffect, useRef } from 'react'
 
+// Assignee picker. Only people added in the task manager (`options`, from
+// /api/assignees) can be picked — typed text never becomes an assignee; the server
+// refuses unknown names too (lib/assignee-check.js). Names already on the task are
+// shown and can be removed, even if that person is no longer in the list.
+
 export default function AssigneeInput({ value = [], options = [], onChange, onQueryChange }) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
@@ -16,6 +21,12 @@ export default function AssigneeInput({ value = [], options = [], onChange, onQu
     document.addEventListener('mousedown', onDoc)
     return () => document.removeEventListener('mousedown', onDoc)
   }, [])
+
+  // A typed name counts only if it is exactly someone's name (any case).
+  function person(text) {
+    const t = text.trim().toLowerCase()
+    return t ? options.find(o => o.name.toLowerCase() === t) : null
+  }
 
   function add(name) {
     if (!name || value.includes(name)) return
@@ -36,7 +47,7 @@ export default function AssigneeInput({ value = [], options = [], onChange, onQu
     else if (e.key === 'Enter') {
       e.preventDefault()
       if (matches[active]) add(matches[active].name)
-      else if (query.trim()) add(query.trim())
+      else if (person(query)) add(person(query).name)
     }
     else if (e.key === 'Backspace' && !query && value.length) remove(value[value.length - 1])
     // Swallowed so an enclosing quick-add form doesn't also close on the same Esc.
@@ -55,14 +66,23 @@ export default function AssigneeInput({ value = [], options = [], onChange, onQu
         ))}
         <input
           className="assignee-input-text"
-          placeholder={value.length ? '' : 'Type a name…'}
+          placeholder={value.length ? '' : 'Pick a person…'}
           value={query}
           onChange={e => { setQuery(e.target.value); onQueryChange?.(e.target.value); setOpen(true); setActive(0) }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
-          onBlur={() => { if (query.trim()) add(query.trim()) }}
+          onBlur={() => {
+            const p = person(query)
+            if (p) add(p.name)
+            else if (query) { setQuery(''); onQueryChange?.('') }
+          }}
         />
       </div>
+      {open && query.trim() && matches.length === 0 && (
+        <div className="assignee-suggest">
+          <div className="assignee-suggest-empty">No one called “{query.trim()}” in the task manager.</div>
+        </div>
+      )}
       {open && matches.length > 0 && (
         <div className="assignee-suggest">
           {matches.map((o, i) => (

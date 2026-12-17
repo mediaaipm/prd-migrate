@@ -83,7 +83,10 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
 
   function submit() {
     if (!form.title.trim()) return
-    const pending = pendingAssignee.current.trim()
+    // Typed-but-not-picked text counts only when it is exactly a person's name —
+    // only people in the task manager can be assigned (lib/assignee-check.js).
+    const typed = pendingAssignee.current.trim().toLowerCase()
+    const pending = typed ? (assignees || []).find(o => o.name.toLowerCase() === typed)?.name : ''
     const cur = Array.isArray(form.assignees) ? form.assignees : []
     const assigneesFinal = pending && !cur.includes(pending) ? [...cur, pending] : cur
     const keepOpen = allowAddAnother && addAnother

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, useRef, memo } from 'react'
+import { useState, useEffect, useMemo, useCallback, useRef, useId, memo } from 'react'
 import { phaseOf } from '../lib/task-phase'
 import Link from 'next/link'
 import { useRouter } from '../lib/router-compat'
@@ -80,7 +80,9 @@ export function taskHref(item) {
 }
 
 // memo: a list re-renders on every keystroke in the search box; unchanged rows skip.
-export const Row = memo(function Row({ item, project, today }) {
+// as: the element (a story row heading its sub-task drawer is a div inside the drawer's li).
+// nested: a sub-task row inside its story's drawer — the "↳ in story" line is the drawer itself.
+export const Row = memo(function Row({ item, project, today, as: Tag = 'li', nested = false }) {
   const openTask = usePeekOpen()
   const cols = project?.columns || DEFAULT_COLUMNS
   const col = cols.find(c => c.status === item.status)
@@ -88,7 +90,7 @@ export const Row = memo(function Row({ item, project, today }) {
   const due = parseDue(item.dueDate)
   const tone = item.status === 'done' || due == null ? '' : due < today ? ' my-due--late' : due <= today + 2 * 86400000 ? ' my-due--soon' : ''
   return (
-    <li className={`my-row${item.status === 'done' ? ' my-row--done' : ''}${item.isStory ? '' : ' my-row--sub'}`}>
+    <Tag className={`my-row${item.status === 'done' ? ' my-row--done' : ''}${item.isStory ? '' : ' my-row--sub'}`}>
       <span className="my-status" style={{ '--status-color': col?.color || '#94a3b8' }}>{col?.label || labelForStatus(item.status)}</span>
       <div className="my-main">
         <Link prefetch={false} href={taskHref(item)} className="my-title" onClick={peekClick(openTask, { slug: item.project, version: item.version, id: item.id, prefix: project?.prefix })}>
@@ -98,7 +100,7 @@ export const Row = memo(function Row({ item, project, today }) {
           <span className="my-title-text">{item.title}</span>
         </Link>
         <div className="my-meta">
-          {item.story && <span className="my-story" title={`Parent story: ${item.story.title}`}>↳ in <strong>{item.story.title}</strong></span>}
+          {item.story && !nested && <span className="my-story" title={`Parent story: ${item.story.title}`}>↳ in <strong>{item.story.title}</strong></span>}
           <span className="my-project">{project?.name || item.project}</span>
           {item.version && <span className="my-version">v{item.version}</span>}
           {item.qaNote && <span className="my-qa-note" title={item.qaNote}>↩ QA: {item.qaNote}</span>}
@@ -107,6 +109,79 @@ export const Row = memo(function Row({ item, project, today }) {
       <span className={`my-priority my-priority--${item.priority || 'none'}`}>{PRIORITY_LABEL[item.priority] || ''}</span>
       <span className="my-pts">{item.points != null ? `${item.points} pt${item.points === 1 ? '' : 's'}` : ''}</span>
       <span className={`my-due${tone}`}>{shortDate(item.dueDate)}</span>
+    </Tag>
+  )
+})
+
+const rowKey = i => `${i.project}:${i.version || ''}:${i.id}`
+
+// Sub-tasks folded under their story, in list order (a story sits where its first
+// task falls). → [{ key, item (the story row, if it is in the list), ref (story
+// id/title/seq from a sub-task row), project, version, subs }]. A story without
+// sub-tasks here, or a sub-task whose story is unknown, is a plain row (subs empty).
+function clusterByStory(items) {
+  const out = []
+  const byKey = new Map()
+  for (const i of items) {
+    const sid = i.isStory ? i.id : i.story?.id
+    if (!sid) { out.push({ key: rowKey(i), item: i, ref: null, subs: [] }); continue }
+    const k = `${i.project}:${i.version || ''}:${sid}`
+    let c = byKey.get(k)
+    if (!c) { c = { key: k, item: null, ref: null, project: i.project, version: i.version, subs: [] }; byKey.set(k, c); out.push(c) }
+    if (i.isStory) c.item = i
+    else { c.subs.push(i); if (!c.ref) c.ref = i.story }
+  }
+  return out
+}
+
+// A story with its sub-tasks in a drawer: the story row (or, when the story itself is
+// not in this list, a heading naming it), then a strip with the count that
+// opens the rows (count only). The page keeps one drawer open at a time, like the boards.
+const StoryCluster = memo(function StoryCluster({ c, project, today, open, toggleKey, onToggle }) {
+  const openTask = usePeekOpen()
+  const bodyId = useId()
+  if (!c.subs.length) return <Row item={c.item} project={project} today={today} />
+  // Only the sub-tasks in this list (this tab, this person) — no progress bar: an open
+  // tab never holds done ones, so it would always read 0.
+  const total = c.subs.length
+  const ref = c.ref
+  const refId = ref?.seq != null ? (project?.prefix ? `${project.prefix}-${ref.seq}` : `#${ref.seq}`) : ''
+  return (
+    <li className={`my-cluster${open ? ' is-open' : ''}`}>
+      {c.item ? <Row item={c.item} project={project} today={today} as="div" /> : (
+        <div className="my-row my-row--ref">
+          <span aria-hidden="true" />
+          <div className="my-main">
+            <Link prefetch={false} href={taskHref({ project: c.project, version: c.version, id: ref.id })} className="my-title" onClick={peekClick(openTask, { slug: c.project, version: c.version, id: ref.id, prefix: project?.prefix })}>
+              <span className="task-kind task-kind--story">Story</span>
+              {refId && <span className="my-id">{refId}</span>}
+              <span className="my-title-text">{ref.title}</span>
+            </Link>
+            <div className="my-meta">
+              <span className="my-project">{project?.name || c.project}</span>
+              {c.version && <span className="my-version">v{c.version}</span>}
+            </div>
+          </div>
+        </div>
+      )}
+      <button
+        type="button"
+        className="my-subs-toggle"
+        aria-expanded={open}
+        aria-controls={bodyId}
+        onClick={() => onToggle(toggleKey)}
+        title={open ? 'Hide sub-tasks' : 'Show sub-tasks'}
+      >
+        <svg className="subtask-chevron" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+          <path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        <span className="subtask-drawer-label">{total} sub-task{total === 1 ? '' : 's'}</span>
+      </button>
+      {open && (
+        <ul id={bodyId} className="my-subs">
+          {c.subs.map(s => <Row key={rowKey(s)} item={s} project={project} today={today} nested />)}
+        </ul>
+      )}
     </li>
   )
 })
@@ -289,14 +364,17 @@ export default function MyTasks({ currentUser }) {
         const mine = [...(byPerson.get(m.name) || [])]
         if (tab !== 'done') mine.sort(byDue)
         return {
-          key: `p:${m.name}`, member: m, items: mine,
+          key: `p:${m.name}`, member: m, items: mine, clusters: clusterByStory(mine),
           overdue: tab !== 'done' ? mine.filter(i => bucketOf(i, today) === 'overdue').length : 0,
         }
       }).filter(g => g.items.length || (!dq && !project && (tab === 'progress' || tab === 'open')))
     }
-    if (tab === 'done') return [{ key: 'done', label: `Done in the last ${data?.doneDays || 30} days`, items }]
+    if (tab === 'done') return [{ key: 'done', label: `Done in the last ${data?.doneDays || 30} days`, items, clusters: clusterByStory(items) }]
     const sorted = [...items].sort(byDue)
-    return BUCKETS.map(b => ({ ...b, items: sorted.filter(i => bucketOf(i, today) === b.key) })).filter(g => g.items.length)
+    return BUCKETS.map(b => {
+      const mine = sorted.filter(i => bucketOf(i, today) === b.key)
+      return { ...b, items: mine, clusters: clusterByStory(mine) }
+    }).filter(g => g.items.length)
   }, [items, tab, today, data, isTeam, team, person, dq, project, lead]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const counts = data?.counts || null
@@ -304,7 +382,10 @@ export default function MyTasks({ currentUser }) {
   const rework = data?.alerts?.rework || 0
   // Groups showing all their rows ("Show more" pressed); reset when the view changes.
   const [expanded, setExpanded] = useState(() => new Set())
-  useEffect(() => { setExpanded(new Set()) }, [view, tab, dq, project, person, lead])
+  // The one story whose sub-task drawer is open (`groupKey|storyKey`); opening another closes it.
+  const [openStory, setOpenStory] = useState('')
+  const toggleStory = useCallback(k => setOpenStory(cur => (cur === k ? '' : k)), [])
+  useEffect(() => { setExpanded(new Set()); setOpenStory('') }, [view, tab, dq, project, person, lead])
   const hasTeam = team.length > 0
 
   function go(next) {
@@ -457,11 +538,14 @@ export default function MyTasks({ currentUser }) {
             {g.items.length > 0 ? (
               <>
                 <ul className="my-list">
-                  {(expanded.has(g.key) ? g.items : g.items.slice(0, PAGE)).map(i => <Row key={`${i.project}:${i.version || ''}:${i.id}`} item={i} project={projects.get(i.project)} today={today} />)}
+                  {(expanded.has(g.key) ? g.clusters : g.clusters.slice(0, PAGE)).map(c => {
+                    const k = `${g.key}|${c.key}`
+                    return <StoryCluster key={c.key} c={c} project={projects.get(c.project || c.item.project)} today={today} open={openStory === k} toggleKey={k} onToggle={toggleStory} />
+                  })}
                 </ul>
-                {g.items.length > PAGE && !expanded.has(g.key) && (
+                {g.clusters.length > PAGE && !expanded.has(g.key) && (
                   <button type="button" className="btn-ghost btn-sm my-more" onClick={() => setExpanded(s => new Set(s).add(g.key))}>
-                    Show {g.items.length - PAGE} more
+                    Show {g.clusters.length - PAGE} more
                   </button>
                 )}
               </>

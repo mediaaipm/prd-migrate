@@ -1638,6 +1638,7 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
 }
 .assignee-suggest-item.active,
 .assignee-suggest-item:hover { background: rgba(124,58,237,.1); color: var(--accent); }
+.assignee-suggest-empty { padding: 7px 12px; font-size: 12.5px; color: var(--muted); }
 
 /* @mention autocomplete (comment/update inputs) */
 .mention-input-wrap { position: relative; flex: 1; }
@@ -6607,6 +6608,27 @@ html[data-mode="dark"] .task-assignee-avatar { filter: brightness(1.55) saturate
 .my-due { font-size: 12.5px; color: var(--muted); text-align: right; white-space: nowrap; }
 .my-due--late { color: var(--tint-red-fg); font-weight: 600; }
 .my-due--soon { color: var(--tint-amber-fg); font-weight: 600; }
+/* My tasks list: sub-tasks folded under their story, one story open at a time. The
+   strip lines up with the title column; the open story gets an accent edge. */
+.my-cluster { border-top: 1px solid var(--border); }
+.my-cluster:first-child { border-top: none; }
+.my-cluster.is-open { position: relative; }
+.my-cluster.is-open::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--accent); z-index: 1; pointer-events: none; }
+.my-subs-toggle {
+  display: flex; align-items: center; gap: 6px; width: 100%; min-height: 28px;
+  padding: 4px 14px 4px 154px; border: 0; border-top: 1px dashed var(--border);
+  background: var(--surface-2); cursor: pointer; text-align: left;
+  font: inherit; font-size: 12px; font-weight: 500; color: var(--muted);
+  transition: color .12s, background-color .12s;
+}
+.my-subs-toggle:hover { color: var(--text); background: var(--hover); }
+.my-subs-toggle:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ring); }
+.my-subs-toggle[aria-expanded="true"] { color: var(--text); }
+.my-subs-toggle[aria-expanded="true"] .subtask-chevron { transform: rotate(90deg); color: var(--accent); }
+.my-subs { list-style: none; margin: 0; padding: 0; background: var(--surface-2); border-top: 1px solid var(--border); animation: subtaskReveal .16s ease-out; }
+.my-subs > .my-row { padding-left: 30px; min-height: 46px; }
+.my-subs > .my-row:hover { background: var(--hover); }
+@media (prefers-reduced-motion: reduce) { .my-subs { animation: none; } }
 @media (max-width: 640px) {
   .my-search { width: 100%; }
   .my-filters { width: 100%; }
@@ -6617,10 +6639,13 @@ html[data-mode="dark"] .task-assignee-avatar { filter: brightness(1.55) saturate
 .my-list { container-type: inline-size; }
 @container (max-width: 700px) {
   .my-row { grid-template-columns: 104px minmax(0, 1fr) 64px; }
+  .my-subs-toggle { padding-left: 130px; }
   .my-priority, .my-pts { display: none; }
 }
 @container (max-width: 480px) {
   .my-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; padding: 10px 12px; }
+  .my-subs-toggle { padding-left: 12px; }
+  .my-subs > .my-row { padding-left: 24px; }
   .my-main { grid-column: 1 / -1; grid-row: 1; }
   .my-status { grid-row: 2; }
   .my-due { grid-row: 2; }

@@ -11,6 +11,7 @@ const { sanitizeAcceptance, stampAcceptance } = require('../../../../../lib/task
 const { allowCreateUnder } = require('../../../../../lib/task-nesting');
 const { requestedEpicIds, epicIdsOf } = require('../../../../../lib/epic-ids');
 const { epicLinkError } = require('../../../../../lib/epic-store');
+const { unknownAssigneeError } = require('../../../../../lib/assignee-check');
 const { withCpuLog } = require('../../../../../lib/cpu-log');
 const { defaultVersion, foldRootList } = require('../../../../../lib/task-move-version');
 
@@ -77,6 +78,9 @@ async function handler(req, res) {
     if (!await requirePermission('task:create', slug)(req, res)) return;
     const { id, title, description, status, priority, assignee, assignees, startDate, dueDate, parentId, numberOverride, labelIds, category, points, acceptance, userStory } = req.body || {};
     if (!title) return res.status(400).json({ error: 'title is required' });
+    // Only people added in the task manager (lib/assignee-check.js).
+    const assigneeError = await unknownAssigneeError(req.body);
+    if (assigneeError) return res.status(400).json({ error: assigneeError });
     const epicIds = requestedEpicIds(req.body) || [];
     const epicError = await epicLinkError(slug, epicIds, parentId);
     if (epicError) return res.status(400).json({ error: epicError });

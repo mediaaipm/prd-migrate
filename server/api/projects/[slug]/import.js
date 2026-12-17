@@ -4,6 +4,18 @@ import { createTask } from '../../../../lib/task-store'
 import { requirePermission, requireProjectAccess } from '../../../../lib/require-permission'
 import { getSessionUser } from '../../../../lib/session'
 import { isLeadUser } from '../../../../lib/roles'
+import { knownPeople, namesOf } from '../../../../lib/assignee-check'
+
+// Only people added in the task manager can be assigned (lib/assignee-check.js). An
+// import from elsewhere carries other names: those are dropped, the task still lands,
+// and the reply lists what was dropped.
+async function peopleFilter() {
+  const people = await knownPeople()
+  const dropped = new Set()
+  const keep = list => namesOf(list).filter(n => people.has(n) || (dropped.add(n), false))
+  keep.dropped = () => [...dropped]
+  return keep
+}
 
 // Import carries labels by id or by name, `;`-separated in CSV. Names because a
 // spreadsheet exported from anywhere else has names in it, not our ids — and
@@ -89,13 +101,14 @@ export default async function handler(req, res) {
 
 
     const created = []
+    const keep = await peopleFilter()
     for (const { row, labelIds } of rows) {
       const task = await createTask(slug, version || null, {
         title: row.title,
         description: row.description || '',
         status: row.status || 'todo',
         priority: row.priority || 'medium',
-        assignees: row.assignees ? row.assignees.split(';').filter(Boolean) : [],
+        assignees: keep(row.assignees ? row.assignees.split(';') : []),
         startDate: row.startdate || row['start_date'] || null,
         dueDate: row.duedate || row['due_date'] || null,
         // Category id as stored, not the display name — an id that has no
@@ -106,7 +119,7 @@ export default async function handler(req, res) {
       created.push(task)
     }
 
-    return res.status(200).json({ created: created.length, tasks: created })
+    return res.status(200).json({ created: created.length, tasks: created, droppedAssignees: keep.dropped() })
   }
 
   // JSON import
@@ -127,6 +140,7 @@ export default async function handler(req, res) {
 
   const created = []
   const idMap = {}
+  const keep = await peopleFilter()
 
   for (const { t, labelIds } of resolved) {
     const newTask = await createTask(slug, version || null, {
@@ -134,7 +148,7 @@ export default async function handler(req, res) {
       description: t.description || '',
       status: t.status || 'todo',
       priority: t.priority || 'medium',
-      assignees: t.assignees || (t.assignee ? [t.assignee] : []),
+      assignees: keep(t.assignees || (t.assignee ? [t.assignee] : [])),
       startDate: t.startDate || null,
       dueDate: t.dueDate || null,
       category: t.category || null,
@@ -145,5 +159,5 @@ export default async function handler(req, res) {
     created.push(newTask)
   }
 
-  return res.status(200).json({ created: created.length, tasks: created })
+  return res.status(200).json({ created: created.length, tasks: created, droppedAssignees: keep.dropped() })
 }
