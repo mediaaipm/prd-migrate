@@ -268,7 +268,7 @@ function EpicDetailModal({ slug, epicId, epicsById, canLink, canManage, onEdit, 
             {stories.map(s => (
               <div key={`${s.version || ''}:${s.id}`} className="epic-story-row">
                 <span className="task-number">{s.number}</span>
-                <Link href={storyHref(slug, s)} className="epic-story-title" onClick={peekClick(openTask, { slug, version: s.version, id: s.id })}>{s.title}</Link>
+                <Link prefetch={false} href={storyHref(slug, s)} className="epic-story-title" onClick={peekClick(openTask, { slug, version: s.version, id: s.id })}>{s.title}</Link>
                 {s.version && <span className="epic-version">v{s.version}</span>}
                 <TaskStatusChip status={s.status} />
                 {s.qaNote && <span className="planner-qa" title={`Sent back from QA: ${s.qaNote}`}>↩ QA: {s.qaNote}</span>}

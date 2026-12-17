@@ -7,18 +7,35 @@ const { migrateTaskTeams } = require('../../../lib/team-migrate');
 const { migrateSubtaskReview } = require('../../../lib/subtask-review-migrate');
 const { migratePointsCap } = require('../../../lib/points-cap-migrate');
 
+// slug → when the housekeeping below last completed on this instance.
+const checkedAt = new Map();
+const FRESH_MS = 10 * 60 * 1000;
+function recentlyChecked(slug) {
+  const t = checkedAt.get(slug);
+  return t != null && Date.now() - t < FRESH_MS;
+}
+
 export default async function handler(req, res) {
   const { slug } = req.query;
   if (!await requireProjectAccess(slug, req, res)) return;
   if (req.method === 'GET') {
-    // Leftover unversioned tasks join the latest version (lib/task-move-version.js).
-    try { await foldRootList(slug); } catch (e) { console.error('foldRootList', slug, e && e.message); }
-    // One-off: old per-project labels → the fixed teams (lib/team-migrate.js).
-    try { await migrateTaskTeams(slug); } catch (e) { console.error('migrateTaskTeams', slug, e && e.message); }
-    // One-off: sub-tasks left in In review → Done (lib/subtask-review-migrate.js).
-    try { await migrateSubtaskReview(slug); } catch (e) { console.error('migrateSubtaskReview', slug, e && e.message); }
-    // One-off: estimates above 13 → 13 (lib/points-cap-migrate.js).
-    try { await migratePointsCap(slug); } catch (e) { console.error('migratePointsCap', slug, e && e.message); }
+    // Housekeeping, at most once per FRESH_MS per warm instance: each step is a Redis
+    // round trip (or several) even when there is nothing to do, and they used to run
+    // on every project GET, one after another — the bulk of this route's time when the
+    // database is far from the function. A failed step is retried on the next request.
+    if (!recentlyChecked(slug)) {
+      let ok = true;
+      const step = async (name, fn) => { try { await fn(slug); } catch (e) { ok = false; console.error(name, slug, e && e.message); } };
+      // Leftover unversioned tasks join the latest version (lib/task-move-version.js).
+      await step('foldRootList', foldRootList);
+      // One-off: old per-project labels → the fixed teams (lib/team-migrate.js).
+      await step('migrateTaskTeams', migrateTaskTeams);
+      // One-off: sub-tasks left in In review → Done (lib/subtask-review-migrate.js).
+      await step('migrateSubtaskReview', migrateSubtaskReview);
+      // One-off: estimates above 13 → 13 (lib/points-cap-migrate.js).
+      await step('migratePointsCap', migratePointsCap);
+      if (ok) checkedAt.set(slug, Date.now());
+    }
     // ?slim=1 — the project record plus version *names*: no PRD markdown, no proposals.
     // What every page needs that only shows the name / prefix / version picker
     // (Tasks, Backlog, Sprints, Epics, QA) and MCP get_project. The full record loads

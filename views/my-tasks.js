@@ -91,7 +91,7 @@ export const Row = memo(function Row({ item, project, today }) {
     <li className={`my-row${item.status === 'done' ? ' my-row--done' : ''}${item.isStory ? '' : ' my-row--sub'}`}>
       <span className="my-status" style={{ '--status-color': col?.color || '#94a3b8' }}>{col?.label || labelForStatus(item.status)}</span>
       <div className="my-main">
-        <Link href={taskHref(item)} className="my-title" onClick={peekClick(openTask, { slug: item.project, version: item.version, id: item.id, prefix: project?.prefix })}>
+        <Link prefetch={false} href={taskHref(item)} className="my-title" onClick={peekClick(openTask, { slug: item.project, version: item.version, id: item.id, prefix: project?.prefix })}>
           {/* Story or sub-task, at a glance (same badge as the board's card modal). */}
           <span className={`task-kind task-kind--${item.isStory ? 'story' : 'sub'}`}>{item.isStory ? 'Story' : 'Sub-task'}</span>
           {id && <span className="my-id">{id}</span>}

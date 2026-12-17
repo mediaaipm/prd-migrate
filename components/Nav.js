@@ -63,6 +63,10 @@ function activeTab(pathname, slug) {
   return ''
 }
 
+// Every Link here has prefetch={false}: the bar renders some links more than once
+// (desktop, mobile menu, account menu) and each copy prefetched its page several
+// times on every load, competing with the page's own data. Pages are client-rendered,
+// so a click costs one small RSC request.
 export default function Nav({ projectName }) {
   const router = useRouter()
   const { pathname, query } = router
@@ -203,13 +207,13 @@ export default function Nav({ projectName }) {
   const globalLinks = (
     <>
       {canView(currentUser, 'project') && (
-        <Link href="/" className={`nav-link${pathname === '/' || pathname.startsWith('/projects') ? ' active' : ''}`} onClick={() => setMenuOpen(false)}>Projects</Link>
+        <Link prefetch={false} href="/" className={`nav-link${pathname === '/' || pathname.startsWith('/projects') ? ' active' : ''}`} onClick={() => setMenuOpen(false)}>Projects</Link>
       )}
       {currentUser && (
-        <Link href="/my-tasks" className={`nav-link${pathname === '/my-tasks' ? ' active' : ''}`} onClick={() => setMenuOpen(false)}>My tasks</Link>
+        <Link prefetch={false} href="/my-tasks" className={`nav-link${pathname === '/my-tasks' ? ' active' : ''}`} onClick={() => setMenuOpen(false)}>My tasks</Link>
       )}
       {(['manager', 'teamlead', 'designlead', 'admin', 'superadmin'].includes(currentUser?.role) || currentUser?.isAdmin) && (
-        <Link href="/teams" className={`nav-link${pathname === '/teams' ? ' active' : ''}`} onClick={() => setMenuOpen(false)}>Teams</Link>
+        <Link prefetch={false} href="/teams" className={`nav-link${pathname === '/teams' ? ' active' : ''}`} onClick={() => setMenuOpen(false)}>Teams</Link>
       )}
     </>
   )
@@ -217,10 +221,10 @@ export default function Nav({ projectName }) {
   const adminLinks = (
     <>
       {isAdminUser && (
-        <Link href="/admin" className={`nav-menu-item${pathname === '/admin' ? ' active' : ''}`} onClick={() => { setMenuOpen(false); setUserMenuOpen(false) }}>Admin</Link>
+        <Link prefetch={false} href="/admin" className={`nav-menu-item${pathname === '/admin' ? ' active' : ''}`} onClick={() => { setMenuOpen(false); setUserMenuOpen(false) }}>Admin</Link>
       )}
       {isSuperAdmin(currentUser) && (
-        <Link href="/settings/roles" className={`nav-menu-item${pathname === '/settings/roles' ? ' active' : ''}`} onClick={() => { setMenuOpen(false); setUserMenuOpen(false) }}>Access control</Link>
+        <Link prefetch={false} href="/settings/roles" className={`nav-menu-item${pathname === '/settings/roles' ? ' active' : ''}`} onClick={() => { setMenuOpen(false); setUserMenuOpen(false) }}>Access control</Link>
       )}
     </>
   )
@@ -249,7 +253,7 @@ export default function Nav({ projectName }) {
   return (
     <>
       <nav className="nav">
-        <Link href="/" className="nav-brand" aria-label="Projects home">
+        <Link prefetch={false} href="/" className="nav-brand" aria-label="Projects home">
           <Image src="/bird.png" alt="" width={28} height={28} className="nav-logo" unoptimized />
           <span className="nav-brand-name"><span>Sanatan Sansaar</span> Task Manager</span>
         </Link>
@@ -324,7 +328,7 @@ export default function Nav({ projectName }) {
           {/* Sits just before the profile. In the
               mobile drawer it is an ordinary link. */}
           {currentUser && (
-            <Link href="/guide" className={`nav-guide-btn nav-desktop-only${pathname === '/guide' ? ' active' : ''}`}>
+            <Link prefetch={false} href="/guide" className={`nav-guide-btn nav-desktop-only${pathname === '/guide' ? ' active' : ''}`}>
               <BookOpen aria-hidden="true" />
               Guide
             </Link>
@@ -347,16 +351,16 @@ export default function Nav({ projectName }) {
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 {currentUser?.name && (
-                  <DropdownMenuItem asChild><Link href={profileHref(currentUser.name)}><Gauge />My performance</Link></DropdownMenuItem>
+                  <DropdownMenuItem asChild><Link prefetch={false} href={profileHref(currentUser.name)}><Gauge />My performance</Link></DropdownMenuItem>
                 )}
                 {mcpAllowed(currentUser) && (
-                  <DropdownMenuItem asChild><Link href="/settings/tokens"><KeyRound />API tokens (MCP)</Link></DropdownMenuItem>
+                  <DropdownMenuItem asChild><Link prefetch={false} href="/settings/tokens"><KeyRound />API tokens (MCP)</Link></DropdownMenuItem>
                 )}
                 {isAdminUser && (
-                  <DropdownMenuItem asChild><Link href="/admin">Admin</Link></DropdownMenuItem>
+                  <DropdownMenuItem asChild><Link prefetch={false} href="/admin">Admin</Link></DropdownMenuItem>
                 )}
                 {isSuperAdmin(currentUser) && (
-                  <DropdownMenuItem asChild><Link href="/settings/roles">Access control</Link></DropdownMenuItem>
+                  <DropdownMenuItem asChild><Link prefetch={false} href="/settings/roles">Access control</Link></DropdownMenuItem>
                 )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem variant="destructive" onSelect={handleSignOut}><LogOut />Sign out</DropdownMenuItem>
@@ -379,13 +383,13 @@ export default function Nav({ projectName }) {
       {projectSlug && (
         <div className="project-bar">
           <div className="project-bar-crumb">
-            <Link href="/">Projects</Link>
+            <Link prefetch={false} href="/">Projects</Link>
             <span aria-hidden="true">›</span>
             <strong title={shownName || projectSlug}>{shownName || projectSlug}</strong>
           </div>
           <nav className="project-tabs" aria-label="Project sections" ref={tabsRef}>
             {tabs.map(t => (
-              <Link key={t.key} href={t.href} className={`project-tab${current === t.key ? ' active' : ''}`} aria-current={current === t.key ? 'page' : undefined}>
+              <Link key={t.key} prefetch={false} href={t.href} className={`project-tab${current === t.key ? ' active' : ''}`} aria-current={current === t.key ? 'page' : undefined}>
                 {t.label}
               </Link>
             ))}
@@ -404,11 +408,11 @@ export default function Nav({ projectName }) {
           </div>
         )}
         {currentUser && (
-          <Link href="/guide" className={`nav-link${pathname === '/guide' ? ' active' : ''}`} onClick={() => setMenuOpen(false)}>Guide</Link>
+          <Link prefetch={false} href="/guide" className={`nav-link${pathname === '/guide' ? ' active' : ''}`} onClick={() => setMenuOpen(false)}>Guide</Link>
         )}
         {globalLinks}
         {currentUser?.name && (
-          <Link href={profileHref(currentUser.name)} className={`nav-link${pathname === profileHref(currentUser.name) ? ' active' : ''}`} onClick={() => setMenuOpen(false)}>My performance</Link>
+          <Link prefetch={false} href={profileHref(currentUser.name)} className={`nav-link${pathname === profileHref(currentUser.name) ? ' active' : ''}`} onClick={() => setMenuOpen(false)}>My performance</Link>
         )}
         {adminLinks}
         <button onClick={handleSignOut} className="nav-link nav-signout">Sign out</button>

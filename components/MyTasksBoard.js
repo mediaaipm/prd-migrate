@@ -49,7 +49,7 @@ const Card = memo(function Card({ item, project, today, showPeople, dueOf, onDra
         <span className="my-status" style={{ '--status-color': col?.color || '#94a3b8' }}>{col?.label || labelForStatus(item.status)}</span>
         <span className={`task-kind task-kind--${item.isStory ? 'story' : 'sub'}`}>{item.isStory ? 'Story' : 'Sub-task'}</span>
       </div>
-      <Link href={href(item)} className="my-card-title" onClick={peekClick(openTask, { slug: item.project, version: item.version, id: item.id, prefix: project?.prefix })}>
+      <Link prefetch={false} href={href(item)} className="my-card-title" onClick={peekClick(openTask, { slug: item.project, version: item.version, id: item.id, prefix: project?.prefix })}>
         {id && <span className="my-id">{id}</span>} {item.title}
       </Link>
       {item.story && <div className="my-card-story" title={`Parent story: ${item.story.title}`}>↳ {item.story.title}</div>}

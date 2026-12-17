@@ -184,7 +184,7 @@ export default function ProjectBacklog({ currentUser }) {
                 <div key={`${s.version || ''}:${s.id}`} className="backlog-row">
                   <span className={`backlog-priority backlog-priority--${s.priority || 'medium'}`} title={`${s.priority || 'medium'} priority`} />
                   <span className="task-number">{s.number}</span>
-                  <Link href={storyHref(slug, s)} className="backlog-title" onClick={peekClick(openTask, { slug, version: s.version, id: s.id })}>{s.title}</Link>
+                  <Link prefetch={false} href={storyHref(slug, s)} className="backlog-title" onClick={peekClick(openTask, { slug, version: s.version, id: s.id })}>{s.title}</Link>
                   {s.version && <span className="epic-version">v{s.version}</span>}
                   {Number(s.carryOver) > 0 && (
                     <span className={`carry-badge${s.carryOver > 1 ? ' carry-badge--hot' : ''}`} title={`Carried over from ${s.carryOver} sprint${s.carryOver > 1 ? 's' : ''}`}>↻ {s.carryOver}</span>

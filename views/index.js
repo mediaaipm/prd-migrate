@@ -32,7 +32,7 @@ export default function Home({ currentUser }) {
 
   useEffect(() => { fetchProjects() }, [])
   useEffect(() => {
-    fetch(assigneesUrl()).then(r => r.ok ? r.json() : []).then(setAllAssignees).catch(() => {})
+    apiFetch(assigneesUrl()).then(r => r.ok ? r.json() : []).then(setAllAssignees).catch(() => {})
   }, [])
 
   // Pull the authoritative record once the server has it (createdAt, latestVersion).

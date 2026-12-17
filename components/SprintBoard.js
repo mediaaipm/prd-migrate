@@ -66,6 +66,8 @@ export default function SprintBoard({ slug, tasks, currentUser, taskAcl, taskPre
   const panState = useRef({ isPanning: false, startX: 0, startY: 0, scrollLeft: 0, scrollTop: 0 })
 
   const [peek, openPeek] = useTaskPeek(() => notifySprintsChanged(slug))
+  // The one story whose sub-tasks are expanded — opening another collapses it.
+  const [openSubsFor, setOpenSubsFor] = useState(null)
 
   // Same rules the project board applies, and the same ones the task PUT enforces:
   // admins edit anything, an assignee may move only their own card, and only into a
@@ -352,7 +354,7 @@ export default function SprintBoard({ slug, tasks, currentUser, taskAcl, taskPre
                 {isOverdue(task.dueDate) ? '⚠ ' : ''}{formatDate(task.dueDate)}
               </span>
             )}
-            {kids.length > 0 && (
+            {kids.length > 0 && !subs.length && (
               <span className="task-meta-chip" title="Sub-tasks in this sprint">{doneKids}/{kids.length} sub</span>
             )}
             {ac.total > 0 && (
@@ -384,6 +386,8 @@ export default function SprintBoard({ slug, tasks, currentUser, taskAcl, taskPre
         {subs.length > 0 && (
           <SubtaskList
             items={subs}
+            open={openSubsFor === task.id}
+            onToggle={() => setOpenSubsFor(id => (id === task.id ? null : task.id))}
             onOpen={openCard}
             onSetStatus={(t, status) => moveTask(t, status)}
             canSet={canMove}

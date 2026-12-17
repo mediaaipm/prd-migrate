@@ -1,11 +1,12 @@
 import { useState, useEffect, useRef } from 'react'
+import { apiFetch } from '../lib/api-fetch'
 import { useTaskPeek } from './TaskPeekModal'
+import { commentCount, mentionedNames } from '../lib/task-comments'
 import { isLeadUser, statusBlockedFor, subtaskDoneOpen } from '../lib/roles'
 import { enqueue, onSync } from '../lib/submit-queue'
 import { taskDraft, taskCreateBody } from '../lib/task-draft'
 import AssigneeInput from './AssigneeInput'
 import SubmitButton from './SubmitButton'
-import MentionInput from './MentionInput'
 import TaskForm, { blankForm } from './TaskForm'
 import TaskContextMenu from './TaskContextMenu'
 import TaskHistoryModal from './TaskHistoryModal'
@@ -48,22 +49,6 @@ function formatIsoDate(v) {
   if (!m) return v
   const [, y, mo, d] = m
   return `${MONTH_ABBR[+mo - 1]} ${+d}, ${y}`
-}
-
-// Resolve @mentions in comment text against the assignee pool. Matches username,
-// first name, or full name with spaces removed (all case-insensitive).
-function parseMentions(text, people) {
-  if (!text) return []
-  const tokens = (text.match(/@[\w.\-]+/g) || []).map(t => t.slice(1).toLowerCase())
-  if (!tokens.length) return []
-  const hits = new Set()
-  for (const p of (people || [])) {
-    const uname = (p.username || '').toLowerCase()
-    const first = (p.name || '').split(' ')[0].toLowerCase()
-    const full = (p.name || '').toLowerCase().replace(/\s+/g, '')
-    if (tokens.some(t => t && (t === uname || t === first || t === full))) hits.add(p.name)
-  }
-  return [...hits]
 }
 
 function updateAtPath(tree, path, updater) {
@@ -188,6 +173,8 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
   // Seed values only — TaskForm owns the live fields once the dialog is open.
   const [subAddForm, setSubAddForm] = useState(blankForm())
   const [peek, openPeek] = useTaskPeek(onRefresh)
+  // The one story whose sub-tasks are expanded — opening another collapses it.
+  const [openSubsFor, setOpenSubsFor] = useState(null)
   const [assignees, setAssignees] = useState([])
   const [labels, setLabels] = useState([])
   const [animatingOut, setAnimatingOut] = useState(new Set())
@@ -334,10 +321,6 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
   }
 
 
-  // Updates panel — reachable straight from a card, no edit rights needed.
-  const [updatesFor, setUpdatesFor] = useState(null)   // task id
-  const [updateText, setUpdateText] = useState('')
-
   // Right-click activity/history (viewable by anyone with project access)
   const [ctxMenu, setCtxMenu] = useState(null)   // { x, y, task }
   const [historyTask, setHistoryTask] = useState(null)
@@ -427,9 +410,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
       ? t.assignees.some(a => ((typeof a === 'object' ? a?.name : a) || '').toLowerCase().includes(sq))
       : false
     // @mentions of a person in this card's comments/updates also count as a match.
-    const searchMentions = Array.isArray(t.updates)
-      ? t.updates.some(u => Array.isArray(u.mentions) && u.mentions.some(m => (m || '').toLowerCase().includes(sq)))
-      : false
+    const searchMentions = mentionedNames(t).some(m => m.toLowerCase().includes(sq))
     // If the query matches a real user's name, treat it as a person search: surface
     // ONLY tasks that person is on (assignee or @mention), never tasks that merely
     // contain the name in their title/description.
@@ -572,7 +553,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
   }
 
   useEffect(() => {
-    fetch(assigneesUrl())
+    apiFetch(assigneesUrl())
       .then(r => r.ok ? r.json() : [])
       .then(setAssignees)
       .catch(() => {})
@@ -580,7 +561,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
 
   function loadLabels() {
     if (!labelsApi) return
-    fetch(withRev(labelsApi, 'labels', slug), { credentials: 'same-origin' })
+    apiFetch(withRev(labelsApi, 'labels', slug))
       .then(r => r.ok ? r.json() : []).then(setLabels).catch(() => {})
   }
   useEffect(() => { loadLabels() }, [labelsApi]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -837,16 +818,6 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
     })
   }
 
-  function makeUpdate(text) {
-    return {
-      id: `upd-${Date.now()}`,
-      text: text.trim(),
-      author: currentUser?.name || currentUser?.username || null,
-      mentions: parseMentions(text, assignees),
-      createdAt: new Date().toISOString(),
-    }
-  }
-
   // Closing a story with criteria outstanding is allowed — scope gets cut,
   // criteria get obsoleted — but it should never happen by accident, so every
   // path into `done` asks first. Returns false when the move should be dropped.
@@ -862,19 +833,10 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
     )
   }
 
-  // Post from the card's Updates panel. The patch carries only `updates`, so the
-  // server's self-service path lets a non-admin assignee post without task edit rights.
-  function postUpdate(task) {
-    if (!updateText.trim() || !task) return
-    const existing = Array.isArray(task.updates) ? task.updates : []
-    enqueueUpdate(task.id, { updates: [...existing, makeUpdate(updateText)] }, 'Post update')
-    setUpdateText('')
-  }
-
+  // 💬 on a card: the comments live in the task card.
   function openUpdates(e, task) {
     e.stopPropagation()
-    setUpdatesFor(task.id)
-    setUpdateText('')
+    openEdit(task)
   }
 
   async function updateStatus(taskId, newStatus) {
@@ -1835,7 +1797,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
             <button
               className="kanban-card-edit-btn"
               onClick={e => openUpdates(e, task)}
-              title="Updates"
+              title="Comments"
             >💬</button>
             <button
               className="kanban-card-edit-btn"
@@ -1875,20 +1837,20 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
                 {overdue ? '⚠ ' : ''}{formatDate(task.dueDate)}
               </span>
             )}
-            {descendants.length > 0 && (
+            {descendants.length > 0 && !subs.length && (
               <span className="task-meta-chip kanban-progress-chip">
                 {doneDescendants}/{descendants.length} sub
               </span>
             )}
-            {task.updates?.length > 0 && (
+            {commentCount(task) > 0 && (
               <span
                 className="task-meta-chip task-updates-badge"
                 role="button"
                 tabIndex={0}
-                title={`${task.updates.length} update(s) — click to open`}
+                title={`${commentCount(task)} comment(s) — click to open`}
                 onClick={e => openUpdates(e, task)}
                 onKeyDown={e => { if (e.key === 'Enter') openUpdates(e, task) }}
-              >💬 {task.updates.length}</span>
+              >💬 {commentCount(task)}</span>
             )}
             {(() => {
               const { done, total } = checklistProgress(task)
@@ -1920,6 +1882,10 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
 
         <SubtaskList
           items={subs}
+          open={openSubsFor === task.id}
+          onToggle={() => setOpenSubsFor(id => (id === task.id ? null : task.id))}
+          onAdd={canAddTaskUnder(task) ? () => openSubAdd(task) : undefined}
+          note={isContext ? `${subs.length} match${subs.length === 1 ? '' : 'es'}` : ''}
           onOpen={openEdit}
           onSetStatus={setSubtaskStatus}
           canSet={canChangeStatus}
@@ -1927,7 +1893,8 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
           label={t => (t.seq != null ? (taskPrefix ? `${taskPrefix}-${t.seq}` : `#${t.seq}`) : '')}
         />
 
-        {canAddTaskUnder(task) && (
+        {/* With sub-tasks, "+ Add sub-task" lives in the open drawer. */}
+        {canAddTaskUnder(task) && !subs.length && (
           <button
             className="kanban-add-subtask-btn kanban-add-subtask-btn--card"
             onClick={() => openSubAdd(task)}
@@ -2675,65 +2642,6 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
                   epics={epics}
                   showEpic={!parent}
                 />
-              </div>
-            </div>
-          </div>
-        )
-      })()}
-
-      {updatesFor && taskById[updatesFor] && (() => {
-        const task = taskById[updatesFor]
-        const list = Array.isArray(task.updates) ? task.updates : []
-        const close = () => { setUpdatesFor(null); setUpdateText('') }
-        return (
-          <div
-            className="kanban-modal-overlay"
-            onClick={e => { if (e.target === e.currentTarget) close() }}
-            onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); close() } }}
-          >
-            <div className="kanban-modal">
-              <div className="kanban-modal-header">
-                <div className="kanban-modal-title">
-                  {taskLabel(task) && <span className="task-id-badge" style={{ fontSize: 10 }}>{taskLabel(task)}</span>}
-                  <span className="kanban-modal-title-text">{task.title}</span>
-                </div>
-                <button className="kanban-modal-close" onClick={close}>✕</button>
-              </div>
-              <div className="task-updates-panel">
-                <div className="task-updates-list">
-                  {list.length === 0 ? (
-                    <div className="task-updates-empty">No updates yet.</div>
-                  ) : (
-                    [...list].reverse().map(u => (
-                      <div key={u.id} className="task-update-item">
-                        <div className="task-update-meta">
-                          {u.author && <PersonLink name={u.author} className="task-update-author" />}
-                          <span className="task-update-time">{new Date(u.createdAt).toLocaleString()}</span>
-                        </div>
-                        <div className="task-update-text">{u.text}</div>
-                      </div>
-                    ))
-                  )}
-                </div>
-                <div className="task-update-form">
-                  <MentionInput
-                    className="form-input"
-                    placeholder="Add an update… use @name to mention"
-                    value={updateText}
-                    autoFocus
-                    people={assignees}
-                    onChange={setUpdateText}
-                    onSubmit={() => postUpdate(task)}
-                    style={{ flex: 1, fontSize: 12 }}
-                  />
-                  <SubmitButton
-                    className="btn-primary"
-                    onClick={() => postUpdate(task)}
-                    disabled={!updateText.trim()}
-                    busyLabel="Posting…"
-                    style={{ fontSize: 12, padding: '5px 12px', whiteSpace: 'nowrap' }}
-                  >Post</SubmitButton>
-                </div>
               </div>
             </div>
           </div>

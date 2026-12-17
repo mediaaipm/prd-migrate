@@ -16,6 +16,8 @@ import PersonLink from './PersonLink'
 import TaskForm from './TaskForm'
 import SprintSelect from './SprintSelect'
 import TaskHistoryModal from './TaskHistoryModal'
+import MentionInput from './MentionInput'
+import { parseMentions } from '../lib/task-comments'
 import { useCurrentUser } from './AppShell'
 
 // A task opened as a card, in place — My tasks, people pages, Insights, epics, backlog,
@@ -32,7 +34,7 @@ import { useCurrentUser } from './AppShell'
 //
 // Use through useTaskPeek():
 //   const [peek, openTask] = useTaskPeek(onChanged)
-//   <Link href={href} onClick={peekClick(openTask, { slug, version, id })}>…</Link>
+//   <Link prefetch={false} href={href} onClick={peekClick(openTask, { slug, version, id })}>…</Link>
 //   {peek}
 
 function taskUrl(slug, version, id) {
@@ -108,11 +110,12 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
     return () => { live = false }
   }, [slug])
 
-  // The people list is only needed by the edit form.
+  // The people list: the edit form's assignee picker and @mentions in comments
+  // (browser-cached, lib/config-cache.js).
   useEffect(() => {
-    if (!editing || people.length) return
+    if (!task || people.length) return
     apiFetch(assigneesUrl()).then(r => (r.ok ? r.json() : [])).then(a => setPeople(Array.isArray(a) ? a : [])).catch(() => {})
-  }, [editing, people.length])
+  }, [task, people.length])
 
   useEffect(() => {
     // Capture + stop: this card can sit on top of another modal (an epic), and Esc
@@ -121,6 +124,8 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
       if (e.key !== 'Escape') return
       // A field in the page's footer (QA's rework note) handles its own Esc.
       if (e.target?.closest?.('[data-esc-own]')) return
+      // An open @mention list closes first (MentionInput handles that Esc).
+      if (panelRef.current?.querySelector('.mention-suggest')) return
       e.preventDefault(); e.stopImmediatePropagation()
       if (showHistory) setShowHistory(false)
       else if (editing) setEditing(false)
@@ -190,7 +195,7 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
     const text = comment.trim()
     if (!text) return
     const prev = Array.isArray(task.updates) ? task.updates : []
-    const ok = await put({ updates: [...prev, { id: `upd-${Date.now()}`, text: text.slice(0, 5000), author: me?.name || null, createdAt: new Date().toISOString() }] })
+    const ok = await put({ updates: [...prev, { id: `upd-${Date.now()}`, text: text.slice(0, 5000), author: me?.name || null, mentions: parseMentions(text, people), createdAt: new Date().toISOString() }] })
     if (ok) setComment('')
   }
 
@@ -441,10 +446,18 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
                     ))}
                   </ul>
                 ) : <p className="qa-modal-empty">No comments yet.</p>}
-                {canEdit && (
+                {/* The thread is a shared surface: anyone who can open the card may add to
+                    it (the task PUT's sharedOnly rule) — not just task editors. */}
+                {access && (
                   <div className="peek-comment">
-                    <textarea className="form-input" rows={2} placeholder="Write a comment…" value={comment} onChange={e => setComment(e.target.value)} disabled={saving}
-                      onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); postComment() } }} />
+                    <MentionInput
+                      className="form-input"
+                      placeholder="Write a comment… use @name to mention"
+                      value={comment}
+                      people={people}
+                      onChange={setComment}
+                      onSubmit={postComment}
+                    />
                     <button className="btn-primary" onClick={postComment} disabled={saving || !comment.trim()}>Comment</button>
                   </div>
                 )}
@@ -456,7 +469,7 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
         {(error || notice) && <div className="kanban-col-error qa-modal-error">{error || notice}</div>}
         {!editing && (
           <div className="qa-modal-foot">
-            <Link href={taskPageHref(slug, version, currentId)} className="sprint-edit-full">Open in project ↗</Link>
+            <Link prefetch={false} href={taskPageHref(slug, version, currentId)} className="sprint-edit-full">Open in project ↗</Link>
             {task && <button className="btn-ghost" onClick={() => setShowHistory(true)}>Activity</button>}
             {task && canEdit && !task.archived && <button className="btn-ghost" onClick={archive} disabled={saving}>Archive</button>}
             {task && canEdit && <button className={footer && currentId === id ? 'btn-ghost' : 'btn-primary'} onClick={() => setEditing(true)}>Edit</button>}

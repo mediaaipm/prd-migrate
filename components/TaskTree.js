@@ -4,7 +4,6 @@ import { apiFetch } from '../lib/api-fetch'
 import { enqueue } from '../lib/submit-queue'
 import { taskDraft, taskCreateBody } from '../lib/task-draft'
 import { hasPerm, isSuperAdmin, canAddUnder } from '../lib/client-permissions'
-import SubmitButton from './SubmitButton'
 import TaskForm, { blankForm } from './TaskForm'
 import { useEpics, epicMap, epicIdsOf } from '../lib/epics'
 import TaskContextMenu from './TaskContextMenu'
@@ -22,6 +21,7 @@ import MoreMenu from './MoreMenu'
 import { reworkNote } from '../lib/qa-note'
 import MoveVersionModal from './MoveVersionModal'
 import { useTaskPeek } from './TaskPeekModal'
+import { commentCount, mentionedNames } from '../lib/task-comments'
 import SprintSelect from './SprintSelect'
 import { useSprintIndex } from '../lib/sprints'
 
@@ -174,9 +174,6 @@ function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignee
   const isFocused = focusId === node.id
   const [editing, setEditing] = useState(false)
   const [addingChild, setAddingChild] = useState(false)
-  const [showUpdates, setShowUpdates] = useState(false)
-  const [updateText, setUpdateText] = useState('')
-  const [updateAuthor, setUpdateAuthor] = useState('')
   const [localStatus, setLocalStatus] = useState(node.status)
   const [showBoard, setShowBoard] = useState(false)
   const openMoveVersion = useContext(MoveVersionCtx)
@@ -312,19 +309,6 @@ function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignee
     onRefresh()
   }
 
-  function handleAddUpdate() {
-    if (!updateText.trim()) return
-    const existing = Array.isArray(node.updates) ? node.updates : []
-    const newUpdate = {
-      id: `upd-${Date.now()}`,
-      text: updateText.trim(),
-      author: updateAuthor.trim() || null,
-      createdAt: new Date().toISOString(),
-    }
-    enqueueUpdate({ updates: [...existing, newUpdate] }, 'Post update')
-    setUpdateText('')
-  }
-
   function handleDelete() {
     const childCount = countDescendants(node)
     const msg = childCount > 0
@@ -422,7 +406,7 @@ function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignee
   // A sub-task is in its story's sprint.
   const storySprint = tree.sprintIdx.byStory[rootId || node.id] || null
   const hasMeta = nodeEpics.length > 0 || nodeLabels.length > 0 || effCategory || (hasChildren && descTotal > 0)
-    || (node.updates?.length > 0) || Number(node.carryOver) > 0
+    || commentCount(node) > 0 || Number(node.carryOver) > 0
   const dueTone = (() => {
     if (!node.dueDate || localStatus === 'done' || localStatus === 'obsolete') return null
     const d = new Date(); const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -507,8 +491,8 @@ function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignee
                     {descDone}/{descTotal}
                   </span>
                 )}
-                {node.updates && node.updates.length > 0 && (
-                  <span className="tl-meta-item" title={`${node.updates.length} comment(s)`}>💬 {node.updates.length}</span>
+                {commentCount(node) > 0 && (
+                  <button type="button" className="tl-meta-item tl-meta-btn" title={`${commentCount(node)} comment(s) — open`} onClick={() => tree.openTask(node)}>💬 {commentCount(node)}</button>
                 )}
                 {Number(node.carryOver) > 0 && (
                   <span className="tl-meta-item tl-meta-item--warn" title="Sprints this story was carried through">↻ {node.carryOver}</span>
@@ -590,11 +574,12 @@ function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignee
               { label: 'Open details', onClick: () => tree.openTask(node) },
               // Stories only; sprint writes need project:update (server/api/projects/[slug]/sprint.js).
               { label: storySprint ? 'Move to another sprint…' : 'Add to sprint…', onClick: () => tree.openSprint(node), hidden: !(tree.sprintIdx.canManage && !node.parentId && !node.archived) },
-              { label: 'Edit', onClick: () => { setEditing(v => !v); setAddingChild(false); setShowUpdates(false) }, hidden: !canEdit },
+              { label: 'Edit', onClick: () => { setEditing(v => !v); setAddingChild(false) }, hidden: !canEdit },
               { label: 'Add sub-task', onClick: () => { setAddingChild(true); setEditing(false); setExpanded(true) }, hidden: !canCreate },
               { label: copied ? 'Link copied' : 'Copy link', onClick: copyLink },
               { label: showBoard ? 'Hide story board' : 'Show story board', onClick: () => setShowBoard(v => !v), hidden: !hasChildren },
-              { label: showUpdates ? 'Hide comments' : 'Comments', onClick: () => { setShowUpdates(v => !v); setEditing(false); setAddingChild(false) }, hidden: !canEdit },
+              // Comments live in the task card (TaskPeekModal) — anyone who can open it may comment.
+              { label: 'Comments', onClick: () => tree.openTask(node) },
               { label: 'Move up', onClick: () => handleMove('up'), hidden: !(canEdit && dnd) },
               { label: 'Move down', onClick: () => handleMove('down'), hidden: !(canEdit && dnd) },
               // Stories only (sub-tasks ride along); leads only — server/api/projects/[slug]/move-story.js.
@@ -654,51 +639,6 @@ function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignee
         </div>
       )}
 
-      {showUpdates && (
-        <div className="task-updates-panel">
-          <div className="task-updates-list">
-            {(!node.updates || node.updates.length === 0) ? (
-              <div className="task-updates-empty">No updates yet.</div>
-            ) : (
-              [...node.updates].reverse().map(u => (
-                <div key={u.id} className="task-update-item">
-                  <div className="task-update-meta">
-                    {u.author && <PersonLink name={u.author} className="task-update-author" />}
-                    <span className="task-update-time">{new Date(u.createdAt).toLocaleString()}</span>
-                  </div>
-                  <div className="task-update-text">{u.text}</div>
-                </div>
-              ))
-            )}
-          </div>
-          <div className="task-update-form">
-            <input
-              className="form-input"
-              placeholder="Your name (optional)"
-              value={updateAuthor}
-              onChange={e => setUpdateAuthor(e.target.value)}
-              style={{ maxWidth: 160, fontSize: 12 }}
-            />
-            <input
-              className="form-input"
-              placeholder="Add an update…"
-              value={updateText}
-              onChange={e => setUpdateText(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && !e.shiftKey && handleAddUpdate()}
-              style={{ flex: 1, fontSize: 12 }}
-            />
-            <SubmitButton
-              className="btn-primary"
-              onClick={handleAddUpdate}
-              disabled={!updateText.trim()}
-              busyLabel="Posting…"
-              style={{ fontSize: 12, padding: '5px 12px', whiteSpace: 'nowrap' }}
-            >
-              Post
-            </SubmitButton>
-          </div>
-        </div>
-      )}
 
       {addingChild && (
         <div className="task-inline-form task-inline-form--sub">
@@ -892,7 +832,7 @@ export default function TaskTree({ tasks, apiBase, slug, onRefresh, currentUser,
   }, [canReorder, apiBase, onRefresh])
 
   useEffect(() => {
-    fetch(assigneesUrl()).then(r => r.ok ? r.json() : []).then(setAssignees).catch(() => {})
+    apiFetch(assigneesUrl()).then(r => r.ok ? r.json() : []).then(setAssignees).catch(() => {})
   }, [])
 
   const liveTasks = (tasks || []).filter(t => !t.archived)
@@ -921,7 +861,7 @@ export default function TaskTree({ tasks, apiBase, slug, onRefresh, currentUser,
           .map(a => (typeof a === 'object' ? a?.name : a) || '')
         const onPerson = !!q && (
           taskAssignees.some(a => a.toLowerCase().includes(q)) ||
-          (Array.isArray(t.updates) && t.updates.some(u => Array.isArray(u.mentions) && u.mentions.some(m => (m || '').toLowerCase().includes(q))))
+          mentionedNames(t).some(m => m.toLowerCase().includes(q))
         )
         const matchesSearch = !q || (isPersonQuery ? onPerson : (
           t.title.toLowerCase().includes(q) ||

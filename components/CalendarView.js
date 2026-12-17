@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { apiFetch } from '../lib/api-fetch'
 import { isRetired } from '../lib/obsolete'
 import { assigneesUrl } from '../lib/config-cache'
 import { enqueue } from '../lib/submit-queue'
@@ -90,7 +91,7 @@ export default function CalendarView({ tasks, apiBase, slug, version = null, tas
   const [assignees, setAssignees] = useState([])
 
   useEffect(() => {
-    fetch(assigneesUrl()).then(r => r.ok ? r.json() : []).then(setAssignees).catch(() => {})
+    apiFetch(assigneesUrl()).then(r => r.ok ? r.json() : []).then(setAssignees).catch(() => {})
   }, [])
 
   const boardTasks = (tasks || []).filter(t => !isRetired(t))

@@ -60,7 +60,7 @@ function TaskLine({ slug, item, right }) {
   const href = `/projects/${slug}/tasks?${item.version ? `version=${encodeURIComponent(item.version)}&` : ''}task=${encodeURIComponent(item.id)}`
   const openTask = usePeekOpen()
   return (
-    <Link href={href} className="ins-line" onClick={peekClick(openTask, { slug, version: item.version, id: item.id })}>
+    <Link prefetch={false} href={href} className="ins-line" onClick={peekClick(openTask, { slug, version: item.version, id: item.id })}>
       <span className="ins-line-main">
         <span className="ins-line-title">
           {item.number && <span className="ins-line-id">{item.number}</span>}

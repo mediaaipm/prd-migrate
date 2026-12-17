@@ -17,7 +17,10 @@ export default function PersonLink({ name, className = '', title, style, childre
   }
   const stop = e => e.stopPropagation()
   return (
+    // Not prefetched: a board or table can hold dozens of names, and prefetching each
+    // person's page competed with the page's own data on load.
     <Link
+      prefetch={false}
       href={profileHref(name) + query}
       className={`person-link ${className}`.trim()}
       title={title || `${name} — view performance`}

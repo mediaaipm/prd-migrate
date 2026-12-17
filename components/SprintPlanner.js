@@ -63,6 +63,7 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, init
   const [peek, openTask] = useTaskPeek(useCallback(() => { loadTasks(); onChanged?.() }, [loadTasks, onChanged]))
   const titleLink = t => (
     <Link
+      prefetch={false}
       href={taskPageHref(slug, t.version, t.id)}
       className="planner-title planner-title-link"
       title="Open details"

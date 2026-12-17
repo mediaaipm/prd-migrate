@@ -1655,59 +1655,8 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
 .task-action-btn.active { color: var(--accent); border-color: var(--accent); background: rgba(124,58,237,.08); }
 
 /* Task updates panel */
-.task-updates-panel {
-  margin: 0 8px 6px calc(var(--depth, 0) * 20px + 36px);
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  overflow: hidden;
-}
-.task-updates-list {
-  max-height: 220px;
-  overflow-y: auto;
-  padding: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.task-updates-empty { font-size: 12px; color: var(--muted); padding: 4px 4px 2px; }
-.task-update-item {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 7px 10px;
-}
-.task-update-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 3px;
-}
-.task-update-author {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--accent);
-}
-.task-update-time {
-  font-size: 11px;
-  color: var(--muted);
-}
-.task-update-text {
-  font-size: 13px;
-  line-height: 1.45;
-  color: var(--text);
-  white-space: pre-wrap;
-}
-.task-update-form {
-  display: flex;
-  gap: 6px;
-  padding: 8px;
-  border-top: 1px solid var(--border);
-  background: var(--surface);
-}
 
 /* Updates panel inside the kanban card modal — no tree indent, no double border */
-.kanban-modal .task-updates-panel { margin: 0; border: none; }
 .kanban-card .task-updates-badge { cursor: pointer; }
 
 /* Status left-border indicator */
@@ -2758,8 +2707,7 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
   .task-row { padding: 8px 4px 8px calc(var(--depth, 0) * 12px + 6px); }
   .task-inline-form { margin-left: 8px; }
   .task-inline-form--sub { margin-left: calc(var(--depth, 0) * 12px + 16px); }
-  .task-updates-panel { margin: 0 4px 6px calc(var(--depth, 0) * 12px + 28px); }
-  /* Add button drops under the title so it never squeezes the input on a phone. */
+    /* Add button drops under the title so it never squeezes the input on a phone. */
   .task-quick-row { flex-wrap: wrap; }
   .task-quick-arrow { display: none; }
   .task-quick-input { flex: 1 1 100%; }
@@ -5879,6 +5827,65 @@ html[data-mode="dark"] {
 }
 .subtask-list-head { display: flex; justify-content: space-between; font-size: 10px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); padding-bottom: 2px; }
 .subtask-list-count { font-variant-numeric: tabular-nums; }
+
+/* Sub-task drawer (both boards): tucked under the story card, one open at a time.
+   Folded = a slim strip with count + progress; open = the rows, the card outlined. */
+.subtask-list.subtask-list--drawer {
+  margin: -1px 8px 4px; padding: 0; gap: 0;
+  border: 1px solid var(--border); border-top: 0;
+  border-radius: 0 0 calc(var(--radius) - 2px) calc(var(--radius) - 2px);
+  background: var(--surface-2);
+  overflow: hidden;
+  transition: margin .16s ease, background-color .16s ease, box-shadow .16s ease;
+}
+.subtask-list.subtask-list--drawer.is-open { margin: -1px 4px 6px; background: var(--card); box-shadow: var(--shadow); }
+.sprint-card-group .subtask-list.subtask-list--drawer { margin-left: 6px; margin-right: 6px; }
+.sprint-card-group .subtask-list.subtask-list--drawer.is-open { margin-left: 3px; margin-right: 3px; }
+.subtask-list-toggle {
+  display: flex; align-items: center; gap: 6px; width: 100%; min-height: 26px;
+  padding: 4px 10px; background: none; border: 0; cursor: pointer;
+  font: inherit; font-size: 11.5px; font-weight: 500; color: var(--muted); text-align: left;
+  transition: color .12s, background-color .12s;
+}
+.subtask-list-toggle:hover { color: var(--text); background: var(--hover); }
+.subtask-list-toggle:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ring); }
+.subtask-chevron { flex-shrink: 0; transition: transform .16s ease; }
+.subtask-list-toggle[aria-expanded="true"] { color: var(--text); }
+.subtask-list-toggle[aria-expanded="true"] .subtask-chevron { transform: rotate(90deg); color: var(--accent); }
+.subtask-drawer-label { white-space: nowrap; }
+.subtask-drawer-note {
+  white-space: nowrap; font-size: 10.5px; font-weight: 600; padding: 0 6px; border-radius: 999px;
+  background: var(--tint-violet-bg); color: var(--tint-violet-fg);
+}
+.subtask-drawer-bar {
+  flex: 1 1 auto; min-width: 20px; max-width: 72px; height: 4px; margin-left: auto;
+  border-radius: 999px; background: var(--border); overflow: hidden;
+}
+.subtask-drawer-bar > span { display: block; height: 100%; width: var(--pct, 0%); border-radius: inherit; background: var(--accent); transition: width .25s ease; }
+.subtask-drawer-bar > span.is-full { background: var(--tint-green-fg); }
+.subtask-list--drawer .subtask-list-count { font-size: 11px; color: var(--muted); }
+.subtask-drawer-body {
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 4px 6px 6px; border-top: 1px solid var(--border);
+  animation: subtaskReveal .16s ease-out;
+}
+@keyframes subtaskReveal { from { opacity: 0; transform: translateY(-4px); } }
+.subtask-drawer-add {
+  align-self: flex-start; margin: 2px 0 0; padding: 3px 6px; border: 0; background: none;
+  font: inherit; font-size: 11.5px; font-weight: 500; color: var(--muted); cursor: pointer;
+  border-radius: calc(var(--radius) - 4px);
+}
+.subtask-drawer-add:hover { color: var(--accent); background: var(--hover); }
+.subtask-drawer-add:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ring); }
+/* The open story's card is outlined so the drawer reads as part of it. */
+.kanban-card-group:has(> .subtask-list.is-open) > .kanban-card,
+.sprint-card-group:has(> .subtask-list.is-open) > .sprint-card {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+}
+@media (prefers-reduced-motion: reduce) {
+  .subtask-drawer-body { animation: none; }
+  .subtask-chevron, .subtask-drawer-bar > span, .subtask-list.subtask-list--drawer { transition: none; }
+}
 .subtask-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; padding-left: calc(var(--depth, 0) * 12px); min-height: 28px; }
 .subtask-row-title {
   /* Wraps the status under the title when the column is too narrow for both. */
@@ -6479,6 +6486,9 @@ html[data-mode="dark"] .task-assignee-avatar { filter: brightness(1.55) saturate
 .tl-epic::before { content: ''; width: 7px; height: 7px; border-radius: 2px; background: var(--status-color); flex-shrink: 0; }
 .tl-meta .task-cat-chip { font-size: 10.5px; padding: 0 6px; }
 .tl-meta-item { white-space: nowrap; }
+.tl-meta-btn { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; border-radius: 4px; }
+.tl-meta-btn:hover { color: var(--accent); }
+.tl-meta-btn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ring); }
 .tl-meta-item--warn { color: var(--tint-amber-fg); font-weight: 600; }
 .tl-progress { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
 .tl-progress-bar { width: 36px; height: 4px; border-radius: 4px; background: var(--border); overflow: hidden; }
@@ -7034,8 +7044,9 @@ button.qa-card-name { background: none; border: none; padding: 0; text-align: le
 .peek-chip { display: inline-flex; align-items: center; margin: 0 6px 4px 0; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; background: color-mix(in srgb, var(--status-color) 16%, transparent); color: color-mix(in srgb, var(--status-color) 70%, var(--text)); border: 1px solid color-mix(in srgb, var(--status-color) 35%, transparent); }
 .peek-muted { color: var(--muted); font-size: 12px; }
 .peek-note { font-size: 12.5px; color: var(--muted); background: var(--surface-2); border-radius: 8px; padding: 6px 10px; }
-.peek-comment { display: flex; gap: 8px; align-items: flex-end; margin-top: 8px; }
-.peek-comment textarea { flex: 1; resize: vertical; min-height: 40px; }
+.peek-comment { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+/* The @mention list opens upward: the box sits at the bottom of the card. */
+.peek-comment .mention-suggest { top: auto; bottom: calc(100% + 4px); }
 .sprint-select { display: inline-flex; flex-direction: column; gap: 3px; max-width: 100%; }
 .sprint-select-error { font-size: 11.5px; color: var(--tint-red-fg); }
 
