@@ -23,7 +23,10 @@ import { useCurrentUser } from './AppShell'
 // project ↗" is the way to the board. The card shows every field of the task, and:
 //   - Edit (task:update in this project) swaps the facts for the full TaskForm;
 //   - Sprint (stories, project:update) adds / moves / removes it via the sprint API;
-//   - status, acceptance and checklist ticks, and comments write through the task PUT.
+//   - status, acceptance and checklist ticks, comments and Archive write through the task PUT;
+//   - `footer` adds page-specific buttons (the QA board's verdicts), `notice` an error
+//     from that page. This is the only task card in the app — the Tasks list and board,
+//     the sprint board, calendar and QA board open it too; never build another.
 // Reads: the task with ?family=1 (slim ancestors + children, lib/task-family.js), the
 // project's access (scoped permissions), labels, and the slim sprint list.
 //
@@ -64,7 +67,7 @@ function ago(iso) {
 
 const PRIORITY_LABEL = { low: 'Low', medium: 'Medium', high: 'High' }
 
-export default function TaskPeekModal({ slug, version = null, id, prefix = '', onClose, onChanged }) {
+export default function TaskPeekModal({ slug, version = null, id, prefix = '', onClose, onChanged, footer = null, notice = '' }) {
   const me = useCurrentUser()
   const [currentId, setCurrentId] = useState(id)
   const [task, setTask] = useState(null)
@@ -116,6 +119,8 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
     // should close only the top one. The activity log, when open, closes first.
     const onKey = e => {
       if (e.key !== 'Escape') return
+      // A field in the page's footer (QA's rework note) handles its own Esc.
+      if (e.target?.closest?.('[data-esc-own]')) return
       e.preventDefault(); e.stopImmediatePropagation()
       if (showHistory) setShowHistory(false)
       else if (editing) setEditing(false)
@@ -187,6 +192,13 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
     const prev = Array.isArray(task.updates) ? task.updates : []
     const ok = await put({ updates: [...prev, { id: `upd-${Date.now()}`, text: text.slice(0, 5000), author: me?.name || null, createdAt: new Date().toISOString() }] })
     if (ok) setComment('')
+  }
+
+  // Archived, not deleted: it leaves every list and can be restored from the Tasks
+  // page's Archived section.
+  async function archive() {
+    if (!window.confirm(`Archive “${task.title}”?`)) return
+    if (await put({ archived: true, archivedAt: new Date().toISOString() })) onClose()
   }
 
   const idLabel = task
@@ -303,6 +315,16 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
                 <div><dt>Due</dt><dd>{fmtDate(task.dueDate)}</dd></div>
                 {categories.length > 0 && <div><dt>Category</dt><dd>{cat ? cat.name : '—'}{cat && !task.category ? ' (inherited)' : ''}</dd></div>}
                 {(task.carryOver || 0) > 0 && <div><dt>Carried over</dt><dd>↻ {task.carryOver}×</dd></div>}
+                {task.qa?.state && (
+                  <div className="peek-facts-wide">
+                    <dt>QA</dt>
+                    <dd>
+                      {task.qa.state === 'passed' ? 'Passed' : task.qa.state === 'rework' ? 'Sent back' : task.qa.devPass ? 'In review · passed on dev' : 'In review'}
+                      {task.qa.rounds ? ` · ${task.qa.rounds} rework round${task.qa.rounds === 1 ? '' : 's'}` : ''}
+                      {task.qa.state === 'review' && task.qa.submittedAt ? <span className="peek-muted"> · handed over {ago(task.qa.submittedAt)}{task.qa.submittedBy ? ` by ${task.qa.submittedBy}` : ''}</span> : null}
+                    </dd>
+                  </div>
+                )}
                 <div className="peek-facts-wide">
                   <dt>Assignees</dt>
                   <dd>{assigned.length ? assigned.map((n, i) => <span key={n}>{i > 0 && ', '}<PersonLink name={n} /></span>) : 'Unassigned'}</dd>
@@ -390,6 +412,23 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
                 </section>
               )}
 
+              {Array.isArray(task.qa?.log) && task.qa.log.length > 0 && (
+                <section className="qa-modal-sec">
+                  <h3>QA history</h3>
+                  <ul className="qa-modal-log">
+                    {[...task.qa.log].reverse().map((l, i) => (
+                      <li key={i}>
+                        <div className="qa-modal-log-head">
+                          <span className={`qa-modal-verdict qa-modal-verdict--${l.verdict}`}>{l.verdict === 'pass' ? 'Passed' : l.verdict === 'dev-pass' ? 'Passed on dev' : 'Sent back'}</span>
+                          {' '}by <strong>{l.by ? <PersonLink name={l.by} /> : 'Someone'}</strong> · {ago(l.at)}
+                        </div>
+                        {l.note && <div className="qa-modal-log-text">{l.note}</div>}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
               <section className="qa-modal-sec">
                 <h3>Comments <span className="qa-modal-count">{comments.length}</span></h3>
                 {comments.length > 0 ? (
@@ -414,13 +453,14 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
           )}
         </div>
 
-        {error && <div className="kanban-col-error qa-modal-error">{error}</div>}
+        {(error || notice) && <div className="kanban-col-error qa-modal-error">{error || notice}</div>}
         {!editing && (
           <div className="qa-modal-foot">
             <Link href={taskPageHref(slug, version, currentId)} className="sprint-edit-full">Open in project ↗</Link>
             {task && <button className="btn-ghost" onClick={() => setShowHistory(true)}>Activity</button>}
-            {task && canEdit && <button className="btn-primary" onClick={() => setEditing(true)}>Edit</button>}
-            <button className="btn-ghost peek-close" onClick={onClose}>Close</button>
+            {task && canEdit && !task.archived && <button className="btn-ghost" onClick={archive} disabled={saving}>Archive</button>}
+            {task && canEdit && <button className={footer && currentId === id ? 'btn-ghost' : 'btn-primary'} onClick={() => setEditing(true)}>Edit</button>}
+            {footer && currentId === id ? footer : <button className="btn-ghost peek-close" onClick={onClose}>Close</button>}
           </div>
         )}
       </div>

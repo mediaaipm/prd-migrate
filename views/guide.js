@@ -240,13 +240,13 @@ export default function Guide({ currentUser }) {
                 <li><strong>Moving a story to Done closes its open sub-tasks.</strong> Moving it anywhere else leaves sub-task statuses as they are. Finished sub-tasks are never reopened.</li>
                 <li>If a story has acceptance criteria that are not all met, moving it to Done asks you to confirm.</li>
                 <li>Every task has a <strong>Team</strong> — Frontend, Backend, Mobile, Design or QA (optional; one or more). The list is the same in every project and can't be edited.</li>
-                <li>Click a card to open it: description, user story, acceptance criteria, checklist, comments (use <em>@name</em> to mention someone), history, and a <em>Board</em> tab showing all its sub-tasks by stage. Its header has <em>Copy link</em> and <em>History</em>; a story QA sent back shows the reason at the top; <em>⌘/Ctrl + Enter</em> saves.</li>
+                <li>Click a card (or a sub-task under it) to open the <strong>task card</strong> — the same card the list, sprint board, calendar and QA board open: every detail, status, sprint, acceptance criteria and checklist to tick, sub-tasks, comments and QA history. <em>Edit</em> changes the fields, <em>Activity</em> shows the history, <em>Archive</em> puts it away, and <em>Open in project ↗</em> links to it. A story QA sent back shows the reason at the top.</li>
                 <li><em>Filters</em> narrows by status, priority, category, team, dates or person. A story shown faded is there only because one of its sub-tasks matches.</li>
               </ul>
               <h3>List</h3>
               <p>The same tree as a table — status, sprint, priority, points, people, due date and ID in columns, with team, epics and category beside the title. Click a title to open the full task card (every detail; <em>Edit</em>, <em>Sprint</em>, comments and activity right there). Change a status right from its pill, expand a story to see its sub-tasks, drag rows to reorder or re-nest, and use a row's <em>⋯</em> menu to add a sub-task, edit, copy a link, open its board, comment, archive, or <em>Add to sprint…</em> (team leads, managers and admins; a sub-task goes with its story). Leads can also pick <em>Move to version…</em> on a story to move it, with all its sub-tasks, to another version — its ID, sprint, epics, comments and history go with it.</p>
               <h3>Calendar</h3>
-              <p>Tasks on their due dates. Drag a task to another day to move its due date.</p>
+              <p>Tasks on their due dates. Click a task to open its task card. Click a day to see what is due and add a task on that day.</p>
             </Section>
 
             <Section s={sec('backlog')} hidden={hidden}>
@@ -266,7 +266,7 @@ export default function Guide({ currentUser }) {
               <h3>Running a sprint</h3>
               <ul>
                 <li><em>Plan</em> — pick stories from the backlog into a sprint. Their sub-tasks come along automatically. Click a story's title (either list) to open its card right there — details, status, sub-tasks, acceptance criteria.</li>
-                <li><em>Current sprint</em> — the sprint's goal, description, days left, progress, and its own board. Filter the board by <strong>Team</strong> and by <strong>person</strong> (or <em>Me</em>, or <em>Unassigned</em>): a story stays when it or any of its sub-tasks matches, and the column counts follow the filter.</li>
+                <li><em>Current sprint</em> — the sprint's goal, description, days left, progress, and its own board. Filter the board by <strong>Team</strong> and by <strong>person</strong> (or <em>Me</em>, or <em>Unassigned</em>): a story stays when it or any of its sub-tasks matches, and the column counts follow the filter. Click a card or sub-task to open its task card right there.</li>
                 <li><strong>Edit</strong> a sprint's name, goal, description, dates and capacity from <em>Current sprint</em>, <em>Plan</em> (beside the sprint picker) or <em>All sprints</em> — team leads, managers and admins.</li>
                 <li><em>Metrics</em> — burndown, velocity and what was carried over, for every sprint.</li>
               </ul>
@@ -277,7 +277,7 @@ export default function Guide({ currentUser }) {
               <p>The <em>QA Review</em> tab in the project bar is where finished stories get checked before they count as done.</p>
               <ol className="guide-steps">
                 <li><strong>Hand it over.</strong> When a story is built, its dev moves it to the <em>QA Review</em> column. It appears on the QA board and the project's QA accounts get a notification.</li>
-                <li><strong>QA checks it</strong> against the user story and acceptance criteria shown on the card. <em>Open card</em> (or the story title) opens the whole story right there on the QA board — user story, description, sub-tasks, comments, QA history — and you can tick acceptance criteria off as you check them. <em>Open full card ↗</em> goes to the task page.</li>
+                <li><strong>QA checks it</strong> against the user story and acceptance criteria shown on the card. <em>Open card</em> (or the story title) opens the story's task card right there — user story, description, sub-tasks, comments, QA history — with <em>Send back</em>, <em>Dev pass</em> and <em>Pass QA</em> at the bottom. Tick acceptance criteria off as you check them.</li>
                 <li><strong>Dev pass</strong> (optional) records that it passed on the development environment. The story moves from <em>Waiting for QA</em> to the <em>Dev passed</em> tab (next to <em>Passed</em>), still in QA Review with a <em>Passed on dev</em> chip, and the people on it are notified. Pass QA or Send back from there. Send back clears it — the next build needs a dev pass again.</li>
                 <li><strong>Pass QA</strong> moves it to <em>Done</em> (any open sub-tasks close with it). Unmet acceptance criteria ask for confirmation first.</li>
                 <li><strong>Send back</strong> needs a note saying what to fix. The story moves to the <em>Rework</em> column of the current sprint (pulled in from a later sprint if needed), the note is added to its comments, and the people on it are notified. The note shows as <em>↩ QA: …</em> wherever the story is listed — task board, list view, sprint board, sprint planning, epics, My tasks, people pages — at the top of the card when opened, and on its sub-tasks. It stays while the dev works on the fix — even after moving the story out of Rework to In progress — and goes once the story is handed back to QA Review or done.</li>

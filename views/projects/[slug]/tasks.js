@@ -542,9 +542,9 @@ export default function TasksPage({ currentUser }) {
 
         <div className="section-card" style={{ marginTop: 0 }}>
           {loading ? <TaskSkeleton /> : viewMode === 'kanban' ? (
-            <KanbanBoard key={apiBase} tasks={tasks} onFiltersChange={onFiltersChange} dueDateOptions={pageInfo.dueDates} apiBase={apiBase} slug={slug} currentUser={scopedUser} taskAcl={taskAcl} onAclChange={setTaskAcl} taskPrefix={taskPrefix} onPrefixChange={setTaskPrefix} taskSeqStart={taskSeqStart} onSeqStartChange={setTaskSeqStart} focusTaskId={focusTaskId} onColumnTasksMoved={refreshTasks} />
+            <KanbanBoard key={apiBase} tasks={tasks} onFiltersChange={onFiltersChange} dueDateOptions={pageInfo.dueDates} apiBase={apiBase} slug={slug} currentUser={scopedUser} taskAcl={taskAcl} onAclChange={setTaskAcl} taskPrefix={taskPrefix} onPrefixChange={setTaskPrefix} taskSeqStart={taskSeqStart} onSeqStartChange={setTaskSeqStart} focusTaskId={focusTaskId} onColumnTasksMoved={refreshTasks} onRefresh={refreshTasks} />
           ) : viewMode === 'calendar' ? (
-            <CalendarView tasks={tasks} onFiltersChange={onFiltersChange} undatedTotal={pageInfo.undatedTotal} apiBase={apiBase} slug={slug} currentUser={scopedUser} />
+            <CalendarView tasks={tasks} onFiltersChange={onFiltersChange} undatedTotal={pageInfo.undatedTotal} apiBase={apiBase} slug={slug} version={version || null} taskPrefix={taskPrefix} onRefresh={refreshTasks} currentUser={scopedUser} />
           ) : (
             <TaskTree tasks={tasks} onFiltersChange={onFiltersChange} dueDateOptions={pageInfo.dueDates} apiBase={apiBase} slug={slug} onRefresh={refreshTasks} currentUser={scopedUser} taskAcl={taskAcl} taskPrefix={taskPrefix} focusTaskId={focusTaskId} version={version || null} versions={versions} />
           )}

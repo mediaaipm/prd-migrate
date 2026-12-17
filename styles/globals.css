@@ -1540,11 +1540,6 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
   padding-top: 4px;
   white-space: nowrap;
 }
-.task-assignees-list {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
 .task-assignee-chip {
   display: inline-flex;
   align-items: center;
@@ -2305,12 +2300,6 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
   box-shadow: 0 0 0 2px rgba(124,58,237,.15);
 }
 
-.kanban-subtask-title {
-  flex: 1;
-  font-size: 11.5px;
-  color: var(--text);
-  word-break: break-word;
-}
 
 .kanban-subtask-actions {
   display: flex;
@@ -2385,16 +2374,7 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
   padding-top: 10px;
 }
 
-.kanban-subtask-count {
-  color: var(--muted);
-  font-weight: 500;
-}
 
-.kanban-subtask-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
 
 .kanban-subtask-row {
   display: flex;
@@ -2418,135 +2398,22 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
   cursor: not-allowed;
 }
 
-.kanban-subtask-row--done .kanban-subtask-title {
-  color: var(--muted);
-  text-decoration: line-through;
-}
 
-.kanban-subtask-open {
-  background: none;
-  border: none;
-  color: var(--text);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: 1;
-  font: inherit;
-  font-size: 12px;
-  min-width: 0;
-  padding: 0;
-  text-align: left;
-}
 
-.kanban-subtask-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
-.kanban-subtask-chevron {
-  color: var(--muted);
-  margin-left: auto;
-  opacity: 0;
-}
 
-.kanban-subtask-open:hover .kanban-subtask-chevron {
-  opacity: 1;
-}
 
-.kanban-modal-nav {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  flex: 1;
-}
 
-.kanban-modal-back {
-  background: none;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--text);
-  cursor: pointer;
-  flex-shrink: 0;
-  font-size: 13px;
-  line-height: 1;
-  padding: 4px 8px;
-}
 
-.kanban-modal-back:hover {
-  background: var(--bg);
-}
 
-.kanban-modal-title-block {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  flex: 1;
-}
 
 /* Ancestor trail: one line, never wraps, oldest crumbs squeeze first. */
-.kanban-modal-crumbs {
-  display: flex;
-  align-items: center;
-  flex-wrap: nowrap;
-  gap: 3px;
-  min-width: 0;
-  overflow: hidden;
-}
 
-.kanban-modal-crumb {
-  background: none;
-  border: none;
-  border-radius: 5px;
-  color: var(--muted);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
-  font: inherit;
-  font-size: 11px;
-  font-weight: 500;
-  min-width: 0;
-  padding: 1px 4px;
-}
 
-.kanban-modal-crumb:hover {
-  background: var(--bg);
-  color: var(--text);
-}
 
-.kanban-modal-crumb-id {
-  color: var(--muted);
-  flex-shrink: 0;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  opacity: 0.75;
-}
 
-.kanban-modal-crumb-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
-.kanban-modal-crumb-sep {
-  color: var(--muted);
-  flex-shrink: 0;
-  font-size: 11px;
-  opacity: 0.5;
-}
 
-.kanban-modal-crumb-ellipsis {
-  color: var(--muted);
-  cursor: help;
-  flex-shrink: 0;
-  font-size: 11px;
-  padding: 0 2px;
-}
 
 /* Current task: the actual heading. */
 .kanban-modal-title {
@@ -2558,12 +2425,6 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
   font-weight: 600;
 }
 
-.kanban-modal-title-arrow {
-  color: var(--muted);
-  flex-shrink: 0;
-  font-weight: 400;
-  opacity: 0.6;
-}
 
 .kanban-modal-title-text {
   overflow: hidden;
@@ -2587,152 +2448,21 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
 }
 
 /* ── Wide two-rail task modal (content left, metadata right) ────────────── */
-.kanban-modal--wide {
-  max-width: 1080px;
-  height: min(88vh, 940px);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-.kanban-modal--wide .kanban-modal-header {
-  flex-shrink: 0;
-  padding: 12px 16px;
-}
 
-.task-modal-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  flex: 1;
-  min-height: 0;
-}
 
-.task-modal-main {
-  min-width: 0;
-  overflow-y: auto;
-  padding: 16px 20px 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
 
-.task-modal-side {
-  min-width: 0;
-  overflow-y: auto;
-  border-left: 1px solid var(--border);
-  background: var(--surface-2);
-  padding: 16px 18px 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 13px;
-}
 
-.task-modal-title-input {
-  font-size: 16px !important;
-  font-weight: 600;
-  line-height: 1.35;
-}
 
-.task-modal-desc { min-height: 96px; }
 
-.task-modal-section {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.task-modal-section + .task-modal-section {
-  border-top: 1px solid var(--border);
-  padding-top: 16px;
-}
 
-.task-modal-section-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
 
 /* Sub-task completion bar sits inline with its heading. */
-.task-modal-progress {
-  flex: 1;
-  max-width: 140px;
-  height: 4px;
-  border-radius: 3px;
-  background: var(--border);
-  overflow: hidden;
-}
-.task-modal-progress-fill {
-  display: block;
-  height: 100%;
-  border-radius: 3px;
-  background: var(--accent);
-  transition: width .2s ease;
-}
 
 /* ── Details / Board tabs on an opened task ─────────────────────────────────
    Two views of the same task. Both panes stay mounted behind the tab, so
    switching to the board and back does not throw away an unsaved edit. */
-.task-modal-tabs {
-  display: flex;
-  gap: 2px;
-  flex-shrink: 0;
-  padding: 0 16px;
-  background: var(--surface-2);
-  border-bottom: 1px solid var(--border);
-}
-.task-modal-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: -1px;
-  padding: 9px 12px;
-  background: none;
-  border: none;
-  border-bottom: 2px solid transparent;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: .02em;
-  color: var(--muted);
-  cursor: pointer;
-}
-.task-modal-tab:hover { color: var(--text); }
-.task-modal-tab--active {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
-}
-.task-modal-body--hidden { display: none; }
 
 /* The board fills the modal's middle: the grid scrolls, the modal shell does not. */
-.task-board-pane {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: 14px 16px 18px;
-}
-.task-board-pane--empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  text-align: center;
-  color: var(--muted);
-}
-.task-board-empty-title {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text);
-}
-.task-board-empty-hint {
-  margin: 0;
-  max-width: 380px;
-  font-size: 12px;
-  line-height: 1.5;
-}
 
 /* The list view's detail modal is narrow by default; the board needs the room,
    and the same column shell the kanban modal already uses. */
@@ -2745,23 +2475,6 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
 }
 
 /* Right rail fields */
-.task-modal-field {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 0;
-}
-.task-modal-field-label {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-.task-modal-field-static {
-  font-size: 13px;
-  color: var(--text);
-}
 .task-modal-field-hint {
   display: block;
   margin-top: 4px;
@@ -2769,80 +2482,11 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
   line-height: 1.4;
   color: var(--muted);
 }
-.task-modal-field-pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-.task-modal-field .form-input { width: 100%; box-sizing: border-box; }
-.task-modal-field .task-assignees-list { gap: 5px; }
 /* AssigneeInput ships its own inline label — the rail already has one. */
-.task-modal-field .assignee-input > .task-assignees-label { display: none; }
-.task-modal-field .assignee-input-field { width: 100%; }
 
 /* Checklist — shared surface, editable by anyone who can open the card */
-.task-check-list {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-.task-check-row {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 4px 6px;
-  border-radius: 6px;
-  min-width: 0;
-}
-.task-check-row:hover { background: var(--hover); }
-.task-check-row.is-dragging { opacity: .45; }
 .task-check-row--drop-before { box-shadow: inset 0 2px 0 var(--accent); }
 .task-check-row--drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
-.task-check-grip {
-  flex-shrink: 0;
-  margin-right: -4px;
-  color: var(--muted);
-  cursor: grab;
-  font-size: 12px;
-  line-height: 1;
-  user-select: none;
-  opacity: 0;
-  transition: opacity .15s;
-}
-.task-check-row:hover .task-check-grip,
-.task-check-row:focus-within .task-check-grip { opacity: 1; }
-.task-check-grip:active { cursor: grabbing; }
-.task-check-row input[type='checkbox'] {
-  cursor: pointer;
-  flex-shrink: 0;
-  margin: 0;
-  accent-color: var(--accent);
-}
-.task-check-text {
-  flex: 1;
-  min-width: 0;
-  background: none;
-  border: none;
-  border-radius: 5px;
-  padding: 2px 4px;
-  margin: -2px -4px;
-  color: var(--text);
-  cursor: text;
-  font: inherit;
-  font-size: 13px;
-  line-height: 1.45;
-  text-align: left;
-  overflow-wrap: anywhere;
-}
-.task-check-text:hover { background: var(--surface-2); }
-.task-check-row.is-done .task-check-text { color: var(--muted); text-decoration: line-through; }
-.task-check-edit { flex: 1; min-width: 0; font-size: 13px !important; padding: 3px 7px !important; }
-.task-check-by {
-  flex-shrink: 0;
-  font-size: 10px;
-  color: var(--muted);
-  white-space: nowrap;
-}
 .task-check-remove {
   flex-shrink: 0;
   background: none;
@@ -2855,8 +2499,6 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
   padding: 3px 5px;
   opacity: 0;
 }
-.task-check-row:hover .task-check-remove,
-.task-check-row:focus-within .task-check-remove { opacity: 1; }
 .task-check-remove:hover { color: var(--danger); background: var(--surface-2); }
 .task-check-add {
   display: flex;
@@ -2874,24 +2516,6 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
    and must never read as one list. The rail is the accent so the section is
    findable at a glance, and every colour below is a token pair — a pale wash
    with dark ink is exactly what vanishes in dark mode. */
-.task-ac-section {
-  border-left: 2px solid var(--accent);
-  padding-left: 12px;
-}
-.task-ac-row .task-check-text { cursor: text; }
-.task-check-text--static { cursor: default; }
-.task-check-text--static:hover { background: none; }
-.task-ac-empty {
-  font-size: 12px;
-  color: var(--muted);
-  line-height: 1.45;
-}
-.task-ac-count--met {
-  color: var(--tint-green-fg);
-  background: var(--tint-green-bg);
-  border-radius: 8px;
-  padding: 0 6px;
-}
 /* Card chip. Neutral while criteria are outstanding, green once the contract is
    met — the one thing worth spotting without opening the card. */
 .task-ac-chip--met {
@@ -2918,62 +2542,10 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
 }
 
 /* Comments — compose on top, thread below, initial avatar per author */
-.task-modal-comment-form {
-  padding: 0;
-  border-top: none;
-  background: transparent;
-  gap: 8px;
-}
-.task-modal-comments {
-  max-height: none;
-  padding: 0;
-  gap: 8px;
-}
-.task-modal-comment {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  background: var(--surface-2);
-}
-.task-modal-comment-body { min-width: 0; flex: 1; }
-.task-modal-avatar {
-  flex-shrink: 0;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-size: 11px;
-  font-weight: 700;
-}
 
 /* Footer action bar pinned below the scroll area */
-.task-modal-footer {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 11px 18px;
-  border-top: 1px solid var(--border);
-  background: var(--surface);
-}
-.task-modal-footer-actions { display: flex; gap: 8px; }
-.task-modal-archive { color: var(--danger); }
 
-@media (max-width: 900px) {
-  .kanban-modal--wide { height: 92vh; }
-  .task-modal-body { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
-  .task-modal-main, .task-modal-side { overflow: visible; }
-  .task-modal-side {
-    border-left: none;
-    border-bottom: 1px solid var(--border);
-    order: -1;
-  }
-}
+
 
 /* Task detail view (tree title click) */
 .task-title--clickable { cursor: pointer; }
@@ -4109,6 +3681,9 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
   padding: 3px 6px; cursor: grab; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .cal-task--chip { display: inline-block; margin: 0; }
+.cal-task--chip { cursor: pointer; }
+.cal-day-title { flex: 1; min-width: 0; font-size: 13px; text-align: left; background: none; border: 0; padding: 0; color: var(--text); cursor: pointer; }
+.cal-day-title:hover { color: var(--accent); text-decoration: underline; }
 .cal-task-num { color: var(--muted); margin-right: 4px; }
 .cal-task-done { text-decoration: line-through; opacity: .6; }
 .cal-task { display: flex; align-items: center; gap: 4px; }
@@ -5534,47 +5109,7 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
 
 /* Sprint card editor — the modal a card click opens, in place on the sprint page.
    Reuses .kanban-modal so the board's card editor and this one cannot drift. */
-.sprint-edit-title {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-}
-.sprint-edit-title-text {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sprint-edit-body { padding: 14px 18px 16px; }
-.sprint-edit-body .task-form { padding: 0; }
-.sprint-edit-body > .task-qa-banner { margin-bottom: 12px; }
 
-.sprint-edit-read {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.sprint-edit-desc {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--text);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.sprint-edit-desc--empty { color: var(--muted); font-style: italic; }
-.sprint-edit-status {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
-}
-.sprint-edit-status .form-input { flex: 1; }
 
 .sprint-edit-full {
   display: inline-block;
@@ -6560,7 +6095,7 @@ button { border-radius: calc(var(--radius) - 2px); transition: background-color 
 .btn-sm, .btn-primary.btn-sm, .btn-ghost.btn-sm { min-height: 28px; padding: 4px 10px; font-size: 12px; }
 
 /* Inputs / selects / textareas. */
-.form-input, .search-input, .filter-select, .task-desc-input, .sprint-textarea, .task-modal-title-input,
+.form-input, .search-input, .filter-select, .task-desc-input, .sprint-textarea,
 .tt-date-input, .task-num-input, .task-points-input, .planner-sprint-select, .backlog-epic-select, .swim-axis-select {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -6571,8 +6106,7 @@ button { border-radius: calc(var(--radius) - 2px); transition: background-color 
 }
 .form-input { min-height: 34px; padding: 6px 12px; }
 .form-input::placeholder, .search-input::placeholder { color: var(--muted); opacity: 1; }
-.form-input:focus, .search-input:focus, .filter-select:focus, .task-desc-input:focus, .sprint-textarea:focus,
-.task-modal-title-input:focus, .tt-date-input:focus, .task-num-input:focus, .task-points-input:focus,
+.form-input:focus, .search-input:focus, .filter-select:focus, .task-desc-input:focus, .sprint-textarea:focus, .tt-date-input:focus, .task-num-input:focus, .task-points-input:focus,
 .planner-sprint-select:focus, .backlog-epic-select:focus, .swim-axis-select:focus {
   outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--ring);
 }
@@ -6810,8 +6344,6 @@ html[data-mode="dark"] .task-assignee-avatar { filter: brightness(1.55) saturate
 .task-form-ac-row > * { vertical-align: middle; }
 .task-form-ac-row .form-input { width: calc(100% - 30px); font-size: 13px; }
 .task-form-ac-row.is-done .form-input { text-decoration: line-through; color: var(--muted); }
-.task-us-text { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text); }
-.task-us-text strong { color: var(--muted); font-weight: 600; }
 @media (max-width: 480px) {
   .task-form-story-part { flex-direction: column; align-items: stretch; gap: 2px; }
   .task-form-story-lead { flex-basis: auto; }
@@ -6865,36 +6397,19 @@ html[data-mode="dark"] .task-assignee-avatar { filter: brightness(1.55) saturate
 @media (max-width: 480px) { .qa-list { grid-template-columns: 1fr; } }
 
 /* ─── Task details modal: header actions, QA banner, grouped rail, footer ── */
-.task-modal-head-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-.task-modal-icon-btn { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; color: var(--muted); background: none; border: 1px solid var(--border); border-radius: 8px; padding: 4px 10px; cursor: pointer; white-space: nowrap; }
-.task-modal-icon-btn:hover { background: var(--hover); color: var(--text); }
 .task-kind { font-size: 10px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; padding: 1px 6px; border-radius: 4px; flex-shrink: 0; }
 .task-kind--story { background: var(--tint-blue-bg); color: var(--tint-blue-fg); }
 .task-kind--sub { background: var(--tint-slate-bg); color: var(--tint-slate-fg); }
 .kanban-modal-title-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .task-qa-banner { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 8px; font-size: 13px; border-left: 3px solid; }
 .task-qa-banner--rework { background: var(--tint-amber-bg); color: var(--tint-amber-fg); border-left-color: #ea580c; }
-.task-qa-banner--review { background: var(--tint-violet-bg); color: var(--tint-violet-fg); border-left-color: #8b5cf6; }
 .task-qa-banner > span:not(.task-qa-banner-meta) { color: var(--text); }
 .task-qa-banner-meta { font-size: 12px; opacity: .9; }
 .task-qa-banner-meta a { color: inherit; font-weight: 600; }
 .task-side-heading { font-size: 11px; font-weight: 600; color: var(--text); padding-top: 12px; margin-top: 2px; border-top: 1px solid var(--border); }
-.task-modal-field-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.task-modal-field-pair .form-input { min-width: 0; padding-left: 8px; padding-right: 6px; font-size: 12px; }
-.task-due-note { font-size: 12px; font-weight: 500; margin-top: -4px; }
 .task-due-note--late { color: var(--tint-red-fg); }
 .task-due-note--soon { color: var(--tint-amber-fg); }
-.task-side-facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; font-size: 12px; }
-.task-side-facts dt { color: var(--muted); }
-.task-side-facts dd { margin: 0; color: var(--text); text-align: right; }
-.task-modal-footer-status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin-right: auto; margin-left: 12px; }
-.task-dirty-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--tint-amber-fg); }
-.task-kbd { font-family: inherit; font-size: 11px; padding: 1px 6px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; background: var(--card); color: var(--text); margin-left: 8px; }
-@media (max-width: 760px) {
-  .task-modal-icon-btn { padding: 4px 7px; }
-  .task-modal-icon-label { display: none; }
-  .task-modal-footer-status { display: none; }
-}
+
 
 /* ─── Task list (components/TaskTree.js) ───────────────────────────────────
    A compact, single-line table: id | task | status | priority | pts | people |
@@ -7394,7 +6909,6 @@ button.qa-card-name { background: none; border: none; padding: 0; text-align: le
 .qa-modal-head .qa-card-title { flex: 1; }
 .qa-modal-title { font-size: 16px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
 .qa-modal-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 20px 18px; display: flex; flex-direction: column; gap: 16px; }
-.qa-modal-people { font-size: 12px; color: var(--muted); align-self: center; margin-left: 4px; }
 .qa-modal-sec h3 { margin: 0 0 6px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); display: flex; align-items: center; gap: 8px; }
 .qa-modal-count { text-transform: none; letter-spacing: 0; font-weight: 500; }
 .qa-modal-desc { margin: 0; font-size: 14px; line-height: 1.55; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -9,6 +9,7 @@ import SubmitButton from './SubmitButton'
 import TaskContextMenu from './TaskContextMenu'
 import TaskHistoryModal from './TaskHistoryModal'
 import { useColumns, columnsWithTaskStatuses } from '../lib/kanban-columns'
+import { useTaskPeek } from './TaskPeekModal'
 
 const PRIORITY_COLOR = { low: '#64748b', medium: '#f59e0b', high: '#dc2626', critical: '#9f1239' }
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -63,7 +64,11 @@ function dueKey(task) {
   return ymd(d)
 }
 
-export default function CalendarView({ tasks, apiBase, slug, currentUser, onFiltersChange, undatedTotal }) {
+// Clicking a task opens the shared task card (TaskPeekModal) — the same one the list,
+// board and sprint board use. The day panel only lists the day and adds tasks to it.
+export default function CalendarView({ tasks, apiBase, slug, version = null, taskPrefix = '', onRefresh, currentUser, onFiltersChange, undatedTotal }) {
+  const [peek, openPeek] = useTaskPeek(onRefresh)
+  const openTask = t => { setOpenDay(null); setEditId(null); setSubParent(null); openPeek({ slug, version, id: t.id, prefix: taskPrefix }) }
   const today = new Date()
   const savedColumns = useColumns(slug)
   const columns = columnsWithTaskStatuses(savedColumns, tasks)
@@ -80,7 +85,7 @@ export default function CalendarView({ tasks, apiBase, slug, currentUser, onFilt
   }
   const [cursor, setCursor] = useState(new Date(today.getFullYear(), today.getMonth(), 1))
   const [openDay, setOpenDay] = useState(null)   // ymd string of day modal
-  const [editId, setEditId] = useState(null)     // task id being edited, or 'new'
+  const [editId, setEditId] = useState(null)     // 'new' while the add form is open
   const [subParent, setSubParent] = useState(null) // parent task when adding a sub-task
   const [assignees, setAssignees] = useState([])
 
@@ -120,29 +125,14 @@ export default function CalendarView({ tasks, apiBase, slug, currentUser, onFilt
   }
 
   function saveTask(form) {
-    if (editId === 'new') {
-      const draft = taskDraft({ ...form, parentId: subParent || null })
-      enqueue({
-        url: apiBase,
-        method: 'POST',
-        body: taskCreateBody(draft),
-        label: `Add task “${draft.title}”`,
-        optimistic: { entity: 'task', op: 'create', scope: apiBase, data: draft },
-      })
-    } else {
-      const patch = {
-        title: form.title, description: form.description, status: form.status,
-        priority: form.priority, assignees: form.assignees || [],
-        startDate: form.startDate || null, dueDate: form.dueDate || null,
-      }
-      enqueue({
-        url: `${apiBase}/${editId}`,
-        method: 'PUT',
-        body: patch,
-        label: `Save “${form.title}”`,
-        optimistic: { entity: 'task', op: 'update', scope: apiBase, id: editId, patch },
-      })
-    }
+    const draft = taskDraft({ ...form, parentId: subParent || null })
+    enqueue({
+      url: apiBase,
+      method: 'POST',
+      body: taskCreateBody(draft),
+      label: `Add task “${draft.title}”`,
+      optimistic: { entity: 'task', op: 'create', scope: apiBase, data: draft },
+    })
     closeForm()
   }
 
@@ -199,7 +189,7 @@ export default function CalendarView({ tasks, apiBase, slug, currentUser, onFilt
               className={`cal-cell${k === todayKey ? ' cal-cell--today' : ''}`}
               onClick={() => { setOpenDay(k); setEditId(null) }}
               style={{ cursor: 'pointer' }}
-              title="Click to edit tasks"
+              title="Click to see this day"
             >
               <div className="cal-cell-date">{date.getDate()}</div>
               <div className="cal-cell-items">
@@ -208,7 +198,7 @@ export default function CalendarView({ tasks, apiBase, slug, currentUser, onFilt
                     key={t.id}
                     className="cal-task"
                     onContextMenu={e => handleTaskContextMenu(e, t)}
-                    onClick={e => { e.stopPropagation(); setOpenDay(k); setEditId(t.id) }}
+                    onClick={e => { e.stopPropagation(); openTask(t) }}
                     title={t.title}
                     style={{ borderLeftColor: PRIORITY_COLOR[t.priority] || 'var(--muted)' }}
                   >
@@ -230,6 +220,10 @@ export default function CalendarView({ tasks, apiBase, slug, currentUser, onFilt
               <div
                 key={t.id}
                 className="cal-task cal-task--chip"
+                role="button"
+                tabIndex={0}
+                onClick={() => openTask(t)}
+                onKeyDown={e => { if (e.key === 'Enter') openTask(t) }}
                 onContextMenu={e => handleTaskContextMenu(e, t)}
                 style={{ borderLeftColor: PRIORITY_COLOR[t.priority] || 'var(--muted)' }}
               >
@@ -252,23 +246,7 @@ export default function CalendarView({ tasks, apiBase, slug, currentUser, onFilt
               <button onClick={() => { setOpenDay(null); closeForm() }} style={{ background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', color: 'var(--muted)', lineHeight: 1 }}>×</button>
             </div>
             <div style={{ padding: '16px 22px', overflowY: 'auto' }}>
-              {editId && editId !== 'new' ? (
-                (() => {
-                  const t = openDayTasks.find(x => x.id === editId)
-                  if (!t) return null
-                  const ta = Array.isArray(t.assignees) ? t.assignees : (t.assignee ? [t.assignee] : [])
-                  return (
-                    <DayTaskForm
-                      initial={{ title: t.title, description: t.description || '', status: t.status || 'todo', priority: t.priority || 'medium', assignees: ta, startDate: t.startDate || '', dueDate: t.dueDate || openDay }}
-                      onSave={saveTask}
-                      onCancel={closeForm}
-                      label="Update"
-                      assignees={assignees}
-                      columns={columns}
-                    />
-                  )
-                })()
-              ) : editId === 'new' ? (
+              {editId === 'new' ? (
                 <>
                   {subParent && (
                     <p style={{ fontSize: 12, color: 'var(--muted)', margin: '0 0 10px' }}>
@@ -294,10 +272,10 @@ export default function CalendarView({ tasks, apiBase, slug, currentUser, onFilt
                         <div key={t.id} onContextMenu={e => handleTaskContextMenu(e, t)} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', border: '1px solid var(--border)', borderRadius: 8, borderLeft: `3px solid ${PRIORITY_COLOR[t.priority] || 'var(--muted)'}`, marginLeft: isChild ? 18 : 0 }}>
                           {isChild && <span style={{ color: 'var(--muted)', fontSize: 12 }}>↳</span>}
                           {t.number && <span style={{ fontSize: 11, color: 'var(--muted)' }}>#{t.number}</span>}
-                          <span style={{ flex: 1, fontSize: 13, textDecoration: t.status === 'done' ? 'line-through' : 'none' }}>{t.title}</span>
+                          <button type="button" className="cal-day-title" onClick={() => openTask(t)} style={{ textDecoration: t.status === 'done' ? 'line-through' : 'none' }}>{t.title}</button>
                           <span style={{ fontSize: 10, fontWeight: 600, padding: '1px 7px', borderRadius: 10, background: 'var(--tint-slate-bg)', color: 'var(--muted)' }}>{t.status}</span>
                           {!isChild && canCreate && canAddUnder(currentUser, t) && <button className="btn-ghost" style={{ fontSize: 12, padding: '3px 8px' }} title="Add sub-task" onClick={() => { setSubParent(t.id); setEditId('new') }}>+ sub</button>}
-                          {canEdit && <button className="btn-ghost" style={{ fontSize: 12, padding: '3px 10px' }} onClick={() => setEditId(t.id)}>Edit</button>}
+                          <button className="btn-ghost" style={{ fontSize: 12, padding: '3px 10px' }} onClick={() => openTask(t)}>Open</button>
                           {canDelete && <button className="btn-ghost" style={{ fontSize: 12, padding: '3px 8px', color: 'var(--tint-red-fg)' }} onClick={() => deleteTask(t.id)}>✕</button>}
                         </div>
                       ))}
@@ -311,6 +289,7 @@ export default function CalendarView({ tasks, apiBase, slug, currentUser, onFilt
         </div>
       )}
 
+      {peek}
       {ctxMenu && (
         <TaskContextMenu
           x={ctxMenu.x}

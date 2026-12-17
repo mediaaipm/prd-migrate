@@ -1,15 +1,13 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
-import Link from 'next/link'
 import { useRouter } from '../../../lib/router-compat'
 import Nav from '../../../components/Nav'
 import PersonLink from '../../../components/PersonLink'
 import PageHeader from '../../../components/PageHeader'
+import TaskPeekModal from '../../../components/TaskPeekModal'
 import { apiFetch } from '../../../lib/api-fetch'
 import { QA_SORTS } from '../../../lib/qa-filter'
 import { onSync } from '../../../lib/submit-queue'
 import { USER_STORY_PARTS } from '../../../lib/user-story'
-import { subtaskStatusDisplay } from '../../../lib/subtask-status'
-import { useColumns } from '../../../lib/kanban-columns'
 
 // The QA board (lib/qa-store.js). Three lists, one URL each (`?tab=`):
 //   review  — stories a dev moved to QA Review, oldest first
@@ -20,8 +18,8 @@ import { useColumns } from '../../../lib/kanban-columns'
 // qa:review (QA, team lead, manager, admin by default). The server re-checks all of it.
 // Dev pass = passed on the development environment: the story stays in QA Review but
 // moves to the Dev passed tab, where it waits for the final Pass QA.
-// "Open card" opens the story in a modal here (QaCardModal); the full task page is one
-// link further.
+// "Open card" opens the shared task card (TaskPeekModal) with the verdict buttons in
+// its footer.
 const TABS = [
   { key: 'review', label: 'Waiting for QA' },
   { key: 'rework', label: 'Sent back' },
@@ -44,169 +42,6 @@ function ago(iso) {
   return `${Math.round(h / 24)}d ago`
 }
 
-function taskApi(slug, item) {
-  return item.version
-    ? `/api/projects/${slug}/versions/${encodeURIComponent(item.version)}/tasks/${encodeURIComponent(item.id)}`
-    : `/api/projects/${slug}/tasks/${encodeURIComponent(item.id)}`
-}
-
-// The story, read in place: description, acceptance criteria (tickable — ticking needs
-// only card access, the server's structure guard keeps authoring to editors), sub-tasks,
-// comments and the QA history. The verdict buttons sit in the footer.
-function QaCardModal({ item, slug, id, cardHref, tab, actions, error, onClose, onChanged }) {
-  const columns = useColumns(slug) // labels for sub-tasks still on an old column status
-  const waiting = tab === 'review' || tab === 'devPassed'
-  const [full, setFull] = useState(null)
-  const [acceptance, setAcceptance] = useState(item.acceptance)
-  const [acError, setAcError] = useState('')
-  const panelRef = useRef(null)
-
-  useEffect(() => {
-    let live = true
-    apiFetch(taskApi(slug, item)).then(r => (r.ok ? r.json() : null)).then(t => { if (live && t) { setFull(t); if (Array.isArray(t.acceptance)) setAcceptance(t.acceptance) } }).catch(() => {})
-    return () => { live = false }
-  }, [slug, item])
-
-  useEffect(() => {
-    const onKey = e => { if (e.key === 'Escape' && !e.defaultPrevented) onClose() }
-    window.addEventListener('keydown', onKey)
-    panelRef.current?.focus()
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
-
-  async function tick(acId) {
-    const prev = acceptance
-    const next = acceptance.map(a => (a.id === acId ? { ...a, done: !a.done } : a))
-    setAcceptance(next); setAcError('')
-    try {
-      const res = await apiFetch(taskApi(slug, item), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acceptance: next }) })
-      if (!res.ok) { setAcceptance(prev); setAcError((await res.json().catch(() => ({}))).error || 'Could not save.'); return }
-      onChanged()
-    } catch {
-      setAcceptance(prev); setAcError('Could not save.')
-    }
-  }
-
-  const us = full ? full.userStory : item.userStory
-  const met = acceptance.filter(a => a.done).length
-  const description = full ? full.description : item.description
-  const comments = Array.isArray(full?.updates) ? full.updates : []
-  const log = item.qa?.log || []
-  const rounds = Number(item.qa?.rounds) || 0
-
-  return (
-    <div className="kanban-modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="kanban-modal qa-modal" role="dialog" aria-modal="true" aria-label={item.title} tabIndex={-1} ref={panelRef}>
-        <div className="kanban-modal-header qa-modal-head">
-          <div className="qa-card-title">
-            {id && <span className="qa-card-id">{id}</span>}
-            <span className="qa-modal-title">{item.title}</span>
-          </div>
-          <button className="kanban-modal-close" onClick={onClose} title="Close (Esc)" aria-label="Close">✕</button>
-        </div>
-
-        <div className="qa-modal-body">
-          <div className="qa-card-chips">
-            {item.qa?.devPass && <span className="qa-chip qa-chip--devpass" title={`Passed on the dev environment by ${item.qa.devPass.by} · ${ago(item.qa.devPass.at)}`}>Passed on dev</span>}
-            {rounds > 0 && <span className="qa-chip qa-chip--round">Round {rounds + (waiting ? 1 : 0)}</span>}
-            {item.points != null && <span className="qa-chip">{item.points} pts</span>}
-            {item.priority && <span className={`qa-chip qa-chip--${item.priority}`}>{item.priority}</span>}
-            {item.sprint && <span className="qa-chip qa-chip--sprint">{item.sprint.name}</span>}
-            <span className="qa-modal-people">{item.assignees.length ? item.assignees.map((n, i) => <span key={n}>{i > 0 && ', '}<PersonLink name={n} /></span>) : 'Unassigned'}</span>
-          </div>
-
-          <section className="qa-modal-sec">
-            <h3>User story</h3>
-            {us && USER_STORY_PARTS.some(p => us[p.key]) ? (
-              <p className="qa-card-story">
-                {USER_STORY_PARTS.filter(p => us[p.key]).map((p, i) => (
-                  <span key={p.key}>{i > 0 ? ', ' : ''}<strong>{p.label}</strong> {us[p.key]}</span>
-                ))}
-              </p>
-            ) : <p className="qa-modal-empty">No user story written for this story.</p>}
-          </section>
-
-          <section className="qa-modal-sec">
-            <h3>Description</h3>
-            {description
-              ? <p className="qa-modal-desc">{description}</p>
-              : <p className="qa-modal-empty">No description.</p>}
-          </section>
-
-          <section className="qa-modal-sec">
-            <h3>Acceptance criteria {acceptance.length > 0 && <span className="qa-modal-count">{met}/{acceptance.length} met</span>}</h3>
-            {acceptance.length === 0 ? <p className="qa-modal-empty">No acceptance criteria written for this story.</p> : (
-              <ul className="qa-modal-ac">
-                {acceptance.map(a => (
-                  <li key={a.id}>
-                    <label className={a.done ? 'is-met' : ''}>
-                      <input type="checkbox" checked={!!a.done} onChange={() => tick(a.id)} />
-                      <span>{a.text}</span>
-                    </label>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {acError && <div className="kanban-col-error">{acError}</div>}
-          </section>
-
-          <section className="qa-modal-sec">
-            <h3>Sub-tasks {item.subtasks.total > 0 && <span className="qa-modal-count">{item.subtasks.done}/{item.subtasks.total} done</span>}</h3>
-            {!(item.subtaskList || []).length ? <p className="qa-modal-empty">No sub-tasks.</p> : (
-              <ul className="qa-modal-subs">
-                {item.subtaskList.map(t => (
-                  <li key={t.id} className={t.status === 'done' ? 'is-done' : ''}>
-                    {(() => { const s = subtaskStatusDisplay(t.status, columns); return <span className={`qa-modal-sub-status qa-modal-sub-status--${s.tone}`}>{s.label}</span> })()}
-                    <span className="qa-modal-sub-title">{t.title}</span>
-                    {t.assignees.length > 0 && <span className="qa-modal-sub-who">{t.assignees.join(', ')}</span>}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-
-          {comments.length > 0 && (
-            <section className="qa-modal-sec">
-              <h3>Comments <span className="qa-modal-count">{comments.length}</span></h3>
-              <ul className="qa-modal-log">
-                {comments.slice(-10).map(c => (
-                  <li key={c.id}>
-                    <div className="qa-modal-log-head"><strong>{c.author ? <PersonLink name={c.author} /> : 'Someone'}</strong> · {ago(c.createdAt)}</div>
-                    <div className="qa-modal-log-text">{c.text}</div>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {log.length > 0 && (
-            <section className="qa-modal-sec">
-              <h3>QA history</h3>
-              <ul className="qa-modal-log">
-                {[...log].reverse().map((l, i) => (
-                  <li key={i}>
-                    <div className="qa-modal-log-head">
-                      <span className={`qa-modal-verdict qa-modal-verdict--${l.verdict}`}>{l.verdict === 'pass' ? 'Passed' : l.verdict === 'dev-pass' ? 'Passed on dev' : 'Sent back'}</span>
-                      {' '}by <strong><PersonLink name={l.by} /></strong> · {ago(l.at)}
-                    </div>
-                    {l.note && <div className="qa-modal-log-text">{l.note}</div>}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </div>
-
-        {error && <div className="kanban-col-error qa-modal-error">{error}</div>}
-        <div className="qa-modal-foot">
-          <Link href={cardHref} className="sprint-edit-full">Open full card ↗</Link>
-          {actions}
-        </div>
-      </div>
-    </div>
-  )
-}
-
 function QaCard({ item, slug, tab, prefix, canReview, currentUser, onDone, onChanged }) {
   const [mode, setMode] = useState(null) // null | 'rework'
   const [open, setOpen] = useState(false)
@@ -214,7 +49,6 @@ function QaCard({ item, slug, tab, prefix, canReview, currentUser, onDone, onCha
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const id = item.seq != null ? (prefix ? `${prefix}-${item.seq}` : `#${item.seq}`) : (item.number ? `#${item.number}` : '')
-  const cardHref = `/projects/${slug}/tasks?${item.version ? `version=${encodeURIComponent(item.version)}&` : ''}task=${encodeURIComponent(item.id)}`
   const openSubs = item.subtasks.total - item.subtasks.done
   const rounds = Number(item.qa?.rounds) || 0
   const mine = !!currentUser?.name && item.assignees.includes(currentUser.name)
@@ -255,7 +89,7 @@ function QaCard({ item, slug, tab, prefix, canReview, currentUser, onDone, onCha
   const blockedOwn = mine && !currentUser?.isLead && !currentUser?.isAdmin
   const devPassed = item.qa?.devPass
   const actions = canVerdict && mode === 'rework' ? (
-    <div className="qa-card-rework">
+    <div className="qa-card-rework" data-esc-own>
       <textarea
         className="form-input"
         rows={3}
@@ -352,7 +186,7 @@ function QaCard({ item, slug, tab, prefix, canReview, currentUser, onDone, onCha
 
       {!open && actions}
       {open && (
-        <QaCardModal item={item} slug={slug} id={id} cardHref={cardHref} tab={tab} actions={actions} error={error} onClose={closeModal} onChanged={onChanged} />
+        <TaskPeekModal slug={slug} version={item.version || null} id={item.id} prefix={prefix} footer={actions} notice={error} onClose={closeModal} onChanged={onChanged} />
       )}
     </article>
   )

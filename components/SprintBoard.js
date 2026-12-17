@@ -1,21 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useTaskSearch } from '../lib/use-task-search'
 import { isLeadUser, statusBlockedFor, subtaskDoneOpen } from '../lib/roles'
 import { hasPerm } from '../lib/client-permissions'
-import { assigneesUrl } from '../lib/config-cache'
-import Link from 'next/link'
-import TaskForm from './TaskForm'
-import { apiFetch } from '../lib/api-fetch'
 import { enqueue } from '../lib/submit-queue'
 import { statusOptimistic } from '../lib/task-cascade'
 import { statusOptions } from '../lib/subtask-status'
 import SubtaskList from './SubtaskList'
 import { useColumns, columnsWithTaskStatuses } from '../lib/kanban-columns'
-import { useCategories, categoriesWithTaskValues } from '../lib/categories'
 import { unmetAcceptance, acceptanceProgress } from '../lib/task-acceptance'
 import PersonLink from './PersonLink'
 import { reworkNote } from '../lib/qa-note'
 import { TEAMS } from '../lib/task-teams'
+import { notifySprintsChanged } from '../lib/sprints'
+import { useTaskPeek } from './TaskPeekModal'
 
 const PRIORITY_COLOR = { low: '#64748b', medium: '#f59e0b', high: '#dc2626', critical: '#9f1239' }
 const PRIORITY_LABEL = { low: 'Low', medium: 'Med', high: 'High', critical: 'Crit' }
@@ -40,9 +37,10 @@ function assigneeNames(task) {
 // card and the sprint's progress bar, its burndown and its velocity all move with it
 // — while the Kanban tab stays the place where the backlog is shaped.
 //
-// Deliberately not KanbanBoard: that board owns column editing, filters, creation and
-// the full card modal, none of which belong inside a sprint banner. Moving a card is
-// the one mutation here; everything else is a click through to the task page.
+// Deliberately not KanbanBoard: that board owns column editing, filters and
+// creation, none of which belong inside a sprint banner. Moving a card is the one
+// mutation here; a click opens the shared task card (TaskPeekModal), the same one the
+// Tasks list and every other page use.
 export default function SprintBoard({ slug, tasks, currentUser, taskAcl, taskPrefix, hiddenStatuses }) {
   const serverColumns = useColumns(slug)
   // A card parked in a status with no column (deleted, or set from another project's
@@ -64,17 +62,10 @@ export default function SprintBoard({ slug, tasks, currentUser, taskAcl, taskPre
 
   const [draggingId, setDraggingId] = useState(null)
   const [overStatus, setOverStatus] = useState(null)
-  const [editingId, setEditingId] = useState(null)
   const wrapRef = useRef(null)
   const panState = useRef({ isPanning: false, startX: 0, startY: 0, scrollLeft: 0, scrollTop: 0 })
 
-  // Picker options for the edit form. Fetched on the first card opened rather than on
-  // mount: a page can hold several sprint boards, and most visits never open a card.
-  const [assignees, setAssignees] = useState([])
-  const [labels, setLabels] = useState([])
-  const optionsLoaded = useRef(false)
-  const savedCategories = useCategories(slug)
-  const categories = useMemo(() => categoriesWithTaskValues(savedCategories, tasks), [savedCategories, tasks])
+  const [peek, openPeek] = useTaskPeek(() => notifySprintsChanged(slug))
 
   // Same rules the project board applies, and the same ones the task PUT enforces:
   // admins edit anything, an assignee may move only their own card, and only into a
@@ -213,82 +204,10 @@ export default function SprintBoard({ slug, tasks, currentUser, taskAcl, taskPre
     })
   }
 
-  // Clicking a card edits it here. The sprint page is where the sprint is run, so
-  // being thrown to the task list to change a title is a round trip out of the very
-  // view you were working in.
-  const editing = editingId ? projectById.get(editingId) || null : null
-  const canEditCard = canEditAll
-
+  // Clicking a card opens the shared task card in place.
   function openCard(task) {
-    setEditingId(task.id)
-    if (optionsLoaded.current) return
-    optionsLoaded.current = true
-    apiFetch(assigneesUrl()).then(r => (r.ok ? r.json() : [])).then(d => setAssignees(Array.isArray(d) ? d : [])).catch(() => {})
-    apiFetch(`/api/projects/${slug}/labels`).then(r => (r.ok ? r.json() : [])).then(d => setLabels(Array.isArray(d) ? d : [])).catch(() => {})
+    openPeek({ slug, version: task.version || null, id: task.id, prefix: taskPrefix })
   }
-
-  // The full card — comments, history, authoring acceptance criteria —
-  // still lives on the task page. This is the link there, not a redirect on click.
-  function fullCardHref(task) {
-    const q = task.version
-      ? `?version=${encodeURIComponent(task.version)}&task=${encodeURIComponent(task.id)}`
-      : `?task=${encodeURIComponent(task.id)}`
-    return `/projects/${slug}/tasks${q}`
-  }
-
-  function toEditForm(task) {
-    return {
-      title: task.title || '',
-      description: task.description || '',
-      status: task.status || 'todo',
-      priority: task.priority || 'medium',
-      category: task.category || '',
-      assignees: Array.isArray(task.assignees) ? task.assignees : (task.assignee ? [task.assignee] : []),
-      startDate: task.startDate ? task.startDate.slice(0, 10) : '',
-      dueDate: task.dueDate ? task.dueDate.slice(0, 10) : '',
-      // Seeded from the task so saving cannot silently drop an override the form
-      // never showed as changed.
-      numberOverride: task.numberOverride || '',
-      // Empty string, not null: this is an <input> value, and the PUT normalises it back.
-      points: task.points == null ? '' : String(task.points),
-      labelIds: Array.isArray(task.labelIds) ? task.labelIds : [],
-      userStory: task.userStory || null,
-      acceptance: Array.isArray(task.acceptance) ? task.acceptance : [],
-    }
-  }
-
-  function saveEdit(form) {
-    if (!editing || !form.title.trim()) return
-    const body = {
-      ...form,
-      // Blank means "inherit from the nearest ancestor", which is null in redis — an
-      // empty string works by accident (falsy) but reads as a real value there.
-      category: form.category || null,
-      points: form.points === '' || form.points == null ? null : Number(form.points),
-      numberOverride: form.numberOverride || null,
-    }
-    // Same definition-of-done prompt a drag into Done gives.
-    if (body.status === 'done' && editing.status !== 'done'
-      && !confirmAcceptance({ title: form.title, acceptance: editing.acceptance })) return
-    const base = apiBaseFor(editing)
-    enqueue({
-      url: `${base}/${editing.id}`,
-      method: 'PUT',
-      body,
-      label: `Save card “${form.title.trim()}”`,
-      optimistic: statusOptimistic(versionTasks(editing), editing, body, base, canEditAll),
-    })
-    setEditingId(null)
-  }
-
-  // Esc closes the modal. TaskForm handles its own Esc, but the read-only view has
-  // no form to catch it.
-  useEffect(() => {
-    if (!editingId) return
-    const onKey = e => { if (e.key === 'Escape') setEditingId(null) }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [editingId])
 
   // Grab-to-pan the whole board, so a sprint with more lanes than fit is reachable
   // without hunting for the scrollbar. Cards and controls are excluded: the
@@ -377,7 +296,7 @@ export default function SprintBoard({ slug, tasks, currentUser, taskAcl, taskPre
           draggable={draggableCard}
           role="button"
           tabIndex={0}
-          title={draggableCard ? 'Drag to move · click to edit' : movable ? 'Click to open — set its status below' : 'Click to open — you can only move cards assigned to you'}
+          title={draggableCard ? 'Drag to move · click to open' : movable ? 'Click to open — set its status below' : 'Click to open — you can only move cards assigned to you'}
           onDragStart={e => onDragStart(e, task)}
           onDragEnd={onDragEnd}
           onClick={() => openCard(task)}
@@ -541,84 +460,7 @@ export default function SprintBoard({ slug, tasks, currentUser, taskAcl, taskPre
       </div>
     </div>
 
-    {editing && (
-      <div
-        className="kanban-modal-overlay"
-        onClick={e => { if (e.target === e.currentTarget) setEditingId(null) }}
-      >
-        <div className="kanban-modal">
-          <div className="kanban-modal-header">
-            <div className="sprint-edit-title">
-              {(editing.seq != null || editing.number) && (
-                <span className="task-id-badge">
-                  {editing.seq != null ? (taskPrefix ? `${taskPrefix}-${editing.seq}` : `#${editing.seq}`) : `#${editing.number}`}
-                </span>
-              )}
-              <span className="sprint-edit-title-text">{editing.title}</span>
-            </div>
-            <button className="kanban-modal-close" onClick={() => setEditingId(null)} title="Close (Esc)">✕</button>
-          </div>
-          <div className="sprint-edit-body">
-            {(() => {
-              const back = reworkNote(editing, id => projectById.get(id))
-              if (!back) return null
-              return (
-                <div className="task-qa-banner task-qa-banner--rework" role="status">
-                  <strong>{back.fromStory ? `Story “${back.storyTitle}” sent back from QA` : 'Sent back from QA'}{back.rounds > 1 ? ` (round ${back.rounds})` : ''}</strong>
-                  <span>{back.note}</span>
-                  {back.by && <span className="task-qa-banner-meta">{back.by}</span>}
-                </div>
-              )
-            })()}
-            {canEditCard ? (
-              // The same composer the list and the board use, so a story is edited
-              // with the same fields wherever it is opened from. Keyed by task id so
-              // opening a second card rebuilds the form instead of keeping the first
-              // one's values.
-              <TaskForm
-                key={editing.id}
-                initial={toEditForm(editing)}
-                isSubtask={!!editing.parentId}
-                columns={columns}
-                categories={categories}
-                assignees={assignees}
-                labels={labels}
-                label="Save"
-                onSave={saveEdit}
-                onCancel={() => setEditingId(null)}
-              />
-            ) : (
-              // No edit rights: the card still opens, it just shows what it is and
-              // offers the one change this user may make.
-              <div className="sprint-edit-read">
-                <p className={`sprint-edit-desc${editing.description ? '' : ' sprint-edit-desc--empty'}`}>
-                  {editing.description || 'No description.'}
-                </p>
-                {canMove(editing) && (
-                  <label className="sprint-edit-status">
-                    <span>Status</span>
-                    <select
-                      className="form-input"
-                      value={editing.status || 'todo'}
-                      onChange={e => moveTask(editing, e.target.value)}
-                    >
-                      {statusOptions(columns, editing, s => !statusAllowedForUser(s, editing)).map(c => (
-                        <option key={c.status} value={c.status}>
-                          {c.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-              </div>
-            )}
-            <Link href={fullCardHref(editing)} className="sprint-edit-full">
-              Open full card ↗
-            </Link>
-          </div>
-        </div>
-      </div>
-    )}
+    {peek}
     </>
   )
 }
