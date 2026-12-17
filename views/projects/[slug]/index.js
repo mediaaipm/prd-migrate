@@ -182,7 +182,7 @@ export default function ProjectPage({ currentUser }) {
                       <span className="version-date">{new Date(v.createdAt).toLocaleDateString()}</span>
                     </div>
                     <div className="version-actions">
-                      <Link href={`/editor?slug=${slug}&version=${v.version}`} className="btn-ghost btn-sm">
+                      <Link prefetch={false} href={`/editor?slug=${slug}&version=${v.version}`} className="btn-ghost btn-sm">
                         Open
                       </Link>
                       <MoreMenu

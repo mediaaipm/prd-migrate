@@ -108,8 +108,16 @@ export default function TasksPage({ currentUser }) {
   // `filters` = the active view's search/filters/sort, reported by the view itself
   // (onFiltersChange) and applied on the server; the view keeps narrowing inside what
   // was loaded. `pageInfo` = totals, status counts, archived rows, due-date options.
+  // null = a view switch is waiting for the new view to report its filters: loading
+  // the default page in between was a wasted request (the calendar wants its month,
+  // the board its own sort). A view that never reports still loads (fallback below).
   const [filters, setFilters] = useState({})
-  const filtersKey = useMemo(() => new URLSearchParams(Object.entries(filters).sort()).toString(), [filters])
+  const filtersKey = useMemo(() => new URLSearchParams(Object.entries(filters || {}).sort()).toString(), [filters])
+  useEffect(() => {
+    if (filters !== null) return
+    const t = setTimeout(() => setFilters(f => (f === null ? {} : f)), 800)
+    return () => clearTimeout(t)
+  }, [filters])
   const [pageInfo, setPageInfo] = useState({ total: 0, nextCursor: null, counts: {}, archived: [], dueDates: [], undatedTotal: 0 })
   const [loadingMore, setLoadingMore] = useState(false)
   const [offPage, setOffPage] = useState({})
@@ -126,6 +134,7 @@ export default function TasksPage({ currentUser }) {
     if (!clean.q) { delete clean.qperson; delete clean.qdesc }
     if (clean.sort === 'order') delete clean.sort
     setFilters(prev => {
+      if (prev === null) return clean
       const a = JSON.stringify(Object.entries(prev).sort()), b = JSON.stringify(Object.entries(clean).sort())
       return a === b ? prev : clean
     })
@@ -351,12 +360,12 @@ export default function TasksPage({ currentUser }) {
   const firstLoad = useRef(true)
   useEffect(() => { firstLoad.current = true }, [apiBase])
   useEffect(() => {
-    if (!router.isReady || !apiBase) return
+    if (!router.isReady || !apiBase || filters === null) return
     // Skeleton only the first time per list; filter / sort / view changes refresh in
     // place so the view (and its filter drawer) stays mounted.
     loadTasks({ background: !firstLoad.current })
     firstLoad.current = false
-  }, [router.isReady, loadTasks])
+  }, [router.isReady, loadTasks, filters === null])
 
   // A shared ?task= link points at a row in the tree, which only the list view renders.
   useEffect(() => { if (focusTaskId) setViewMode('list') }, [focusTaskId])
@@ -476,17 +485,17 @@ export default function TasksPage({ currentUser }) {
             <div className="kanban-view-toggle">
               <button
                 className={`kanban-view-btn${viewMode === 'list' ? ' active' : ''}`}
-                onClick={() => { if (viewMode !== 'list') { setFilters({}); setViewMode('list') } }}
+                onClick={() => { if (viewMode !== 'list') { setFilters(null); setViewMode('list') } }}
                 title="List view"
               >List</button>
               <button
                 className={`kanban-view-btn${viewMode === 'kanban' ? ' active' : ''}`}
-                onClick={() => { if (viewMode !== 'kanban') { setFilters({}); setViewMode('kanban') } }}
+                onClick={() => { if (viewMode !== 'kanban') { setFilters(null); setViewMode('kanban') } }}
                 title="Kanban board"
               >Board</button>
               <button
                 className={`kanban-view-btn${viewMode === 'calendar' ? ' active' : ''}`}
-                onClick={() => { if (viewMode !== 'calendar') { setFilters({}); setViewMode('calendar') } }}
+                onClick={() => { if (viewMode !== 'calendar') { setFilters(null); setViewMode('calendar') } }}
                 title="Calendar view"
               >Calendar</button>
             </div>
@@ -505,7 +514,7 @@ export default function TasksPage({ currentUser }) {
         />
 
         <div className="task-context-tabs">
-          <Link href={`/projects/${slug}/tasks`} className="task-context-tab active">All tasks</Link>
+          <Link prefetch={false} href={`/projects/${slug}/tasks`} className="task-context-tab active">All tasks</Link>
           {versions.length > 0 && (
             <label className="task-version-pick">
               <span>Version</span>

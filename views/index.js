@@ -321,7 +321,7 @@ export default function Home({ currentUser }) {
                 <div className="project-card-footer">
                   {/* Opening a project whose POST has not landed would 404 — the task
                       manager loads it by slug. Swallow the click until the create syncs. */}
-                  <Link
+                  <Link prefetch={false}
                     href={p._pending ? '#' : `/projects/${p.slug}/tasks`}
                     onClick={e => { if (p._pending) e.preventDefault() }}
                     aria-disabled={p._pending || undefined}

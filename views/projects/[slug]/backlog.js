@@ -174,7 +174,7 @@ export default function ProjectBacklog({ currentUser }) {
             <div className="backlog-group-head">
               <span className="epic-dot" />
               {g.epic
-                ? <Link href={`/projects/${slug}/epics?epic=${encodeURIComponent(g.epic.id)}`} className="backlog-group-name">{g.epic.name}</Link>
+                ? <Link prefetch={false} href={`/projects/${slug}/epics?epic=${encodeURIComponent(g.epic.id)}`} className="backlog-group-name">{g.epic.name}</Link>
                 : <span className="backlog-group-name">No epic</span>}
               <span className="epic-filter-count">{g.items.length}</span>
             </div>

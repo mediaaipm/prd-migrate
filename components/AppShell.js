@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, useContext, useState, useEffect } from 'react'
+import { forgetReads } from '../lib/api-fetch'
 import SyncStatus from './SyncStatus'
 
 // The client half of the root layout (what pages/_app.js was): asks the server who is
@@ -32,7 +33,8 @@ function LoginScreen({ onLogin }) {
       const data = await res.json()
       if (res.ok && data.ok) {
         // The session cookie is already set by the response; onLogin caches the
-        // profile for display.
+        // profile for display. Reads remembered for the previous account go.
+        forgetReads()
         onLogin(data.user)
       } else if (res.ok && data.chooseAccount) {
         setAccountOptions(data.options)

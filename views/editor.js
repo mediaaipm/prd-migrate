@@ -21,7 +21,7 @@ export default function Page() {
           <aside className="editor-sidebar">
             <div className="sidebar-header">
               {slug ? (
-                <Link href={`/projects/${slug}`} style={{ color: 'var(--sidebar-muted)', fontSize: 11 }}>
+                <Link prefetch={false} href={`/projects/${slug}`} style={{ color: 'var(--sidebar-muted)', fontSize: 11 }}>
                   ← {slug}
                 </Link>
               ) : 'PRD Editor'}

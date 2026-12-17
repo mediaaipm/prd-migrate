@@ -152,7 +152,7 @@ function TeamDetail({ team, weeks }) {
           </Card>
         </div>
         <div className="ins-col">
-          <Card title="People" sub="open work, late part in red" action={<Link href={tasksHref(team.lead)} className="ins-link">All tasks</Link>}>
+          <Card title="People" sub="open work, late part in red" action={<Link prefetch={false} href={tasksHref(team.lead)} className="ins-link">All tasks</Link>}>
             <ul className="team-people">
               {team.members.map(m => {
                 const ms = m.stats
@@ -175,7 +175,7 @@ function TeamDetail({ team, weeks }) {
                       </div>
                       <div className="team-person-sub">
                         {ms.done30} done · {ms.points30} pts in 30 days{ms.review ? ` · ${ms.review} in QA` : ''}
-                        {' · '}<Link href={tasksHref(team.lead, m.name)} className="ins-link">Tasks</Link>
+                        {' · '}<Link prefetch={false} href={tasksHref(team.lead, m.name)} className="ins-link">Tasks</Link>
                       </div>
                     </div>
                   </li>

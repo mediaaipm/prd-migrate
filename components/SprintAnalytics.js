@@ -599,7 +599,7 @@ function Holidays({ data, currentUser }) {
       </p>
       {canManage && (
         <p className="sa-note">
-          Manage the holiday calendar in <Link href="/admin">Admin → Holidays</Link>.
+          Manage the holiday calendar in <Link prefetch={false} href="/admin">Admin → Holidays</Link>.
         </p>
       )}
     </>
@@ -900,7 +900,7 @@ export default function SprintAnalytics({ slug, currentUser, sprintId, onSprintC
       <div className="sprint-analytics">
         <div className="sa-empty">
           <p>No sprints in this project yet. Create one on the Tasks page and its burndown, velocity and team breakdown appear here.</p>
-          <Link href={`/projects/${slug}/tasks`} className="btn-ghost">Go to Tasks</Link>
+          <Link prefetch={false} href={`/projects/${slug}/tasks`} className="btn-ghost">Go to Tasks</Link>
         </div>
       </div>
     )
@@ -911,7 +911,7 @@ export default function SprintAnalytics({ slug, currentUser, sprintId, onSprintC
       <div className="sprint-analytics">
         <div className="sa-toolbar">
           <span className="sa-card-title">{focus?.name || 'Sprint'}</span>
-          <Link href={`/projects/${slug}/sprints${currentId ? `?sprint=${encodeURIComponent(currentId)}` : ''}`} className="btn-ghost">
+          <Link prefetch={false} href={`/projects/${slug}/sprints${currentId ? `?sprint=${encodeURIComponent(currentId)}` : ''}`} className="btn-ghost">
             Full analytics →
           </Link>
         </div>

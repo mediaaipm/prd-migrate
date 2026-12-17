@@ -39,7 +39,7 @@ function Stat({ label, value, sub, tone, trend, href }) {
       {sub && <div className="ins-stat-sub">{sub}</div>}
     </>
   )
-  return href ? <Link href={href} className="ins-stat ins-stat--link">{body}</Link> : <div className="ins-stat">{body}</div>
+  return href ? <Link prefetch={false} href={href} className="ins-stat ins-stat--link">{body}</Link> : <div className="ins-stat">{body}</div>
 }
 
 function Card({ title, sub, count, tone, action, children, className = '' }) {
@@ -224,7 +224,7 @@ export default function ProjectInsights() {
               <Card
                 title="Current sprint"
                 sub={sprint ? sprint.name : null}
-                action={<Link href={`/projects/${slug}/sprints`} className="ins-link">Open sprint</Link>}
+                action={<Link prefetch={false} href={`/projects/${slug}/sprints`} className="ins-link">Open sprint</Link>}
               >
                 {!sprint ? (
                   <div className="empty-state-sm">No sprint is running. Plan one from the backlog.</div>
@@ -363,7 +363,7 @@ export default function ProjectInsights() {
 
             {/* 5 — QA review */}
             {qa && (
-              <Card title="QA review" action={<Link href={`/projects/${slug}/qa`} className="ins-link">Open QA board</Link>}>
+              <Card title="QA review" action={<Link prefetch={false} href={`/projects/${slug}/qa`} className="ins-link">Open QA board</Link>}>
                 <div className="ins-qa">
                   <div><strong>{qa.waiting}</strong><span>waiting</span></div>
                   <div><strong className={qa.rework ? 'ins-tone--amber' : ''}>{qa.rework}</strong><span>in rework</span></div>
@@ -430,7 +430,7 @@ export default function ProjectInsights() {
           {data.people && <PeopleCard slug={slug} initial={data.people} />}
           {/* 8 — Epics */}
           {can.epics && (
-            <Card className="ins-span-12" title="Epics in progress" count={epics.length} action={<Link href={`/projects/${slug}/epics`} className="ins-link">All epics</Link>}>
+            <Card className="ins-span-12" title="Epics in progress" count={epics.length} action={<Link prefetch={false} href={`/projects/${slug}/epics`} className="ins-link">All epics</Link>}>
               {epics.length === 0 ? (
                 <div className="empty-state-sm">No open epics.</div>
               ) : (

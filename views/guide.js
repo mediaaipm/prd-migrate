@@ -395,7 +395,7 @@ export default function Guide({ currentUser }) {
               <span>Still stuck? Ask your project admin.</span>
               <span className="guide-foot-links">
                 <a href="#top" onClick={e => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><ArrowUp aria-hidden="true" /> Back to top</a>
-                <Link href="/">Back to projects</Link>
+                <Link prefetch={false} href="/">Back to projects</Link>
               </span>
             </footer>
           </article>
