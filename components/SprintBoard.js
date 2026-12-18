@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { useTaskSearch } from '../lib/use-task-search'
 import { isLeadUser, statusBlockedFor, subtaskDoneOpen } from '../lib/roles'
+import { needsPoints, POINTS_NEEDED } from '../lib/story-points'
 import { hasPerm } from '../lib/client-permissions'
 import { enqueue } from '../lib/submit-queue'
 import { statusOptimistic } from '../lib/task-cascade'
@@ -193,6 +194,7 @@ export default function SprintBoard({ slug, tasks, currentUser, taskAcl, taskPre
       alert('You are not allowed to move tasks to this status.')
       return
     }
+    if (needsPoints(status, task)) { alert(POINTS_NEEDED); return }
     if (status === 'done' && !confirmAcceptance(task)) return
     const base = apiBaseFor(task)
     enqueue({

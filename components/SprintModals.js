@@ -4,6 +4,7 @@ import {
   createSprint, updateSprint, completeSprint, fetchSprintConfig, saveSprintConfig,
   WEEKDAYS, dateRange, fmtDay, sprintProgress,
 } from '../lib/sprints'
+import { markSprintComplete, sprintComplete } from '../lib/sprint-complete'
 
 function Modal({ title, onClose, wide, children }) {
   return (
@@ -93,7 +94,8 @@ export function SprintFormModal({ slug, sprint, defaults, onClose, onSaved }) {
 // it goes. The review notes are optional and can be edited later from the sprint list.
 export function CompleteSprintModal({ slug, sprint, nextSprint, onClose, onDone }) {
   const p = sprintProgress(sprint)
-  const unfinished = (sprint.stories || []).filter(t => t.status !== 'done')
+  // A story in QA review counts as finished and is not carried (lib/sprint-complete.js).
+  const unfinished = markSprintComplete(sprint.stories || []).filter(t => !sprintComplete(t))
   const [review, setReview] = useState({ wentWell: '', toImprove: '' })
   const { busy, error, run } = useSubmit(() => completeSprint(slug, sprint.id, review), r => { onDone?.(r); onClose() })
 

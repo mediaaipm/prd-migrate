@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo, useDeferredValue, createContext, useContext } from 'react'
 import { isLeadUser, statusBlockedFor, subtaskDoneOpen } from '../lib/roles'
+import { needsPoints, POINTS_NEEDED } from '../lib/story-points'
 import { apiFetch } from '../lib/api-fetch'
 import { enqueue } from '../lib/submit-queue'
 import { taskDraft, taskCreateBody } from '../lib/task-draft'
@@ -257,6 +258,7 @@ function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignee
   function setStatus(next) {
     if (!canChangeStatus || next === localStatus) return
     if (!statusAllowed(next)) { alert('You are not allowed to set this status.'); return }
+    if (needsPoints(next, node)) { alert(POINTS_NEEDED); return }
     setLocalStatus(next)
     enqueueUpdate({ status: next }, `Set “${node.title}” to ${next}`)
   }
@@ -609,6 +611,7 @@ function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignee
         <div className="task-inline-form">
           <TaskForm
             isSubtask={!!node.parentId}
+            editing
             initial={{
               title: node.title,
               description: node.description || '',

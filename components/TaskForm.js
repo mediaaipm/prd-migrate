@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react'
 import PointsSelect from './PointsSelect'
 import { statusBlockedFor } from '../lib/roles'
+import { needsPoints, POINTS_NEEDED } from '../lib/story-points'
 import { statusOptions, isSubtaskStatus, subtaskStatus } from '../lib/subtask-status'
 import AssigneeInput from './AssigneeInput'
 import AutoTextarea from './AutoTextarea'
@@ -24,7 +25,7 @@ export function blankForm() {
 // sub-task states instead of the board columns (lib/subtask-status.js). `isNew`: the
 // form creates one — an off-scale status inherited from the parent is snapped onto
 // the three rather than offered as an "(old)" choice.
-export default function TaskForm({ initial, onSave, onCancel, label, assignees = [], showCreator = false, currentUser = null, quickAdd = false, allowAddAnother = false, columns = [], categories = [], inheritedCategory = '', labels = [], titlePlaceholder, epics = [], showEpic = false, isSubtask = false, isNew = false }) {
+export default function TaskForm({ initial, onSave, onCancel, label, assignees = [], showCreator = false, currentUser = null, quickAdd = false, allowAddAnother = false, columns = [], categories = [], inheritedCategory = '', labels = [], titlePlaceholder, epics = [], showEpic = false, isSubtask = false, isNew = false, editing = false }) {
   // Captured once: the legacy status the task arrived with, so it can stay selectable.
   const [arrivedStatus] = useState(() => (isNew ? null : initial?.status))
   function makeInitial() {
@@ -47,6 +48,7 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
   // Text typed in the assignee box but not yet turned into a token. Held in a ref
   // (not state) so it's always current at save time without a blur→re-render race.
   const pendingAssignee = useRef('')
+  const [pointsError, setPointsError] = useState('')
 
   // onSave only enqueues now, so there is no response to await. SubmitButton owns the
   // busy state and the double-click guard.
@@ -83,6 +85,13 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
 
   function submit() {
     if (!form.title.trim()) return
+    // A story needs points before it goes to In Progress (lib/story-points.js) — judged
+    // on a new story, or when an edit (`editing`) changes the status.
+    if (!isSubtask && (!editing || form.status !== initial?.status) && needsPoints(form.status, { parentId: null, points: form.points })) {
+      setPointsError(POINTS_NEEDED)
+      return
+    }
+    setPointsError('')
     // Typed-but-not-picked text counts only when it is exactly a person's name —
     // only people in the task manager can be assigned (lib/assignee-check.js).
     const typed = pendingAssignee.current.trim().toLowerCase()
@@ -268,6 +277,7 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
         </label>
         {!quickAdd && (
           <div style={{ display: 'flex', gap: 6, marginLeft: 'auto', alignItems: 'center' }}>
+            {pointsError && <span className="task-form-error" role="alert">{pointsError}</span>}
             {addAnotherBox}
             <button className="btn-ghost" type="button" onClick={onCancel} style={{ fontSize: 12 }}>Cancel</button>
             <SubmitButton className="btn-primary" onClick={submit} style={{ fontSize: 12 }} disabled={!form.title.trim()}>
@@ -310,6 +320,7 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
         </SubmitButton>
         <button className="btn-ghost task-quick-close" type="button" onClick={onCancel} title="Cancel (Esc)">✕</button>
       </div>
+      {pointsError && <div className="task-form-error" role="alert">{pointsError}</div>}
       {expanded && <div className="task-quick-advanced">{advanced}</div>}
       <div className="task-quick-footer">
         <button className="task-quick-toggle" type="button" onClick={() => setExpanded(v => !v)} aria-expanded={expanded}>

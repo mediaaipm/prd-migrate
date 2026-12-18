@@ -19,6 +19,7 @@ const { allowReparent, moveParentId, isNestingCapped } = require('../../../../..
 const { requestedEpicIds } = require('../../../../../../../lib/epic-ids');
 const { epicLinkError } = require('../../../../../../../lib/epic-store');
 const { unknownAssigneeError } = require('../../../../../../../lib/assignee-check');
+const { needsPoints, POINTS_NEEDED } = require('../../../../../../../lib/story-points');
 
 // Same shared surfaces as the root task route: a board opened on a version tab
 // writes here instead, and a tick box that works on one board and 403s on the
@@ -132,6 +133,16 @@ async function route(req, res) {
       const parentAfter = 'parentId' in updates ? updates.parentId : before.parentId;
       const epicError = await epicLinkError(slug, nextEpicIds, parentAfter);
       if (epicError) return res.status(400).json({ error: epicError });
+    }
+    // A story must have story points before it moves to In Progress — for everyone,
+    // leads included (lib/story-points.js). Judged on the story as it will be after this
+    // write, so one save setting points and status together passes; only a *changed*
+    // status is judged.
+    if ('status' in updates && updates.status !== before.status && needsPoints(updates.status, {
+      parentId: 'parentId' in updates ? updates.parentId : before.parentId,
+      points: 'points' in updates ? updates.points : before.points,
+    })) {
+      return res.status(400).json({ error: POINTS_NEEDED });
     }
     // Only people added in the task manager; names already on the task stay (lib/assignee-check.js).
     if ('assignees' in updates || 'assignee' in updates) {

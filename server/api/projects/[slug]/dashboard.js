@@ -1,5 +1,6 @@
 const { getProjectMeta } = require('../../../../lib/prd-store')
 const { isRetired } = require('../../../../lib/obsolete')
+const { markSprintComplete, sprintComplete } = require('../../../../lib/sprint-complete')
 const { listTasksByVersion } = require('../../../../lib/task-store')
 const { getSprints, todayISO } = require('../../../../lib/sprint-store')
 const { listEpics } = require('../../../../lib/epic-store')
@@ -43,9 +44,10 @@ function burndown(sprint, items, today) {
   const span = daysBetween(start, end)
   if (span < 0 || span > 120) return null
   const total = items.reduce((n, t) => n + pts(t), 0)
+  // Done, or in QA review (dated the day it was handed to QA) — lib/sprint-complete.js.
   const doneOn = items
-    .filter(t => t.status === 'done')
-    .map(t => ({ day: isISO(t.completedAt) ? t.completedAt.slice(0, 10) : today, p: pts(t) }))
+    .filter(sprintComplete)
+    .map(t => { const at = t.status === 'done' ? t.completedAt : t.sprintDoneAt; return { day: isISO(at) ? at.slice(0, 10) : today, p: pts(t) } })
   const days = []
   for (let i = 0; i <= span; i++) {
     const date = new Date((dayNum(start) + i) * DAY).toISOString().slice(0, 10)
@@ -158,9 +160,10 @@ export default async function handler(req, res) {
     let sprint = null
     const active = sprints.find(s => s.status === 'active')
     if (active) {
-      const items = (active.taskIds || []).map(id => byId[id]).filter(Boolean)
+      // Stories in QA review count as complete with their subtree (lib/sprint-complete.js).
+      const items = markSprintComplete((active.taskIds || []).map(id => byId[id]).filter(Boolean))
       const sStories = items.filter(t => !t.parentId)
-      const done = items.filter(t => t.status === 'done')
+      const done = items.filter(sprintComplete)
       const total = isISO(active.startDate) && isISO(active.endDate) ? daysBetween(active.startDate, active.endDate) + 1 : null
       const elapsed = total ? Math.min(total, Math.max(0, daysBetween(active.startDate, today) + 1)) : null
       sprint = {
@@ -173,7 +176,7 @@ export default async function handler(req, res) {
         startsIn: isISO(active.startDate) && active.startDate > today ? daysBetween(today, active.startDate) : 0,
         timePct: total ? pct(elapsed, total) : null,
         stories: sStories.length,
-        storiesDone: sStories.filter(t => t.status === 'done').length,
+        storiesDone: sStories.filter(sprintComplete).length,
         tasks: items.length,
         tasksDone: done.length,
         pct: pct(done.length, items.length),
@@ -181,7 +184,7 @@ export default async function handler(req, res) {
         pointsDone: done.reduce((n, t) => n + pts(t), 0),
         capacity: active.capacityPoints ?? null,
         carriedIn: (active.carriedInStoryIds || []).filter(id => byId[id]).length,
-        unassigned: items.filter(t => t.status !== 'done' && !people(t).length).map(row),
+        unassigned: items.filter(t => !sprintComplete(t) && !people(t).length).map(row),
         burndown: burndown(active, items, today),
       }
     }

@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { apiFetch } from '../lib/api-fetch'
 import { DEFAULT_COLUMNS, labelForStatus } from '../lib/kanban-columns'
 import { statusBlockedFor } from '../lib/roles'
+import { needsPoints, POINTS_NEEDED } from '../lib/story-points'
 import { usePeekOpen, peekClick } from './TaskPeekModal'
 
 // My tasks as a board (`/my-tasks?layout=board`). Projects have their own columns, so
@@ -92,6 +93,7 @@ export default function MyTasksBoard({ open, done, projects, today, currentUser,
     const item = drag
     setDrag(null); setOver('')
     if (!canDrop(phase, item)) return
+    if (needsPoints(phase.status, { parentId: item.isStory ? null : 'parent', points: item.points })) { setError(`“${item.title}”: ${POINTS_NEEDED}`); return }
     const k = keyOf(item)
     setError('')
     setMoved(m => ({ ...m, [k]: phase.status }))

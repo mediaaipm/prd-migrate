@@ -12,6 +12,7 @@ const { allowCreateUnder } = require('../../../../../lib/task-nesting');
 const { requestedEpicIds, epicIdsOf } = require('../../../../../lib/epic-ids');
 const { epicLinkError } = require('../../../../../lib/epic-store');
 const { unknownAssigneeError } = require('../../../../../lib/assignee-check');
+const { needsPoints, POINTS_NEEDED } = require('../../../../../lib/story-points');
 const { withCpuLog } = require('../../../../../lib/cpu-log');
 const { defaultVersion, foldRootList } = require('../../../../../lib/task-move-version');
 
@@ -81,6 +82,8 @@ async function handler(req, res) {
     // Only people added in the task manager (lib/assignee-check.js).
     const assigneeError = await unknownAssigneeError(req.body);
     if (assigneeError) return res.status(400).json({ error: assigneeError });
+    // A story can't start in In Progress unestimated (lib/story-points.js).
+    if (needsPoints(status, { parentId, points })) return res.status(400).json({ error: POINTS_NEEDED });
     const epicIds = requestedEpicIds(req.body) || [];
     const epicError = await epicLinkError(slug, epicIds, parentId);
     if (epicError) return res.status(400).json({ error: epicError });

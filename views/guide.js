@@ -261,6 +261,7 @@ export default function Guide({ currentUser }) {
               <ol className="guide-steps">
                 <li>Sprints run <strong>two weeks, Monday to Friday</strong>.</li>
                 <li><strong>At the end of the last Friday</strong> the sprint closes by itself. Every unfinished story moves into the next sprint, and its ↻ counter goes up so slipping work stands out.</li>
+                <li><strong>A story in QA Review counts as complete for the sprint</strong> — in its progress, points done, burndown and velocity, with its sub-tasks — and is not carried over: the dev work is finished and QA reviews it from the QA board. If QA sends it back, it moves to Rework in the sprint that is running then. Stories in <em>Rework</em> are not complete. Sprints closed before this rule keep the numbers they closed with.</li>
                 <li>The <strong>next sprint is always opened</strong> at close, and it <strong>starts by itself on the following Monday</strong>.</li>
                 <li><strong>Complete sprint</strong> appears on the sprint's last day. Completing it then does the same as the automatic close — you will see the next sprint as <em>Up next</em>, still starting on Monday.</li>
               </ol>
@@ -294,6 +295,7 @@ export default function Guide({ currentUser }) {
                 {FIBONACCI_POINTS.map(p => <span key={p}>{p}</span>)}
               </div>
               <p>The gaps grow on purpose — past a few points nobody can tell a 6 from a 7. Bigger than {FIBONACCI_POINTS[FIBONACCI_POINTS.length - 1]}? Split the story. Leave points blank if you do not estimate: an unestimated task counts as 1, so velocity still works.</p>
+              <Tip>A <strong>story must have story points before it can move to In Progress</strong> — for everyone, leads included. Moving an unestimated story there (dragging it, picking the status, or saving the edit form) is refused with a message; add points on its card first, or set points and status together in the edit form. Sub-tasks don't need points, and stories already in progress without points can stay there.</Tip>
             </Section>
 
             <Section s={sec('epics')} hidden={hidden}>

@@ -3,6 +3,7 @@ import { apiFetch } from '../lib/api-fetch'
 import { useTaskPeek } from './TaskPeekModal'
 import { commentCount, mentionedNames } from '../lib/task-comments'
 import { isLeadUser, statusBlockedFor, subtaskDoneOpen } from '../lib/roles'
+import { needsPoints, POINTS_NEEDED } from '../lib/story-points'
 import { enqueue, onSync } from '../lib/submit-queue'
 import { taskDraft, taskCreateBody } from '../lib/task-draft'
 import AssigneeInput from './AssigneeInput'
@@ -847,6 +848,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
       alert('You are not allowed to move tasks to this status.')
       return
     }
+    if (needsPoints(newStatus, task)) { alert(POINTS_NEEDED); return }
     if (newStatus === 'done' && !confirmAcceptance(task)) return
     // The wait here is the card's leave animation, not the database.
     setAnimatingOut(prev => new Set([...prev, taskId]))
@@ -1171,6 +1173,10 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
 
     if ('status' in patch && !statusAllowedForUser(patch.status, { parentId: patch.parentId ?? dragged.parentId })) {
       alert('You are not allowed to set this status.')
+      return
+    }
+    if ('status' in patch && needsPoints(patch.status, { parentId: 'parentId' in patch ? patch.parentId : dragged.parentId, points: dragged.points })) {
+      alert(POINTS_NEEDED)
       return
     }
     // Assignees may move their own card between columns; changing its category or

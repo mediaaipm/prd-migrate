@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { apiFetch } from '../lib/api-fetch'
 import { useColumns, labelForStatus } from '../lib/kanban-columns'
 import { statusBlockedFor } from '../lib/roles'
+import { needsPoints, POINTS_NEEDED } from '../lib/story-points'
 import { statusOptions, subtaskStatusDisplay } from '../lib/subtask-status'
 import { USER_STORY_PARTS } from '../lib/user-story'
 import { reworkNote } from '../lib/qa-note'
@@ -241,6 +242,7 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
           {task && editing && (
             <TaskForm
               isSubtask={!!task.parentId}
+              editing
               initial={{
                 title: task.title,
                 description: task.description || '',
@@ -295,7 +297,7 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
                       className="form-input peek-status"
                       value={task.status}
                       disabled={saving}
-                      onChange={e => put({ status: e.target.value })}
+                      onChange={e => { const s = e.target.value; if (needsPoints(s, task)) setError(POINTS_NEEDED); else put({ status: s }) }}
                       aria-label="Status"
                     >
                       {!hasStatus && <option value={task.status}>{labelForStatus(task.status)}</option>}
