@@ -210,7 +210,7 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
   const idLabel = task
     ? (task.seq != null ? (prefix ? `${prefix}-${task.seq}` : `#${task.seq}`) : (task.number ? `#${task.number}` : ''))
     : ''
-  const options = task ? statusOptions(columns, task, statusBlockedFor(me)) : []
+  const options = task ? statusOptions(columns, task, statusBlockedFor(scoped)) : []
   const hasStatus = task && options.some(o => o.status === task.status)
   const us = task?.userStory
   const acceptance = Array.isArray(task?.acceptance) ? task.acceptance : []
