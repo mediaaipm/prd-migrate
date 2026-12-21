@@ -115,7 +115,7 @@ const S = {
   assignees: { type: 'array', items: { type: 'string' }, description: 'Display names of people added in the task manager, as shown in the app — any other name is refused.' },
   date: { type: 'string', description: 'YYYY-MM-DD' },
   teams: { type: 'array', items: { type: 'string', enum: ['frontend', 'backend', 'mobile', 'design', 'qa'] }, description: 'Team(s) doing the work (optional): frontend, backend, mobile, design, qa.' },
-  points: { type: 'number', description: 'Fibonacci: 1, 2, 3, 5, 8, 13.' },
+  points: { type: 'number', description: 'Fibonacci: 1, 2, 3, 5, 8, 13. A story needs points before it moves past To do (Backlog / To Do / Obsolete are open without).' },
 }
 
 const TOOLS = [

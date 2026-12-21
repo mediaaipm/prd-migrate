@@ -7053,13 +7053,34 @@ button.qa-card-name { background: none; border: none; padding: 0; text-align: le
 /* Move to version… (components/MoveVersionModal.js) */
 .move-version-story { font-size: 13px; color: var(--text); overflow-wrap: anywhere; }
 .move-version-story strong { color: var(--muted); font-weight: 600; margin-right: 4px; }
-/* Version picker in the Tasks tab row: a compact select centred on the tab label (a
-   full-height one sat on the tab underline), with the status counts centred the same way. */
-.task-version-pick { display: inline-flex; align-self: center; align-items: center; gap: 8px; margin: 0 0 0 12px; font-size: 12px; color: var(--muted); }
-.task-version-pick .form-input { flex: none; width: auto; min-width: 140px; height: 28px; min-height: 0; padding: 0 28px 0 10px; line-height: 26px; font-size: 13px; }
-@media (min-width: 641px) {
-  .task-context-tabs > .task-context-tools { align-self: center; padding-bottom: 0; }
+/* Tasks page: the version switcher (components/VersionSwitcher.js) on the left and the
+   status counts on the right, in one bar above the list card. */
+.task-context-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; margin: 16px 0 12px; min-height: 34px; }
+.task-context-bar > .task-context-tools { padding-bottom: 0; }
+.version-switch {
+  display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px 0 12px;
+  border: 1px solid var(--border); border-radius: calc(var(--radius) - 2px);
+  background: var(--card); color: var(--text); box-shadow: var(--shadow);
+  font: inherit; font-size: 13px; line-height: 1; cursor: pointer;
+  transition: border-color .12s, background-color .12s;
 }
+.version-switch:hover { background: var(--hover); }
+.version-switch:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ring); }
+.version-switch[data-state="open"] { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+.version-switch-icon { width: 15px; height: 15px; color: var(--muted); flex-shrink: 0; }
+.version-switch-label { color: var(--muted); }
+.version-switch-value { font-weight: 600; font-variant-numeric: tabular-nums; }
+.version-switch-tag, .version-menu-tag {
+  font-size: 11px; font-weight: 600; line-height: 1; padding: 3px 7px; border-radius: 999px;
+  background: var(--tint-violet-bg); color: var(--tint-violet-fg);
+}
+.version-switch-chevron { width: 14px; height: 14px; color: var(--muted); flex-shrink: 0; transition: transform .15s ease; }
+.version-switch[data-state="open"] .version-switch-chevron { transform: rotate(180deg); }
+@media (max-width: 640px) {
+  .task-context-bar { margin-top: 12px; }
+  .version-switch-label { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .version-switch-chevron { transition: none; } }
 
 /* Sprint description (components/SprintModals.js form; Current, Plan, All sprints) */
 .sprint-desc { margin-top: 6px; color: var(--muted); font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 7.5em; overflow-y: auto; }

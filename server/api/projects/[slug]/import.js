@@ -5,6 +5,7 @@ import { requirePermission, requireProjectAccess } from '../../../../lib/require
 import { getSessionUser } from '../../../../lib/session'
 import { isLeadUser } from '../../../../lib/roles'
 import { knownPeople, namesOf } from '../../../../lib/assignee-check'
+import { needsPoints, snapToFibonacci } from '../../../../lib/story-points'
 
 // Only people added in the task manager can be assigned (lib/assignee-check.js). An
 // import from elsewhere carries other names: those are dropped, the task still lands,
@@ -15,6 +16,15 @@ async function peopleFilter() {
   const keep = list => namesOf(list).filter(n => people.has(n) || (dropped.add(n), false))
   keep.dropped = () => [...dropped]
   return keep
+}
+
+// A story needs points before it moves past To do (lib/story-points.js). An imported
+// story with a started status and no points lands in To Do instead; the reply counts them.
+function pointsGate() {
+  let moved = 0
+  const gate = (status, task) => (needsPoints(status, task) ? (moved++, 'todo') : status)
+  gate.moved = () => moved
+  return gate
 }
 
 // Import carries labels by id or by name, `;`-separated in CSV. Names because a
@@ -102,11 +112,14 @@ export default async function handler(req, res) {
 
     const created = []
     const keep = await peopleFilter()
+    const gate = pointsGate()
     for (const { row, labelIds } of rows) {
+      const points = snapToFibonacci(row.points ?? row.storypoints ?? row['story_points'])
       const task = await createTask(slug, version || null, {
         title: row.title,
         description: row.description || '',
-        status: row.status || 'todo',
+        status: gate(row.status || 'todo', { parentId: null, points }),
+        points,
         priority: row.priority || 'medium',
         assignees: keep(row.assignees ? row.assignees.split(';') : []),
         startDate: row.startdate || row['start_date'] || null,
@@ -119,7 +132,7 @@ export default async function handler(req, res) {
       created.push(task)
     }
 
-    return res.status(200).json({ created: created.length, tasks: created, droppedAssignees: keep.dropped() })
+    return res.status(200).json({ created: created.length, tasks: created, droppedAssignees: keep.dropped(), movedToTodo: gate.moved() })
   }
 
   // JSON import
@@ -141,23 +154,27 @@ export default async function handler(req, res) {
   const created = []
   const idMap = {}
   const keep = await peopleFilter()
+  const gate = pointsGate()
 
   for (const { t, labelIds } of resolved) {
+    const parentId = t.parentId ? (idMap[t.parentId] || null) : null
+    const points = snapToFibonacci(t.points)
     const newTask = await createTask(slug, version || null, {
       title: t.title || 'Untitled',
       description: t.description || '',
-      status: t.status || 'todo',
+      status: gate(t.status || 'todo', { parentId, points }),
+      points,
       priority: t.priority || 'medium',
       assignees: keep(t.assignees || (t.assignee ? [t.assignee] : [])),
       startDate: t.startDate || null,
       dueDate: t.dueDate || null,
       category: t.category || null,
-      parentId: t.parentId ? (idMap[t.parentId] || null) : null,
+      parentId,
       labelIds,
     })
     if (t.id) idMap[t.id] = newTask.id
     created.push(newTask)
   }
 
-  return res.status(200).json({ created: created.length, tasks: created, droppedAssignees: keep.dropped() })
+  return res.status(200).json({ created: created.length, tasks: created, droppedAssignees: keep.dropped(), movedToTodo: gate.moved() })
 }

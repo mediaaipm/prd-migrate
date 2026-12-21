@@ -231,7 +231,7 @@ export default function Guide({ currentUser }) {
             </Section>
 
             <Section s={sec('board')} hidden={hidden}>
-              <p>The Tasks page has three views — switch at the top right. The <em>All tasks</em> tab shows the project's <strong>latest version</strong>; the <em>Version</em> dropdown beside it switches to another version's list. New stories — from here, Backlog, <em>+ Add task</em> or the Claude connector — land in the latest version unless you have picked another version.</p>
+              <p>The Tasks page has three views — switch at the top right. It shows the project's <strong>latest version</strong>; the <em>Version</em> button above the list (marked <em>Latest</em> when it is) switches to another version's list. New stories — from here, Backlog, <em>+ Add task</em> or the Claude connector — land in the latest version unless you have picked another version.</p>
               <p>To keep the page fast, stories that were <strong>closed (Done or Obsolete) more than 30 days ago</strong> are not loaded, together with their sub-tasks. A button beside the status counts says how many are hidden — <em>Show all</em> loads them for that visit. A link to one of those tasks loads everything by itself.</p>
               <p>The list and the board load <strong>50 stories at a time</strong> (each with all its sub-tasks); <em>Show more stories</em> at the bottom loads the next 50. Search, filters and sort run on the server over the whole list, so a search finds a task even in a story that isn't loaded yet. The status counts always cover the whole list. The calendar loads the month on screen, plus up to 100 unscheduled open tasks.</p>
               <h3>Board</h3>
@@ -286,7 +286,7 @@ export default function Guide({ currentUser }) {
                 <li>The dev fixes it and moves it to <em>QA Review</em> again. The card shows which round it is on.</li>
                 <li>Each tab can be searched, filtered by person and sorted — <em>Sort by</em> oldest or newest, priority, points, most rounds, sprint, assignee or title. The choice stays in the link (<code>?sort=</code>), across tabs.</li>
               </ol>
-              <Tip>Verdicts are given by QA, team leads, managers and admins. A QA who is assigned to a story cannot pass it themselves. Devs cannot move a story to Rework or Done on their own — that comes from QA.</Tip>
+              <Tip>Verdicts are given by QA, team leads, managers and admins. A QA who is assigned to a story cannot pass it themselves. QA can also move a story straight to <em>Done</em> from any board, list or card — except a story they are assigned to. Devs cannot move a story to Rework or Done on their own — that comes from QA.</Tip>
             </Section>
 
             <Section s={sec('points')} hidden={hidden}>
@@ -294,8 +294,8 @@ export default function Guide({ currentUser }) {
               <div className="guide-points">
                 {FIBONACCI_POINTS.map(p => <span key={p}>{p}</span>)}
               </div>
-              <p>The gaps grow on purpose — past a few points nobody can tell a 6 from a 7. Bigger than {FIBONACCI_POINTS[FIBONACCI_POINTS.length - 1]}? Split the story. Leave points blank if you do not estimate: an unestimated task counts as 1, so velocity still works.</p>
-              <Tip>A <strong>story must have story points before it can move to In Progress</strong> — for everyone, leads included. Moving an unestimated story there (dragging it, picking the status, or saving the edit form) is refused with a message; add points on its card first, or set points and status together in the edit form. Sub-tasks don't need points, and stories already in progress without points can stay there.</Tip>
+              <p>The gaps grow on purpose — past a few points nobody can tell a 6 from a 7. Bigger than {FIBONACCI_POINTS[FIBONACCI_POINTS.length - 1]}? Split the story. Sub-tasks don't need points; a story needs them as soon as work on it starts (below).</p>
+              <Tip>A <strong>story must have story points before it moves past To do</strong> — into In Progress, Blocked, QA Review, Rework, Done or any other column — for everyone, leads included. Only Backlog, To Do and Obsolete are open to a story without points. Moving an unestimated story on (dragging it, picking the status, saving the edit form, or passing it on the QA board) is refused with a message; add points on its card first, or set points and status together in the edit form. Points can't be removed from a story once it has started. An imported story with a started status and no points comes in as To Do. Sub-tasks don't need points; old stories already past To do without points can stay where they are until they move.</Tip>
             </Section>
 
             <Section s={sec('epics')} hidden={hidden}>
@@ -354,7 +354,8 @@ export default function Guide({ currentUser }) {
                     <Row what="Pass a story or send it back for rework" r="qtlmas" />
                     <Row what="Add stories (default — configurable per project)" r="qtlmas" />
                     <Row what="Plan sprints, manage epics" r="tlmas" />
-                    <Row what="Move stories into gated statuses (Done, Rework, Backlog, Blocked)" r="tlmas" />
+                    <Row what="Move a story to Done by hand (QA: not a story assigned to them)" r="qtlmas" />
+                    <Row what="Move stories into other gated statuses (Rework, Backlog, Blocked)" r="tlmas" />
                     <Row what="See your team's tasks and performance (My team, Teams)" r="tlmas" />
                     <Row what="See your own performance page" r="dgqtlmas" />
                     <Row what="See the performance of people under you" r="tlm" />
@@ -384,7 +385,7 @@ export default function Guide({ currentUser }) {
 
             <Section s={sec('faq')} hidden={hidden}>
               <Faq q="Why can't I drag a sub-task?">Only stories move between columns. Set a sub-task's status from the pill on its row, or open it and change it there.</Faq>
-              <Faq q="Why can't I set a task to Done?">A dev's story reaches Done by passing QA: move it to <em>QA Review</em> instead. Other gated statuses are set by leads and admins.</Faq>
+              <Faq q="Why can't I set a task to Done?">A dev's story reaches Done by passing QA: move it to <em>QA Review</em> instead. QA can move a story to Done, unless they are assigned to it. Other gated statuses are set by leads and admins.</Faq>
               <Faq q="My story came back in Rework.">QA sent it back — the reason is in its comments and on the QA board's <em>Sent back</em> tab. Fix it, then move it to <em>QA Review</em> again.</Faq>
               <Faq q={'Why don’t I see “Add Story”?'}>Stories are added by team leads, managers and admins. You can add sub-tasks under any story with <em>+ sub</em> / <em>+ sub-task</em>.</Faq>
               <Faq q="Why is the Complete sprint button missing?">It appears on the sprint's last day. Until then the sprint shows the date it can be completed on.</Faq>

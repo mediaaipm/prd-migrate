@@ -1,4 +1,4 @@
-const { normRole, restrictedStatusesFor, isQaStatus, subtaskDoneOpen, storyObsoleteBarred } = require('../../../../../lib/roles');
+const { normRole, restrictedStatusesFor, isQaStatus, subtaskDoneOpen, storyObsoleteBarred, qaSelfDoneBarred } = require('../../../../../lib/roles');
 const { resolveTaskVersion } = require('../../../../../lib/task-move-version');
 const { getSessionUser } = require('../../../../../lib/session');
 const { getTask, updateTask, deleteTask, reorderTask, moveTask, restorePositions, reorderBoard, listTasks } = require('../../../../../lib/task-store');
@@ -19,7 +19,7 @@ const { allowReparent, moveParentId, isNestingCapped, MOVE_ERROR } = require('..
 const { requestedEpicIds } = require('../../../../../lib/epic-ids');
 const { epicLinkError } = require('../../../../../lib/epic-store');
 const { unknownAssigneeError } = require('../../../../../lib/assignee-check');
-const { needsPoints, POINTS_NEEDED } = require('../../../../../lib/story-points');
+const { needsPoints, hasPoints, POINTS_NEEDED, POINTS_KEEP } = require('../../../../../lib/story-points');
 
 // Fields a viewer may write on a task they can open, without task:update.
 // `acceptance` is here for the tick only — see the structure guard below.
@@ -120,6 +120,15 @@ async function route(req, res) {
         && storyObsoleteBarred(getSessionUser(req), updates.status, { parentId: 'parentId' in updates ? updates.parentId : before.parentId })) {
       return res.status(403).json({ error: 'Only a team lead, manager or admin can mark a story obsolete.' });
     }
+    // QA closes stories, but not their own (lib/roles.js qaSelfDoneBarred).
+    if ('status' in updates && updates.status !== before.status
+        && qaSelfDoneBarred(getSessionUser(req), updates.status, {
+          parentId: 'parentId' in updates ? updates.parentId : before.parentId,
+          // before and after: reassigning in the same save doesn't dodge it
+          assignees: [...(before.assignees || []), ...(Array.isArray(updates.assignees) ? updates.assignees : [])],
+        })) {
+      return res.status(403).json({ error: 'You are assigned to this story — someone else has to move it to Done.' });
+    }
     // Per-project, superadmin-defined blocklist: regular users cannot move a task
     // (Done on a sub-task is always open — subtaskDoneOpen in lib/roles.js.)
     // into these statuses. Leads are exempt; a designer may set Done but never the
@@ -157,15 +166,23 @@ async function route(req, res) {
       const epicError = await epicLinkError(slug, nextEpicIds, parentAfter);
       if (epicError) return res.status(400).json({ error: epicError });
     }
-    // A story must have story points before it moves to In Progress — for everyone,
-    // leads included (lib/story-points.js). Judged on the story as it will be after this
-    // write, so one save setting points and status together passes; only a *changed*
-    // status is judged.
-    if ('status' in updates && updates.status !== before.status && needsPoints(updates.status, {
-      parentId: 'parentId' in updates ? updates.parentId : before.parentId,
-      points: 'points' in updates ? updates.points : before.points,
-    })) {
-      return res.status(400).json({ error: POINTS_NEEDED });
+    // A story must have story points before it moves past To do — for everyone, leads
+    // included (lib/story-points.js). Judged on the story as it will be after this write,
+    // so one save setting points and status together passes. Judged when the status
+    // changes, when a sub-task becomes a story, or when a started story loses its points
+    // — an old unestimated story saved with other edits is left alone.
+    {
+      const after = {
+        parentId: 'parentId' in updates ? updates.parentId : before.parentId,
+        points: 'points' in updates ? updates.points : before.points,
+      };
+      const statusAfter = 'status' in updates ? updates.status : before.status;
+      const statusChanged = 'status' in updates && updates.status !== before.status;
+      const becameStory = 'parentId' in updates && !updates.parentId && !!before.parentId;
+      const pointsCleared = 'points' in updates && hasPoints(before) && !hasPoints(after);
+      if ((statusChanged || becameStory || pointsCleared) && needsPoints(statusAfter, after)) {
+        return res.status(400).json({ error: statusChanged || becameStory ? POINTS_NEEDED : POINTS_KEEP });
+      }
     }
     // Only people added in the task manager; names already on the task stay (lib/assignee-check.js).
     if ('assignees' in updates || 'assignee' in updates) {
@@ -243,6 +260,15 @@ async function route(req, res) {
       if (await isNestingCapped(req, slug)) {
         const parentId = moveParentId(await listTasks(slug, v), targetId, position);
         if (parentId !== undefined && !await allowReparent(req, res, slug, v, [{ id: taskId, parentId }])) return;
+      }
+      {
+        // A started sub-task dragged up to story level needs points like any story.
+        const list = await listTasks(slug, v);
+        const moving = list.find(t => t.id === taskId);
+        const parentId = moveParentId(list, targetId, position);
+        if (moving && moving.parentId && parentId === null && needsPoints(moving.status, { parentId: null, points: moving.points })) {
+          return res.status(400).json({ error: POINTS_NEEDED });
+        }
       }
       const tasks = await moveTask(slug, v, taskId, targetId, position);
       if (!tasks) return res.status(404).json({ error: 'Not found' });

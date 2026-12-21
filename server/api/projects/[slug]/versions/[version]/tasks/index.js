@@ -51,7 +51,7 @@ async function handler(req, res) {
     // Only people added in the task manager (lib/assignee-check.js).
     const assigneeError = await unknownAssigneeError(req.body);
     if (assigneeError) return res.status(400).json({ error: assigneeError });
-    // A story can't start in In Progress unestimated (lib/story-points.js).
+    // A story can't start past To do unestimated (lib/story-points.js).
     if (needsPoints(status, { parentId, points })) return res.status(400).json({ error: POINTS_NEEDED });
     const epicIds = requestedEpicIds(req.body) || [];
     const epicError = await epicLinkError(slug, epicIds, parentId);

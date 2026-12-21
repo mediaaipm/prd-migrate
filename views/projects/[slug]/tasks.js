@@ -1,10 +1,10 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { accessUrl } from '../../../lib/config-cache'
 import { useRouter } from '../../../lib/router-compat'
-import Link from 'next/link'
 import Nav from '../../../components/Nav'
 import PageHeader from '../../../components/PageHeader'
 import MoreMenu from '../../../components/MoreMenu'
+import VersionSwitcher from '../../../components/VersionSwitcher'
 import SubmitButton from '../../../components/SubmitButton'
 import { apiFetch } from '../../../lib/api-fetch'
 import { hideOldClosed, CLOSED_DAYS } from '../../../lib/task-closed-filter'
@@ -420,7 +420,10 @@ export default function TasksPage({ currentUser }) {
         setImportError(err.error || 'Import failed')
       } else {
         const result = await res.json()
-        setImportSuccess(`Imported ${result.created} task${result.created !== 1 ? 's' : ''} successfully`)
+        const notes = []
+        if (result.movedToTodo) notes.push(`${result.movedToTodo} unestimated stor${result.movedToTodo === 1 ? 'y' : 'ies'} put in To Do — add story points to move ${result.movedToTodo === 1 ? 'it' : 'them'} on`)
+        if (result.droppedAssignees?.length) notes.push(`not in the task manager, left unassigned: ${result.droppedAssignees.join(', ')}`)
+        setImportSuccess(`Imported ${result.created} task${result.created !== 1 ? 's' : ''}${notes.length ? ` — ${notes.join('; ')}` : ' successfully'}`)
         setImportFile(null)
         loadTasks()
       }
@@ -480,7 +483,7 @@ export default function TasksPage({ currentUser }) {
       <main className="page page--full">
         <PageHeader
           title="Tasks"
-          subtitle={version ? `Version ${version}${version === latestVersion ? ' (latest)' : ''} — pick another from the Version dropdown.` : null}
+          subtitle={null}
           actions={<>
             <div className="kanban-view-toggle">
               <button
@@ -513,25 +516,16 @@ export default function TasksPage({ currentUser }) {
           </>}
         />
 
-        <div className="task-context-tabs">
-          <Link prefetch={false} href={`/projects/${slug}/tasks`} className="task-context-tab active">All tasks</Link>
+        {/* Version switcher (left) + status counts (right). One list per version; the
+            latest is the default (`?version=` picks another). */}
+        <div className="task-context-bar">
           {versions.length > 0 && (
-            <label className="task-version-pick">
-              <span>Version</span>
-              <select
-                className="form-input"
-                value={version || ''}
-                onChange={e => {
-                  const v = e.target.value
-                  router.push(v === latestVersion ? `/projects/${slug}/tasks` : `/projects/${slug}/tasks?version=${encodeURIComponent(v)}`)
-                }}
-                aria-label="Version"
-              >
-                {versions.map(v => (
-                  <option key={v.version} value={v.version}>v{v.version}{v.version === latestVersion ? ' (latest)' : ''}</option>
-                ))}
-              </select>
-            </label>
+            <VersionSwitcher
+              versions={versions}
+              value={version || ''}
+              latest={latestVersion}
+              onChange={v => router.push(v === latestVersion ? `/projects/${slug}/tasks` : `/projects/${slug}/tasks?version=${encodeURIComponent(v)}`)}
+            />
           )}
           <div className="task-context-tools">
             {!loading && <StatusCounts tasks={tasks} offPage={offPage} />}

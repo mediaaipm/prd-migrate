@@ -21,6 +21,7 @@
 @source "../components/Nav.js";
 @source "../components/MoreMenu.js";
 @source "../components/EpicMenu.js";
+@source "../components/VersionSwitcher.js";
 
 @custom-variant dark (&:where([data-mode="dark"], [data-mode="dark"] *));
 

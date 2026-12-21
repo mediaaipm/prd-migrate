@@ -66,7 +66,7 @@ function StatusBlocklistCard({ statuses, setStatuses, columns, scopeName }) {
       </div>
       <div style={{ padding: '12px 16px 16px', display: 'flex', flexDirection: 'column', gap: 12 }}>
         <p style={{ margin: 0, fontSize: 12, color: 'var(--muted)' }}>
-          Regular users can move their tasks to any status <em>except</em> the ones selected below{scopeName ? <> — in <strong>{scopeName}</strong></> : ''}. Admins are never restricted. QA Review is always open, so devs can hand work to QA.
+          Regular users can move their tasks to any status <em>except</em> the ones selected below{scopeName ? <> — in <strong>{scopeName}</strong></> : ''}. Admins are never restricted. QA Review is always open, so devs can hand work to QA. QA may always move a story to Done (not one assigned to them).
         </p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {chips.map(c => {

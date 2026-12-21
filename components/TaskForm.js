@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react'
 import PointsSelect from './PointsSelect'
 import { statusBlockedFor } from '../lib/roles'
-import { needsPoints, POINTS_NEEDED } from '../lib/story-points'
+import { needsPoints, hasPoints, POINTS_NEEDED, POINTS_KEEP } from '../lib/story-points'
 import { statusOptions, isSubtaskStatus, subtaskStatus } from '../lib/subtask-status'
 import AssigneeInput from './AssigneeInput'
 import AutoTextarea from './AutoTextarea'
@@ -85,10 +85,13 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
 
   function submit() {
     if (!form.title.trim()) return
-    // A story needs points before it goes to In Progress (lib/story-points.js) — judged
-    // on a new story, or when an edit (`editing`) changes the status.
-    if (!isSubtask && (!editing || form.status !== initial?.status) && needsPoints(form.status, { parentId: null, points: form.points })) {
-      setPointsError(POINTS_NEEDED)
+    // A story needs points before it moves past To do (lib/story-points.js) — judged on
+    // a new story, when an edit (`editing`) changes the status, or when it would clear
+    // the points of a started story.
+    const statusChanged = !editing || form.status !== initial?.status
+    const pointsCleared = editing && hasPoints(initial) && !hasPoints(form)
+    if (!isSubtask && (statusChanged || pointsCleared) && needsPoints(form.status, { parentId: null, points: form.points })) {
+      setPointsError(statusChanged ? POINTS_NEEDED : POINTS_KEEP)
       return
     }
     setPointsError('')
@@ -232,7 +235,7 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
         <PointsSelect
           className="form-input task-points-input"
           placeholder="Pts"
-          title="Story points, Fibonacci scale (optional) — blank counts as 1"
+          title="Story points, Fibonacci scale — needed before a story moves past To do"
           value={form.points}
           onChange={f('points')}
         />

@@ -22,8 +22,8 @@ const PAGE = 30
 const PRIORITY_LABEL = { critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low' }
 
 const keyOf = i => `${i.project}:${i.version || ''}:${i.id}`
-// statusBlockedFor only needs to know story vs sub-task.
-const asTask = i => ({ parentId: i.isStory ? null : (i.story?.id || 'parent') })
+// statusBlockedFor only needs story vs sub-task, and the assignees (QA self-Done rule).
+const asTask = i => ({ parentId: i.isStory ? null : (i.story?.id || 'parent'), assignees: i.assignees })
 
 function taskUrl(i) {
   return i.version

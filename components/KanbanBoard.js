@@ -1382,6 +1382,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
         statusAllowed={statusAllowedForUser}
         onSetStatus={(t, next) => {
           if (!statusAllowedForUser(next, t)) { alert('You are not allowed to set this status.'); return }
+          if (needsPoints(next, t)) { alert(POINTS_NEEDED); return }
           if (next === 'done' && !confirmAcceptance(t)) return
           enqueueUpdate(t.id, { status: next }, `Move “${t.title}”`)
         }}
