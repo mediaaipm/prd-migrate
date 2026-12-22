@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useColumns } from '../lib/kanban-columns'
+import AutoTextarea from './AutoTextarea'
 import {
   createSprint, updateSprint, completeSprint, fetchSprintConfig, saveSprintConfig,
   WEEKDAYS, dateRange, fmtDay, sprintProgress,
@@ -63,7 +64,7 @@ export function SprintFormModal({ slug, sprint, defaults, onClose, onSaved }) {
       </label>
       <label className="sprint-field">
         <span className="task-form-date-label">Description</span>
-        <textarea className="form-input sprint-textarea" placeholder="Scope, focus areas, notes for the team (optional)" value={form.description} onChange={set('description')} rows={4} maxLength={4000} />
+        <AutoTextarea className="form-input sprint-textarea" placeholder="Scope, focus areas, notes for the team (optional)" value={form.description} onChange={set('description')} minRows={4} maxHeight={480} maxLength={4000} />
       </label>
       <div className="task-form-row">
         <label className="task-form-date">

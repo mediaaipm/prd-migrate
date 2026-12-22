@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useTaskPeek, peekClick } from '../../../components/TaskPeekModal'
 import Nav from '../../../components/Nav'
 import PageHeader from '../../../components/PageHeader'
+import AutoTextarea from '../../../components/AutoTextarea'
 import { apiFetch } from '../../../lib/api-fetch'
 import { useTaskSearch } from '../../../lib/use-task-search'
 import {
@@ -79,7 +80,7 @@ function EpicFormModal({ initial, onSave, onDelete, onClose, canDelete }) {
         <div className="task-form">
           {error && <div className="kanban-col-error">{error}</div>}
           <input className="form-input" placeholder="Epic name *" value={form.name} onChange={set('name')} autoFocus maxLength={120} />
-          <textarea className="form-input epic-form-desc" placeholder="What this epic delivers (optional)" value={form.description} onChange={set('description')} rows={4} />
+          <AutoTextarea className="form-input epic-form-desc" placeholder="What this epic delivers (optional)" value={form.description} onChange={set('description')} minRows={4} maxHeight={480} />
           <div className="task-form-row">
             <select className="form-input" value={form.status} onChange={set('status')} title="Status">
               {EPIC_STATUSES.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}

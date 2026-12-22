@@ -122,6 +122,10 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
   function onFormKeyDown(e) {
     if (e.key === 'Escape') { e.stopPropagation(); onCancel?.() }
   }
+  // Enter adds a line in the description; Cmd/Ctrl+Enter saves like the button.
+  function onDescKeyDown(e) {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.nativeEvent?.isComposing && form.title.trim()) { e.preventDefault(); submit() }
+  }
   function onTitleKeyDown(e) {
     if (e.key === 'Enter' && !e.nativeEvent?.isComposing) { e.preventDefault(); submit() }
   }
@@ -218,7 +222,19 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
       {quickAdd && (
         <input className="form-input task-num-input" placeholder="# override (e.g. 1.2.3)" value={form.numberOverride} onChange={f('numberOverride')} title="Custom number (leave blank for auto)" />
       )}
-      <AutoTextarea className="form-input task-desc-input" placeholder="Description (optional)" value={form.description} onChange={f('description')} />
+      <label className="task-form-desc">
+        <span className="task-form-labels-title">Description</span>
+        <AutoTextarea
+          className="form-input task-desc-input"
+          placeholder="What needs doing and why — context, steps, links (optional)"
+          value={form.description}
+          onChange={f('description')}
+          onKeyDown={onDescKeyDown}
+          minRows={4}
+          maxHeight={480}
+        />
+        <span className="task-form-desc-hint">Links become clickable on the card · ⌘/Ctrl+Enter to save</span>
+      </label>
       {!isSubtask && storyFields}
       <div className="task-form-row">
         <select className="form-input" value={form.status} onChange={f('status')}>

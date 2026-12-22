@@ -20,6 +20,7 @@ import TaskHistoryModal from './TaskHistoryModal'
 import MentionInput from './MentionInput'
 import { parseMentions } from '../lib/task-comments'
 import { useCurrentUser } from './AppShell'
+import LinkText from './LinkText'
 
 // A task opened as a card, in place — My tasks, people pages, Insights, epics, backlog,
 // Sprints → Plan and the Tasks list. Clicking a task never leaves the page; "Open in
@@ -369,7 +370,7 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
 
               <section className="qa-modal-sec">
                 <h3>Description</h3>
-                {task.description ? <p className="qa-modal-desc">{task.description}</p> : <p className="qa-modal-empty">No description.</p>}
+                {task.description ? <p className="qa-modal-desc"><LinkText text={task.description} /></p> : <p className="qa-modal-empty">No description.</p>}
               </section>
 
               {acceptance.length > 0 && (

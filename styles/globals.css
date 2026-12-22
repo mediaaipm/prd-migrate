@@ -1515,9 +1515,16 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
 .task-num-input { max-width: 160px; flex: none; }
 .task-points-input { max-width: 90px; flex: none; }
 .task-desc-input { resize: vertical; font-family: inherit; }
+.task-form-desc { display: flex; flex-direction: column; gap: 6px; }
+.task-form-desc .task-desc-input { padding: 10px 12px; font-size: 14px; line-height: 1.55; min-height: 104px; }
+.task-form-desc-hint { font-size: 11px; color: var(--muted); }
+.qa-modal-desc a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
 
 /* Auto-growing textarea (height set inline by AutoTextarea) */
 .auto-textarea {
+  /* .form-input's flex: 1 (basis 0) would override the inline height in a column
+     flex parent (.task-form-desc, .sprint-field, .task-form) — size from height. */
+  flex: 0 0 auto;
   resize: none;
   overflow-y: hidden;
   min-height: 56px;
@@ -5412,6 +5419,7 @@ a.backlog-group-name:hover { text-decoration: underline; }
 .sprint-modal--wide { max-width: 640px; }
 .sprint-modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 .sprint-textarea { resize: vertical; font: inherit; }
+.auto-textarea.sprint-textarea, .auto-textarea.epic-form-desc { resize: none; line-height: 1.55; }
 .sprint-field { display: flex; flex-direction: column; gap: 4px; }
 .sprint-check { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; line-height: 1.45; cursor: pointer; }
 .sprint-check input { margin-top: 3px; }
