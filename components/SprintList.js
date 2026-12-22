@@ -10,7 +10,7 @@ function StatusChip({ status }) {
   return <span className={`epic-status epic-status--${s.tint}`}>{s.label}</span>
 }
 
-function Row({ slug, sprint, today, canManage, canDeleteCompleted, hasActive, onOpen, onPlan, onEdit, onReview }) {
+function Row({ slug, sprint, today, canManage, canPlan, canDeleteCompleted, hasActive, onOpen, onPlan, onEdit, onReview }) {
   const [busy, setBusy] = useState(false)
   const completed = sprint.status === 'completed'
   const p = sprintProgress(sprint)
@@ -52,6 +52,9 @@ function Row({ slug, sprint, today, canManage, canDeleteCompleted, hasActive, on
         </span>
       </div>
       <div className="sprint-row-actions">
+        {sprint.status === 'planned' && canPlan && !canManage && (
+          <button className="btn-ghost epic-btn-sm" onClick={() => onPlan(sprint)}>Plan</button>
+        )}
         {sprint.status === 'planned' && canManage && (
           <>
             <button className="btn-ghost epic-btn-sm" onClick={() => onPlan(sprint)}>Plan</button>
@@ -73,14 +76,14 @@ function Row({ slug, sprint, today, canManage, canDeleteCompleted, hasActive, on
   )
 }
 
-export default function SprintList({ slug, sprints, today, canManage, canDeleteCompleted, onOpen, onPlan }) {
+export default function SprintList({ slug, sprints, today, canManage, canPlan = canManage, canDeleteCompleted, onOpen, onPlan }) {
   const [editing, setEditing] = useState(null)
   const [reviewing, setReviewing] = useState(null)
   const active = sprints.filter(s => s.status === 'active')
   const planned = sprints.filter(s => s.status === 'planned')
   const completed = sprints.filter(s => s.status === 'completed').slice().reverse()
   const hasActive = active.length > 0
-  const rowProps = { slug, today, canManage, canDeleteCompleted, hasActive, onOpen, onPlan, onEdit: setEditing, onReview: setReviewing }
+  const rowProps = { slug, today, canManage, canPlan, canDeleteCompleted, hasActive, onOpen, onPlan, onEdit: setEditing, onReview: setReviewing }
 
   return (
     <div className="sprint-list">

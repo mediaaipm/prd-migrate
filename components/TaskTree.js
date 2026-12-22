@@ -28,7 +28,7 @@ import { useSprintIndex } from '../lib/sprints'
 
 // Tree-wide actions for every row: open the full task card, the sprint index (which
 // open sprint holds each story), and the "Add to sprint" picker.
-const TreeCtx = createContext({ openTask: () => {}, sprintIdx: { byStory: {}, canManage: false }, openSprint: () => {} })
+const TreeCtx = createContext({ openTask: () => {}, sprintIdx: { byStory: {}, canManage: false, canPlan: false }, openSprint: () => {} })
 
 // Opens "Move to version…" for a story row; null when the tree has no versions to offer.
 const MoveVersionCtx = createContext(null)
@@ -574,8 +574,8 @@ function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignee
             label={`More actions for ${node.title}`}
             items={[
               { label: 'Open details', onClick: () => tree.openTask(node) },
-              // Stories only; sprint writes need project:update (server/api/projects/[slug]/sprint.js).
-              { label: storySprint ? 'Move to another sprint…' : 'Add to sprint…', onClick: () => tree.openSprint(node), hidden: !(tree.sprintIdx.canManage && !node.parentId && !node.archived) },
+              // Stories only; needs project:update or sprint:plan (server/api/projects/[slug]/sprint.js).
+              { label: storySprint ? 'Move to another sprint…' : 'Add to sprint…', onClick: () => tree.openSprint(node), hidden: !(tree.sprintIdx.canPlan && !node.parentId && !node.archived) },
               { label: 'Edit', onClick: () => { setEditing(v => !v); setAddingChild(false) }, hidden: !canEdit },
               { label: 'Add sub-task', onClick: () => { setAddingChild(true); setEditing(false); setExpanded(true) }, hidden: !canCreate },
               { label: copied ? 'Link copied' : 'Copy link', onClick: copyLink },

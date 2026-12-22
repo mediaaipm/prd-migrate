@@ -3,8 +3,8 @@ import { addStoriesToSprint, removeStoriesFromSprint } from '../lib/sprints'
 
 // Pick the open sprint a story is in: none, or any planned/active sprint. Choosing
 // another sprint moves it there (addStories takes it out of the old one); "Not in a
-// sprint" removes it. `index` is useSprintIndex(slug). Needs project:update — the
-// server refuses otherwise, and callers only render this when index.canManage.
+// sprint" removes it. `index` is useSprintIndex(slug). Needs project:update or sprint:plan — the
+// server refuses otherwise, and callers only render this when index.canPlan.
 export default function SprintSelect({ slug, storyId, index, className = 'form-input', onDone }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')

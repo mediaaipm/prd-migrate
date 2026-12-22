@@ -43,8 +43,8 @@ export default function ProjectBacklog({ currentUser }) {
   const savedColumns = useColumns(slug)
   const { epics } = useEpics(slug)
   const epicsById = useMemo(() => epicMap(epics), [epics])
-  // Planned/active sprints a story can be planned into. Admin-only (project:update).
-  const { sprints, canManage: canPlan } = useSprints(slug)
+  // Planned/active sprints a story can be planned into (project:update or sprint:plan).
+  const { sprints, canPlan } = useSprints(slug)
   const openSprints = sprints.filter(s => s.status !== 'completed')
 
   // Backlog stories, searched / filtered / sorted on the server (lib/task-search.js):

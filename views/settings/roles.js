@@ -278,7 +278,7 @@ export default function RolePolicyPage({ currentUser }) {
 
             <RoleCard
               title={`QA role — ${scopeName}`}
-              subtitle="A Dev's rights plus the QA board verdict: pass a story or send it back for rework."
+              subtitle="A Dev's rights plus the QA board verdict (pass a story or send it back for rework), adding stories and putting them into sprints."
               perms={teamPerms.qa}
               setPerms={next => setTeamPerms(t => ({ ...t, qa: typeof next === 'function' ? next(t.qa) : next }))}
             />

@@ -267,7 +267,7 @@ export default function Guide({ currentUser }) {
               </ol>
               <h3>Running a sprint</h3>
               <ul>
-                <li><em>Plan</em> — pick stories from the backlog into a sprint. Their sub-tasks come along automatically. Click a story's title (either list) to open its card right there — details, status, sub-tasks, acceptance criteria.</li>
+                <li><em>Plan</em> — pick stories from the backlog into a sprint. Their sub-tasks come along automatically. <strong>QA, team leads, design leads, managers and admins</strong> can add, move and remove stories — here, from a story's <em>Sprint</em> field on its card, from <em>Add to sprint…</em> in the list, or from the Backlog (the <em>Add stories to sprints</em> permission, changeable per project in Settings → Roles). Creating, editing, starting and completing sprints stays with leads, managers and admins. Click a story's title (either list) to open its card right there — details, status, sub-tasks, acceptance criteria.</li>
                 <li><em>Current sprint</em> — the sprint's goal, description, days left, progress, and its own board. Filter the board by <strong>Team</strong> and by <strong>person</strong> (or <em>Me</em>, or <em>Unassigned</em>): a story stays when it or any of its sub-tasks matches, and the column counts follow the filter. Sub-tasks are folded into a strip under each card (click it to open; one story open at a time, like the Tasks board). Click a card or sub-task to open its task card right there.</li>
                 <li><strong>Edit</strong> a sprint's name, goal, description, dates and capacity from <em>Current sprint</em>, <em>Plan</em> (beside the sprint picker) or <em>All sprints</em> — team leads, managers and admins.</li>
                 <li><em>Metrics</em> — burndown, velocity and what was carried over, for every sprint.</li>
@@ -353,7 +353,8 @@ export default function Guide({ currentUser }) {
                     <Row what="Mark a story Obsolete (not needed)" r="tlmas" />
                     <Row what="Pass a story or send it back for rework" r="qtlmas" />
                     <Row what="Add stories (default — configurable per project)" r="qtlmas" />
-                    <Row what="Plan sprints, manage epics" r="tlmas" />
+                    <Row what="Add, move or remove stories in a sprint (default — configurable per project)" r="qtlmas" />
+                    <Row what="Create, edit, start and complete sprints; manage epics" r="tlmas" />
                     <Row what="Move a story to Done by hand (QA: not a story assigned to them)" r="qtlmas" />
                     <Row what="Move stories into other gated statuses (Rework, Backlog, Blocked)" r="tlmas" />
                     <Row what="See your team's tasks and performance (My team, Teams)" r="tlmas" />

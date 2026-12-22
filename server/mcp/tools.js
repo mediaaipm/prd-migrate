@@ -156,7 +156,7 @@ const TOOLS = [
         categories: (Array.isArray(categories) ? categories : categories?.categories || []).map(c => ({ id: c.id, name: c.name })),
         yourRights: access ? {
           addStories: eff.has('story:create'), addSubtasks: eff.has('task:create'), editTasks: eff.has('task:update'),
-          planSprints: eff.has('project:update'), qaReview: eff.has('qa:review'),
+          planSprints: eff.has('project:update') || eff.has('sprint:plan'), manageSprints: eff.has('project:update'), qaReview: eff.has('qa:review'),
         } : null,
       }
     },
@@ -506,7 +506,7 @@ const TOOLS = [
   },
   {
     name: 'plan_sprint',
-    description: 'Add stories to a sprint or remove them (needs project:update). Sub-tasks ride along with their story. Adding a story that is in another open sprint moves it here.',
+    description: 'Add stories to a sprint or remove them (needs "Add stories to sprints" — QA and leads by default — or project:update). Sub-tasks ride along with their story. Adding a story that is in another open sprint moves it here.',
     inputSchema: { type: 'object', properties: { project: S.project, sprint_id: { type: 'string' }, action: { type: 'string', enum: ['add', 'remove'] }, stories: { type: 'array', items: { type: 'string' }, description: 'Story keys or ids.' } }, required: ['project', 'sprint_id', 'action', 'stories'] },
     run: async (a, ctx) => {
       const p = await ctx.project(a.project)

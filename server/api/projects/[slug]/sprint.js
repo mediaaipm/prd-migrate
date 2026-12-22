@@ -17,7 +17,13 @@ const { notifySprintEvents } = require('../../../../lib/sprint-notify')
 //   DELETE ?id=               planned: admin; completed: super admin; active: never
 //
 // Every write needs `project:update` — sprints shape the whole team's plan, the same
-// gate as epics.
+// gate as epics — except addStories / removeStories, which `sprint:plan` also allows
+// (QA by default): putting stories into a sprint, not shaping the sprint itself.
+
+async function canPlanStories(req, slug) {
+  const [a, b] = await Promise.all([hasPermission(req, 'project:update', slug), hasPermission(req, 'sprint:plan', slug)])
+  return a || b
+}
 
 function isSuper(user) {
   return user.role === 'superadmin' || (user.isAdmin === true && !user.role)
@@ -58,8 +64,8 @@ export default async function handler(req, res) {
     // ?slim=1 — sprint records only (id, name, status, dates, storyIds) for the task
     // card's Sprint picker and the list's Sprint column. No task expansion, no cadence.
     if (req.query.slim) {
-      const [sprints, canManage] = await Promise.all([listSprintsSlim(slug), hasPermission(req, 'project:update', slug)])
-      return res.status(200).json({ sprints, canManage })
+      const [sprints, canManage, canPlan] = await Promise.all([listSprintsSlim(slug), hasPermission(req, 'project:update', slug), canPlanStories(req, slug)])
+      return res.status(200).json({ sprints, canManage, canPlan })
     }
     // The task lists load alongside the cadence check; they are reloaded only if the
     // cadence actually moved something (carry-over rewrites stories).
@@ -82,10 +88,11 @@ export default async function handler(req, res) {
     }
     const reuse = !cadence.events.length
     const groups = reuse ? await groupsP : await listTasksByVersion(slug)
-    const [sprints, config, canManage] = await Promise.all([
+    const [sprints, config, canManage, canPlan] = await Promise.all([
       reuse && cadence.sprints ? resolveSprints(cadence.sprints, groups) : getSprints(slug, groups),
       reuse && cadence.config ? cadence.config : getSprintConfig(slug),
       hasPermission(req, 'project:update', slug),
+      canPlanStories(req, slug),
     ])
     const taskMap = buildTaskMap(groups, slug)
     return res.status(200).json({
@@ -94,11 +101,15 @@ export default async function handler(req, res) {
       velocity: velocityOf(sprints),
       today: todayISO(),
       canManage,
+      canPlan,
       canDeleteCompleted: isSuper(getAuditUser(req) || {}),
     })
   }
 
-  if (!await requirePermission('project:update', slug)(req, res)) return
+  const storyPlanning = req.method === 'PATCH' && id && ['addStories', 'removeStories'].includes(req.body?.action)
+  if (storyPlanning) {
+    if (!await canPlanStories(req, slug)) return res.status(403).json({ error: 'Permission denied: sprint:plan' })
+  } else if (!await requirePermission('project:update', slug)(req, res)) return
   const actor = getAuditUser(req)?.name || null
 
   try {

@@ -13,7 +13,7 @@ import { SprintFormModal } from './SprintModals'
 // whole subtree's. A story already in another open sprint is not offered; one carried
 // over keeps its ↻ count so slipping work is visible while planning.
 
-export default function SprintPlanner({ slug, sprints, velocity, canManage, initialSprintId, onCreateSprint, onChanged }) {
+export default function SprintPlanner({ slug, sprints, velocity, canManage, canPlan = canManage, initialSprintId, onCreateSprint, onChanged }) {
   const open = useMemo(() => sprints.filter(s => s.status !== 'completed'), [sprints])
   const [sprintId, setSprintId] = useState(initialSprintId || '')
   const [editing, setEditing] = useState(false)
@@ -143,7 +143,7 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, init
             const storyEpics = epicIdsOf(t).map(id => epicsById[id]).filter(Boolean)
             return (
               <label key={`${t.version || ''}:${t.id}`} className={`planner-row${picked.has(t.id) ? ' is-on' : ''}`}>
-                {canManage && <input type="checkbox" checked={picked.has(t.id)} onChange={() => toggle(t.id)} />}
+                {canPlan && <input type="checkbox" checked={picked.has(t.id)} onChange={() => toggle(t.id)} />}
                 <span className="task-number">{t.number}</span>
                 {titleLink(t)}
                 {Number(t.carryOver) > 0 && <span className={`carry-badge${t.carryOver > 1 ? ' carry-badge--hot' : ''}`} title={`Carried over ${t.carryOver}×`}>↻ {t.carryOver}</span>}
@@ -156,7 +156,7 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, init
           })}
           {avail.hasMore && <button type="button" className="btn-ghost planner-more" onClick={avail.loadMore} disabled={avail.loading}>{avail.loading ? 'Loading…' : `Load more (${avail.total - available.length} left)`}</button>}
         </div>
-        {canManage && (
+        {canPlan && (
           <div className="planner-foot">
             <span className="epic-muted">{picked.size} selected · {pickedPoints}p</span>
             <button className="btn-primary" onClick={add} disabled={busy || !picked.size || !sprint}>
@@ -209,7 +209,7 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, init
                 {storyEpics.map(e => <span key={e.id} className="epic-chip planner-epic-chip" style={{ '--status-color': e.color }} title={`Epic: ${e.name}`}>◆ {e.name}</span>)}
                 <span className="epic-task-status">{statusName(s.status)}</span>
                 <span className="planner-pts">{subtreePoints[s.id] || pointsOf(s)}p</span>
-                {canManage && <button className="task-action-btn" onClick={() => remove(s)} disabled={busy} title="Remove from sprint">✕</button>}
+                {canPlan && <button className="task-action-btn" onClick={() => remove(s)} disabled={busy} title="Remove from sprint">✕</button>}
               </div>
             )
           })}

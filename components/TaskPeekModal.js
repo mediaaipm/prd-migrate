@@ -25,7 +25,7 @@ import { useCurrentUser } from './AppShell'
 // Sprints → Plan and the Tasks list. Clicking a task never leaves the page; "Open in
 // project ↗" is the way to the board. The card shows every field of the task, and:
 //   - Edit (task:update in this project) swaps the facts for the full TaskForm;
-//   - Sprint (stories, project:update) adds / moves / removes it via the sprint API;
+//   - Sprint (stories, project:update or sprint:plan) adds / moves / removes it via the sprint API;
 //   - status, acceptance and checklist ticks, comments and Archive write through the task PUT;
 //   - `footer` adds page-specific buttons (the QA board's verdicts), `notice` an error
 //     from that page. This is the only task card in the app — the Tasks list and board,
@@ -224,7 +224,7 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
   const catId = task ? effectiveCategory(task, Object.fromEntries([...ancestors.map(a => [a.id, a]), [task.id, task]])) : null
   const cat = catId ? categoryMap(categories)[catId] : null
   const sprint = storyId ? sprintIdx.byStory[storyId] : null
-  const canSprint = !!task && !task.parentId && sprintIdx.canManage && !task.archived
+  const canSprint = !!task && !task.parentId && sprintIdx.canPlan && !task.archived
 
   return (
     <div className="kanban-modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose() }}>

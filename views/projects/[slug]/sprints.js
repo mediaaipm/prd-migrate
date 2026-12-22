@@ -41,7 +41,7 @@ export default function ProjectSprints({ currentUser }) {
   const [access, setAccess] = useState(null)
   const [creating, setCreating] = useState(false)
   const [showCadence, setShowCadence] = useState(false)
-  const { sprints, config, velocity, today, canManage, canDeleteCompleted, loading, error, forbidden, reload } = useSprints(slug)
+  const { sprints, config, velocity, today, canManage, canPlan, canDeleteCompleted, loading, error, forbidden, reload } = useSprints(slug)
 
   // The sprint board works from the sprint's own tasks (its stories and their
   // sub-tasks, from the sprint API) — no project-wide task list is downloaded.
@@ -110,6 +110,7 @@ export default function ProjectSprints({ currentUser }) {
             today={today}
             velocity={velocity}
             canManage={canManage}
+            canPlan={canPlan}
             currentUser={scopedUser}
             taskAcl={taskAcl}
             taskPrefix={taskPrefix}
@@ -124,6 +125,7 @@ export default function ProjectSprints({ currentUser }) {
             sprints={sprints}
             velocity={velocity}
             canManage={canManage}
+            canPlan={canPlan}
             initialSprintId={typeof sprintParam === 'string' ? sprintParam : ''}
             onCreateSprint={() => setCreating(true)}
             onChanged={reload}
@@ -135,6 +137,7 @@ export default function ProjectSprints({ currentUser }) {
             sprints={sprints}
             today={today}
             canManage={canManage}
+            canPlan={canPlan}
             canDeleteCompleted={canDeleteCompleted}
             onOpen={s => (s.status === 'active' ? go('current') : go('plan', { sprint: s.id }))}
             onPlan={s => go('plan', { sprint: s.id })}
