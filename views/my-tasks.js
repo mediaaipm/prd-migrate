@@ -533,6 +533,14 @@ export default function MyTasks({ currentUser }) {
         {data && !board && (view === 'mine' || hasTeam) && groups.length === 0 && (
           <div className="section-card epic-empty">
             {q || project || person ? <>No tasks match. <button type="button" className="btn-ghost btn-sm" onClick={() => { setQ(''); setProject(''); setPerson(''); setLead('') }}>Clear filters</button></> : tab === 'done' ? 'Nothing finished recently.' : view === 'team' ? `Your team: ${EMPTY[tab].charAt(0).toLowerCase()}${EMPTY[tab].slice(1)}` : EMPTY[tab]}
+            {/* Nothing here, but work elsewhere: one click to the tabs that have some. */}
+            {!(q || project || person) && counts && TABS.some(t => t.key !== tab && t.key !== 'open' && counts[t.key] > 0) && (
+              <div className="my-empty-jump">
+                {TABS.filter(t => t.key !== tab && t.key !== 'open' && counts[t.key] > 0).map(t => (
+                  <button key={t.key} type="button" className="btn-ghost btn-sm" onClick={() => go({ tab: t.key })}>{t.label} ({counts[t.key]})</button>
+                ))}
+              </div>
+            )}
           </div>
         )}
 

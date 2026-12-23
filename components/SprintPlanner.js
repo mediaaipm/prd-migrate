@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTaskSearch } from '../lib/use-task-search'
 import { useEpics, epicMap, epicIdsOf } from '../lib/epics'
 import { useColumns } from '../lib/kanban-columns'
@@ -57,7 +57,13 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, canP
   const { reload: reloadPlanned } = plannedRows
   const loadTasks = useCallback(() => { reloadAvail(); if (plannedIds) reloadPlanned() }, [reloadAvail, reloadPlanned, plannedIds])
   // Sprint membership changed (add / remove / another tab): what is unplanned changed too.
-  useEffect(() => { loadTasks() }, [sprints]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Not on first render: the searches above are already loading.
+  const seenSprints = useRef(sprints)
+  useEffect(() => {
+    if (seenSprints.current === sprints) return
+    seenSprints.current = sprints
+    loadTasks()
+  }, [sprints]) // eslint-disable-line react-hooks/exhaustive-deps
   // A story opens as a card in place (status, details, sub-tasks, acceptance) —
   // planning stays where it was. Edits there refresh both lists.
   const [peek, openTask] = useTaskPeek(useCallback(() => { loadTasks(); onChanged?.() }, [loadTasks, onChanged]))

@@ -338,6 +338,9 @@ html[data-theme="blackhole"] {
   --tint-red-bg:    rgba(255,84,112,.18);  --tint-red-fg:    #ff9fb1;  --tint-red-border: rgba(255,84,112,.45);
 }
 
+/* Browsers give form controls their own font (Arial); every control uses the app's. */
+button, input, select, textarea, optgroup { font-family: inherit; }
+
 /* min-height, not height: a body fixed at 100% boxes in the sticky top bar, which
    then scrolls away after one screen on any long page. */
 html { height: 100%; }
@@ -468,7 +471,6 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .nav-link.active { background: rgba(124,58,237,.3); color: #fff; }
 .nav-signout { background: none; border: none; cursor: pointer; font-family: inherit; }
 .nav-signout:hover { background: rgba(239,68,68,.2); color: #f87171; }
-.nav-user { font-size: 13px; color: var(--muted); padding: 4px 10px; border-radius: 6px; background: rgba(255,255,255,.06); pointer-events: none; }
 
 /* Hamburger button — hidden on desktop */
 .nav-hamburger {
@@ -585,7 +587,6 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   font-size: 12px;
 }
 .nav-user-name { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nav-caret { font-size: 10px; opacity: .7; }
 .nav-menu-head { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 10px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
 .nav-menu-head strong { font-size: 13px; color: var(--text); }
 .nav-menu-head span { font-size: 11px; color: var(--muted); }
@@ -603,7 +604,6 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   text-decoration: none;
 }
 .nav-menu-item:hover, .nav-menu-item.active { background: var(--hover); text-decoration: none; }
-.nav-menu-item--danger { color: var(--tint-red-fg); }
 
 /* Project bar: where you are + the project's sections. Replaces the row of link
    buttons every project page used to draw in its own header. */
@@ -662,14 +662,6 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .page { padding: 32px 24px; max-width: 1200px; margin: 0 auto; }
 .page--full { max-width: none; }
 
-/* Dashboard cards */
-.card-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 16px;
-  margin-top: 24px;
-}
-
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -679,18 +671,6 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   transition: box-shadow .15s, transform .15s;
 }
 .card:hover { box-shadow: 0 4px 12px rgba(0,0,0,.1); transform: translateY(-1px); }
-
-.card-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  background: rgba(124,58,237,.1);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 20px;
-  margin-bottom: 12px;
-}
 
 .card h3 { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
 .card p { font-size: 13px; color: var(--muted); margin-bottom: 14px; }
@@ -705,8 +685,6 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   flex: 1;
   min-width: 120px;
 }
-.stat-value { font-size: 28px; font-weight: 700; color: var(--accent); }
-.stat-label { font-size: 12px; color: var(--muted); margin-top: 2px; }
 
 /* Page header */
 .page-header { margin-bottom: 8px; }
@@ -762,16 +740,6 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
 .sidebar-item:hover { background: rgba(255,255,255,.07); }
 .sidebar-item.active { background: rgba(124,58,237,.35); color: #fff; }
 
-.sidebar-new-btn {
-  margin: 10px;
-  padding: 8px;
-  background: rgba(124,58,237,.2);
-  color: #c4b5fd;
-  font-size: 13px;
-  width: calc(100% - 20px);
-}
-.sidebar-new-btn:hover { background: rgba(124,58,237,.35); }
-
 /* Editor main */
 .editor-main {
   flex: 1;
@@ -790,18 +758,6 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
   background: var(--surface);
   flex-shrink: 0;
 }
-
-.editor-path {
-  flex: 1;
-  padding: 5px 10px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  font-family: 'Menlo', 'Consolas', monospace;
-  font-size: 12px;
-  background: var(--bg);
-  color: var(--text);
-}
-.editor-path:focus { outline: 2px solid var(--accent); border-color: transparent; }
 
 .editor-status {
   font-size: 12px;
@@ -923,19 +879,18 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
 .project-desc { font-size: 13px; color: var(--muted); line-height: 1.4; }
 .project-meta { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
 
-/* Card actions: one "Open" (→ task manager) and a ⋯ menu for rename/delete. */
+/* The card is the link; a ⋯ menu holds rename/delete. */
 .project-card { position: relative; }
 .project-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.project-card-footer { display: flex; justify-content: flex-end; margin-top: auto; padding-top: 6px; }
-.project-open-btn { font-size: 13px; padding: 6px 18px; text-decoration: none; }
-.project-open-btn:hover { text-decoration: none; }
-.project-open-btn[aria-disabled="true"] { opacity: .6; cursor: progress; }
+.project-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 6px; }
+.project-open-hint { font-size: 13px; font-weight: 500; color: var(--muted); transition: color .15s; }
+.project-card:hover .project-open-hint { color: var(--accent); }
 /* The whole card opens the project (it already lifted on hover as if it did): the
-   name link's ::after covers the card; the ⋯ menu and Open stay on top. */
+   name link's ::after covers the card; the ⋯ menu stays on top. */
 .project-name-link { color: var(--text); text-decoration: none; }
 .project-name-link:hover { text-decoration: none; }
 .project-name-link::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
-.project-card-header > button, .project-card-footer { position: relative; z-index: 1; }
+.project-card-header > button { position: relative; z-index: 1; }
 .project-card:has(.project-name-link:focus-visible) { box-shadow: 0 0 0 3px var(--ring); }
 .project-name-link:focus-visible { box-shadow: none; }
 .project-empty-cta { margin-top: 12px; }
@@ -1076,11 +1031,6 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
 .latest-tag { font-size: 10px; padding: 1px 6px; border-radius: 4px; background: rgba(22,163,74,.1); color: var(--success); font-weight: 600; }
 .version-date { font-size: 11px; color: var(--muted); white-space: nowrap; }
 
-.status-tag { font-size: 10px; padding: 2px 6px; border-radius: 4px; font-weight: 600; }
-.status-tag.pending { background: rgba(234,179,8,.15); color: #854d0e; }
-.status-tag.promoted { background: rgba(22,163,74,.12); color: var(--success); }
-.status-tag.rejected { background: rgba(220,38,38,.1); color: var(--danger); }
-
 /* Editor path label */
 .editor-path-label {
   font-family: 'Menlo', monospace;
@@ -1153,7 +1103,13 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
 .task-tree-toolbar .tt-sort { font-size: 12px; padding: 5px 8px; }
 .task-tree .tt-add-root { margin-top: 8px; }
 /* Undo only reverts drag moves, and rows can't be dragged on a touch screen. */
-@media (max-width: 640px) { .task-tree .tt-undo { display: none; } }
+@media (max-width: 640px) {
+  .task-tree .tt-undo { display: none; }
+  /* Search on its own row, then one row of controls. */
+  .task-tree-toolbar { gap: 8px; }
+  .task-tree-toolbar .tt-sort { width: auto; flex: 1 1 100px; min-width: 0; }
+  .tt-expand-label { display: none; }
+}
 .task-tree .tt-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 32px 16px; }
 .tt-empty-title { margin: 0; font-size: 14px; font-weight: 600; color: var(--text); }
 .tt-empty-hint { margin: 0 0 6px; font-size: 12.5px; color: var(--muted); }
@@ -1169,17 +1125,6 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
 }
 .tt-expand-group .btn-ghost { border: 0; border-radius: 0; }
 .tt-expand-group .btn-ghost + .btn-ghost { border-left: 1px solid var(--border); }
-
-.tt-date-filter {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 8px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--card, #fff);
-}
-.tt-date-filter-label { font-size: 11px; font-weight: 600; color: var(--muted); }
 .tt-date-filter-sep { color: var(--muted); font-size: 11px; }
 .tt-date-input {
   font-size: 12px;
@@ -1993,7 +1938,6 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
 .kanban-add-subtask-btn--nested { font-size: 10px; }
 .kanban-add-subtask-btn--card { font-size: 10px; margin: 2px 0 0 6px; opacity: .65; }
 .kanban-card-group:hover .kanban-add-subtask-btn--card { opacity: 1; }
-.kanban-inline-subtask-add { margin: 4px 0 2px 6px; }
 
 .kanban-add-subtask-block {
   display: flex;
@@ -2067,19 +2011,6 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
   gap: 10px;
 }
 .kanban-modal .kanban-sub-modal-body .task-form { padding: 0; }
-.kanban-sub-modal-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-top: 4px;
-}
-.kanban-sub-another {
-  display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none;
-  font-size: 12px; color: var(--muted);
-}
-.kanban-sub-another input { cursor: pointer; margin: 0; }
 
 .kanban-cards {
   display: flex;
@@ -2238,16 +2169,6 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
   pointer-events: none;
 }
 
-/* Child cards: same card UI as parents, marked as sub-tasks. */
-.kanban-child-cards {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 6px 0 0 12px;
-  padding-left: 10px;
-  border-left: 2px solid rgba(124,58,237,.35);
-}
-
 .kanban-card-group--child { animation: none; }
 
 .kanban-card--child {
@@ -2261,20 +2182,6 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
 .kanban-card--child .kanban-card-meta { gap: 3px; }
 .kanban-card--child .task-meta-chip { font-size: 10px; padding: 1px 5px; }
 .kanban-card--child .kanban-assignee-avatar { width: 18px; height: 18px; font-size: 9px; }
-
-.kanban-sub-badge {
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: .04em;
-  text-transform: uppercase;
-  color: var(--accent);
-  background: rgba(124,58,237,.12);
-  border: 1px solid rgba(124,58,237,.28);
-  border-radius: 4px;
-  padding: 1px 5px;
-  margin-right: 4px;
-  flex-shrink: 0;
-}
 
 .kanban-card-parent-crumb {
   display: flex;
@@ -2296,17 +2203,6 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
   white-space: nowrap;
 }
 
-/* Subtask rows nested under parent */
-.kanban-subtasks {
-  border-left: 2px solid var(--accent);
-  margin-left: 10px;
-  margin-top: -2px;
-  background: rgba(124,58,237,.03);
-  border-bottom-left-radius: 6px;
-  border-bottom-right-radius: 6px;
-  overflow: hidden;
-}
-
 .kanban-subtask-row {
   display: flex;
   align-items: center;
@@ -2321,59 +2217,6 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
 .kanban-subtask-row:hover { background: rgba(124,58,237,.07); }
 .kanban-subtask-row:active { cursor: grabbing; }
 
-.kanban-subtask-row--orphan {
-  border-top: none;
-  border-radius: 0 0 6px 6px;
-  background: rgba(124,58,237,.04);
-}
-
-.kanban-subtask-parent-label {
-  font-size: 10px;
-  color: var(--muted);
-  padding: 4px 10px 2px;
-  background: rgba(124,58,237,.06);
-  border: 1px solid rgba(124,58,237,.15);
-  border-bottom: none;
-  border-radius: 6px 6px 0 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.kanban-subtask-status-select {
-  font-size: 9px;
-  padding: 1px 4px;
-  border-radius: 4px;
-  border: 1px solid var(--status-color, #64748b);
-  background: color-mix(in srgb, var(--status-color, #64748b) 12%, transparent);
-  color: var(--status-color, #64748b);
-  cursor: pointer;
-  line-height: 1.5;
-  font-weight: 600;
-  white-space: nowrap;
-  flex-shrink: 0;
-  appearance: none;
-  -webkit-appearance: none;
-  padding-right: 14px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 8 8'%3E%3Cpath fill='%2364748b' d='M0 2l4 4 4-4z'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 3px center;
-  transition: border-color .12s, background .12s;
-}
-.kanban-subtask-status-select:hover, .kanban-subtask-status-select:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px rgba(124,58,237,.15);
-}
-
-
-.kanban-subtask-actions {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  flex-shrink: 0;
-}
-
 /* Sub-task progress chip on parent cards */
 .kanban-progress-chip {
   color: var(--muted);
@@ -2381,26 +2224,30 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
 }
 
 /* Kanban view toggle */
+/* Same segmented control as .my-view-switch and .sa-tabs: raised = selected. The
+   accent colour stays for the page's one primary button. */
 .kanban-view-toggle {
-  display: flex;
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
   border: 1px solid var(--border);
-  border-radius: 6px;
-  overflow: hidden;
+  border-radius: 9px;
+  background: var(--surface-2);
 }
 
 .kanban-view-btn {
   background: transparent;
   border: none;
-  border-radius: 0;
-  padding: 5px 14px;
-  font-size: 12px;
+  border-radius: 6px;
+  padding: 5px 12px;
+  font-size: 13px;
   color: var(--muted);
   cursor: pointer;
   font-weight: 500;
   transition: background .12s, color .12s;
 }
-.kanban-view-btn:hover { background: var(--bg); color: var(--text); }
-.kanban-view-btn.active { background: var(--accent); color: var(--on-accent); }
+.kanban-view-btn:hover { color: var(--text); }
+.kanban-view-btn.active { background: var(--card); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
 
 /* Kanban edit modal */
 .kanban-modal-overlay {
@@ -2435,11 +2282,6 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
   font-size: 14px;
 }
 
-.kanban-subtask-section {
-  border-top: 1px solid var(--border);
-  padding-top: 10px;
-}
-
 
 
 .kanban-subtask-row {
@@ -2462,40 +2304,6 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
 
 .kanban-subtask-row input[type='checkbox']:disabled {
   cursor: not-allowed;
-}
-
-
-
-
-
-
-
-
-
-
-/* Ancestor trail: one line, never wraps, oldest crumbs squeeze first. */
-
-
-
-
-
-
-
-/* Current task: the actual heading. */
-.kanban-modal-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  font-size: 15px;
-  font-weight: 600;
-}
-
-
-.kanban-modal-title-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .kanban-modal-close {
@@ -2529,16 +2337,6 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
    switching to the board and back does not throw away an unsaved edit. */
 
 /* The board fills the modal's middle: the grid scrolls, the modal shell does not. */
-
-/* The list view's detail modal is narrow by default; the board needs the room,
-   and the same column shell the kanban modal already uses. */
-.kanban-modal--board {
-  max-width: 1080px;
-  height: min(88vh, 940px);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
 
 /* Right rail fields */
 .task-modal-field-hint {
@@ -2674,6 +2472,11 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
   flex-shrink: 0;
 }
 .kanban-column-header:hover .kanban-col-drag-handle { opacity: 1; }
+/* Out of the flow: a hidden handle / ✕ must not push the title or the + out of line
+   with the cards below. */
+.kanban-column-header { position: relative; }
+.kanban-column-header .kanban-col-drag-handle { position: absolute; left: 1px; font-size: 11px; }
+.kanban-column-header .kanban-col-delete-btn { order: -1; }
 
 /* Column label (clickable to rename) */
 .kanban-col-label {
@@ -2799,7 +2602,6 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
   .nav-mobile-drawer { display: flex; }
   .nav-mobile-overlay { display: block; }
   .nav-mobile-drawer .nav-link { font-size: 14px; padding: 10px 14px; border-radius: 8px; }
-  .nav-mobile-drawer .nav-user { font-size: 13px; padding: 8px 14px; }
   .nav-desktop-only { display: none; }
   .nav-brand-name { display: none; }
   .nav-mobile-drawer .nav-menu-item { font-size: 14px; padding: 10px 14px; border-radius: 8px; color: var(--sidebar-text); }
@@ -2819,7 +2621,7 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
 
   /* Toolbar: search goes full-width on second row */
   .task-tree-toolbar { flex-wrap: wrap; }
-  .task-tree-toolbar .search-bar { max-width: none; order: 3; flex: 1 1 100%; margin-bottom: 0; }
+  .task-tree-toolbar .search-bar { max-width: none; order: -1; flex: 1 1 100%; margin-bottom: 0; }
   .task-count-label { order: 4; }
 
   /* Less indentation per depth level (20 → 12px) */
@@ -2892,17 +2694,6 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
 }
 .kanban-add-labels { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 
-/* Labels are mandatory on create. The hint sits next to the picker, not next to
-   the dead Add button — a disabled control with no reachable explanation is the
-   worst version of this rule. */
-.kanban-label-required {
-  margin-top: 5px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--warning);
-}
-.kanban-label-required::before { content: "⚠ "; }
-
 .task-form-labels { display: flex; flex-direction: column; gap: 5px; }
 .task-form-labels-title {
   font-size: 11px;
@@ -2912,7 +2703,6 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
   color: var(--muted);
 }
 .task-form-labels-chips { display: flex; flex-wrap: wrap; gap: 4px; }
-.task-form-labels .kanban-label-required { margin-top: 0; }
 
 /* Within-column drop indicators */
 /* Insertion indicator when dragging a card between others. The margin opens a
@@ -2938,11 +2728,6 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
 .kanban-quick-add-actions { display: flex; gap: 6px; margin-top: 6px; }
 .kanban-quick-add-actions .btn-primary,
 .kanban-quick-add-actions .btn-ghost { font-size: 12px; padding: 4px 12px; min-height: 28px; }
-
-/* Comments */
-.kanban-comments-section {
-  border-top: 1px solid var(--border); padding-top: 10px;
-}
 
 /* Label manager */
 .kanban-label-mgr-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
@@ -3124,15 +2909,13 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
   background: none;
 }
 
-/* Board axes picker. Mono and understated — it labels the board's shape, it is
+/* Board axes picker. Understated — it labels the board's shape, it is
    not a filter, so it must not compete with the filter chips beside it. */
 .swim-axes {
   display: flex;
   align-items: center;
   gap: 7px;
-  font-family: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
-  font-size: 11px;
-  letter-spacing: .04em;
+  font-size: 12px;
   color: var(--muted);
   white-space: nowrap;
   /* Wraps on a phone instead of pushing the last select off the screen. */
@@ -3150,9 +2933,6 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
   padding: 3px 7px;
   cursor: pointer;
 }
-/* A fixed axis is still shown as a select so the board's shape reads at a
-   glance — but it must not look clickable. */
-.swim-axis-select:disabled { cursor: default; opacity: 1; color: var(--muted); }
 
 .swim-lane { border-bottom: 2px solid var(--border); }
 .swim-lane:last-child { border-bottom: none; }
@@ -3807,7 +3587,6 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
 .cal-cell--empty { background: transparent; border: none; cursor: default; }
 .cal-cell--past { background: var(--bg); }
 .cal-cell--today { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.cal-cell--drag-over { background: rgba(99,102,241,.1); border-color: #6366f1; }
 .cal-cell-date {
   align-self: flex-start; min-width: 22px; height: 22px; padding: 0 5px; margin: -2px 0 3px -2px;
   display: inline-flex; align-items: center; justify-content: center;
@@ -4057,30 +3836,6 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
 }
 
 /* ─── Theme toggle (nav) ───────────────────────────────────────────────── */
-.nav-theme-toggle {
-  background: rgba(255,255,255,.06);
-  border: 1px solid rgba(255,255,255,.10);
-  border-radius: 6px;
-  color: var(--sidebar-text);
-  cursor: pointer;
-  font-size: 14px;
-  line-height: 1;
-  padding: 6px 9px;
-  transition: background .15s, border-color .15s;
-}
-.nav-theme-toggle:hover { background: rgba(255,255,255,.14); }
-/* The nav bar has room for the icon only; the name rides along in the title
-   attribute there and gets its own words in the drawer. */
-.nav-theme-label { display: none; }
-.nav-mobile-drawer .nav-theme-toggle {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  padding: 10px 14px;
-}
-.nav-mobile-drawer .nav-theme-label { display: inline; }
 
 /* ─── Sprint analytics + holidays ──────────────────────────────────────────
    Three related surfaces live here: the sprint analytics screen (.sa-*), the
@@ -4116,27 +3871,26 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
   align-items: center;
   gap: 4px;
   padding: 3px;
-  background: var(--bg-subtle);
+  background: var(--surface-2);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 9px;
 }
 .sa-tab {
   padding: 5px 12px;
-  border: 1px solid transparent;
-  border-radius: 7px;
+  border: 0;
+  border-radius: 6px;
   background: transparent;
   color: var(--muted);
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
   white-space: nowrap;
   transition: background .12s, color .12s, border-color .12s;
 }
 .sa-tab:hover:not(:disabled) { background: var(--hover); color: var(--text); }
 .sa-tab.active {
-  background: var(--surface);
-  border-color: var(--border);
-  color: var(--accent);
-  box-shadow: var(--shadow);
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgba(0,0,0,.08);
 }
 
 /* ── Cards + stats ─────────────────────────────────────────────────────── */
@@ -4145,6 +3899,8 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
   grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
   gap: 12px;
 }
+/* The overview's tiles: rows of four, never a stray pair on the last row. */
+@media (min-width: 900px) { .sa-grid--tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
 .sa-card {
   background: var(--surface);
@@ -5623,7 +5379,9 @@ a.backlog-group-name:hover { text-decoration: underline; }
 /* .form-input's width:100% would stretch the sprint picker across the row. */
 .backlog-row .backlog-epic-select { flex: 0 0 160px; width: 160px; }
 .backlog-row > .epic-muted { min-width: 72px; text-align: right; white-space: nowrap; }
-.epic-menu-trigger { text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.epic-menu-trigger { display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; text-align: left; white-space: nowrap; cursor: pointer; }
+.epic-menu-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.epic-menu-caret { width: 14px; height: 14px; flex-shrink: 0; color: var(--muted); }
 .epic-menu-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--status-color); flex-shrink: 0; }
 .epic-picker { margin-top: 8px; }
 .backlog-ready { font-size: 12px; padding: 4px 10px; white-space: nowrap; }
@@ -5856,8 +5614,8 @@ label.planner-row:hover { background: var(--hover); }
 .new-version-choice.is-on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .new-version-choice:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .new-version-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-/* A lone card in the two-column grid takes a sensible width instead of half a row. */
-.section-grid > .section-card:only-child { grid-column: 1 / -1; max-width: 760px; }
+/* A lone card fills the page's column, in line with the header above it. */
+.section-grid > .section-card:only-child { grid-column: 1 / -1; }
 
 /* Kanban: the "+ sub-task" hint only when the card is in play. Touch screens have
    no hover, so they keep it. */
@@ -5869,7 +5627,12 @@ label.planner-row:hover { background: var(--hover); }
 
 @media (max-width: 640px) {
   .page-head h1 { font-size: 19px; }
-  .page-head-actions { width: 100%; }
+  /* Title and actions share the first row; the subtitle runs full width under them.
+     Actions too wide for that wrap onto their own row. */
+  .page-head { align-items: center; gap: 8px 12px; margin-bottom: 14px; }
+  .page-head-text { display: contents; }
+  .page-head-text > h1 { flex: 1 1 auto; }
+  .page-head-text > :not(h1) { flex: 1 1 100%; order: 2; margin-top: 0; }
 }
 
 /* ─── Insights (views/projects/[slug]/dashboard.js) ─────────────────────── */
@@ -5913,11 +5676,8 @@ html[data-mode="dark"] {
 .ins-layout { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 14px; align-items: start; }
 .ins-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .ins-span-12 { grid-column: 1 / -1; }
-
-.ins-tone--green { color: var(--tint-green-fg); }
 .ins-tone--amber { color: var(--tint-amber-fg); }
 .ins-tone--red { color: var(--tint-red-fg); }
-.ins-tone--muted { color: var(--muted); }
 
 .ins-card { min-width: 0; }
 .ins-card-head { display: flex; align-items: center; gap: 8px; padding: 14px 18px 0; }
@@ -6288,7 +6048,9 @@ html[data-mode="dark"] {
 
 .guide-tip { display: flex; gap: 10px; margin-top: 14px; padding: 10px 14px; border-radius: var(--radius); background: var(--tint-violet-bg); color: var(--tint-violet-fg); font-size: 13px; line-height: 1.55; }
 .guide-tip strong { flex-shrink: 0; }
-.guide-table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+/* relative: the cells' screen-reader text is absolutely placed and would otherwise
+   escape this scroller and widen the whole page on a phone. */
+.guide-table-wrap { position: relative; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); }
 .guide-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .guide-table th, .guide-table td { padding: 9px 12px; border-bottom: 1px solid var(--border); text-align: left; }
 .guide-table th { color: var(--muted); font-weight: 500; background: var(--surface-2); }
@@ -6420,11 +6182,10 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .project-icon { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px;
   background: color-mix(in srgb, var(--accent) 12%, transparent); font-size: 12px; flex-shrink: 0; }
 .section-card-header { background: transparent; font-size: 14px; padding: 14px 16px; }
-.stat-value { color: var(--text); font-weight: 600; letter-spacing: -.02em; }
 .version-row:hover { background: var(--hover); }
 
 /* Badges — shadcn Badge: small, rounded-md, medium weight. */
-.badge, .meta-badge, .status-tag, .latest-tag {
+.badge, .meta-badge, .latest-tag {
   display: inline-flex; align-items: center; border-radius: 6px; font-weight: 500; font-size: 11px;
   padding: 2px 8px; border: 1px solid transparent; line-height: 1.4; white-space: nowrap;
 }
@@ -6535,8 +6296,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 
 /* Badges: dark ink on a colour wash → light ink on the same wash. */
 html[data-mode="dark"] .meta-badge.pending,
-html[data-mode="dark"] .badge.pending,
-html[data-mode="dark"] .status-tag.pending { background: rgba(234,179,8,.16); color: #fcd34d; }
+html[data-mode="dark"] .badge.pending { background: rgba(234,179,8,.16); color: #fcd34d; }
 html[data-mode="dark"] .project-status--on-hold { background: rgba(234,179,8,.16); color: #fcd34d; }
 html[data-mode="dark"] .project-status--archived { background: rgba(148,163,184,.16); color: #cbd5e1; }
 html[data-mode="dark"] .project-priority--high { background: rgba(248,113,113,.14); color: #fca5a5; }
@@ -6560,14 +6320,6 @@ html[data-mode="dark"] .task-row--focused { background: rgba(245,158,11,.14); }
 /* Kanban columns share --bg with the page, which is invisible once both are dark. */
 html[data-mode="dark"] .kanban-column { background: var(--surface-2); }
 html[data-mode="dark"] .kanban-col-delete-btn:hover { background: rgba(248,113,113,.14); color: #f87171; border-color: #f87171; }
-
-/* Column colour comes from the board data, mixed for a white card. Lift it toward
-   white so a mid-tone column name is still readable on the dark cell. */
-html[data-mode="dark"] .kanban-subtask-status-select {
-  color: color-mix(in srgb, var(--status-color, #64748b) 62%, #ffffff);
-  border-color: color-mix(in srgb, var(--status-color, #64748b) 62%, #ffffff);
-  background: color-mix(in srgb, var(--status-color, #64748b) 20%, transparent);
-}
 
 /* Skeleton shimmer: the sweep has to be lighter than the track, not white. */
 html[data-mode="dark"] .skeleton {
@@ -6607,23 +6359,20 @@ html[data-mode="dark"] .kanban-card:hover { box-shadow: 0 6px 16px rgba(0,0,0,.5
   font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
-  color: var(--status-color, var(--muted));
-  background: color-mix(in srgb, var(--status-color, #64748b) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--status-color, #64748b) 30%, transparent);
+  /* The dot carries the status colour; the words stay readable in every theme. */
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border);
 }
 .status-count-dot {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--status-color, var(--muted));
   flex-shrink: 0;
 }
 .status-count-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .status-count-num { font-weight: 800; font-variant-numeric: tabular-nums; }
-html[data-mode="dark"] .status-count-chip {
-  color: color-mix(in srgb, var(--status-color, #64748b) 62%, #ffffff);
-  background: color-mix(in srgb, var(--status-color, #64748b) 18%, transparent);
-}
 
 /* Initials avatars carry an inline hue mixed for a white row; inline styles win
    over any rule here, so the whole chip is lifted instead of recoloured. */
@@ -6646,7 +6395,6 @@ html[data-mode="dark"] .task-assignee-avatar { filter: brightness(1.55) saturate
   .task-form-story-part { flex-direction: column; align-items: stretch; gap: 2px; }
   .task-form-story-lead { flex-basis: auto; }
 }
-.admin-role-select { width: auto; min-width: 104px; font-size: 12px; padding: 4px 8px; height: 30px; }
 
 /* ─── QA board (views/projects/[slug]/qa.js) ─────────────────────────────── */
 .qa-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; margin-top: 14px; }
@@ -6699,7 +6447,6 @@ html[data-mode="dark"] .task-assignee-avatar { filter: brightness(1.55) saturate
 .task-kind { font-size: 10px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; padding: 1px 6px; border-radius: 4px; flex-shrink: 0; }
 .task-kind--story { background: var(--tint-blue-bg); color: var(--tint-blue-fg); }
 .task-kind--sub { background: var(--tint-slate-bg); color: var(--tint-slate-fg); }
-.kanban-modal-title-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .task-qa-banner { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 8px; font-size: 13px; border-left: 3px solid; }
 .task-qa-banner--rework { background: var(--tint-amber-bg); color: var(--tint-amber-fg); border-left-color: #ea580c; }
 .task-qa-banner > span:not(.task-qa-banner-meta) { color: var(--text); }
@@ -6758,6 +6505,11 @@ html[data-mode="dark"] .task-assignee-avatar { filter: brightness(1.55) saturate
 .task-row { position: relative; }
 .task-row:hover .task-drag-handle { opacity: .6; }
 .task-row .task-expand-btn { width: 20px; height: 20px; font-size: 12px; border-radius: 4px; color: var(--muted); flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+/* Disclosure arrow: points right when closed, down when open. An icon, not a text
+   glyph — ▸ is a different size in every font. */
+.chev { display: inline-block; vertical-align: -2px; width: 14px; height: 14px; flex-shrink: 0; transition: transform .12s ease; }
+.chev.is-open { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
 .task-row .task-expand-btn:hover { background: var(--surface-2); color: var(--text); }
 .tl-title-block { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
 .task-row .task-number { font-family: var(--font-geist-mono, ui-monospace, monospace); font-size: 11px; font-weight: 400; color: var(--muted); min-width: 0; flex-shrink: 0; }
@@ -6822,6 +6574,12 @@ html[data-mode="dark"] .task-assignee-avatar { filter: brightness(1.55) saturate
 @media (max-width: 1100px) {
   .task-tree { --tl-cols: 56px minmax(0, 1fr) 120px 96px 36px 72px 72px 32px; }
   .tl-cell-priority { display: none; }
+}
+/* Tablet: the fixed columns left the title ~70px. ID, sprint and the title's meta go
+   (all on the card), so the title is readable. */
+@media (max-width: 900px) {
+  .task-tree { --tl-cols: minmax(0, 1fr) 120px 36px 72px 72px 32px; }
+  .tl-cell-id, .tl-cell-sprint, .task-row .tl-meta { display: none; }
 }
 @media (max-width: 640px) {
   /* Row 2 on a phone: status · people · due (only when set) · ⋯ */
@@ -7068,6 +6826,7 @@ html[data-mode="dark"] .task-assignee-avatar { filter: brightness(1.55) saturate
 .my-progress-table tfoot td:first-child { background: var(--surface-2); }
 .my-progress-table tbody tr:hover td:first-child, .my-progress-table tbody tr:focus-visible td:first-child { background: linear-gradient(var(--hover), var(--hover)), var(--card); }
 .my-progress-table tbody tr.is-on td:first-child { background: linear-gradient(var(--hover), var(--hover)), var(--card); box-shadow: inset 3px 0 0 var(--accent); }
+.my-empty-jump { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .my-view-switch { display: inline-flex; padding: 3px; gap: 2px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-2); }
 .my-view-switch button {
   font: inherit; font-size: 13px; font-weight: 500; color: var(--muted); background: transparent;
@@ -7085,12 +6844,6 @@ html[data-mode="dark"] .task-assignee-avatar { filter: brightness(1.55) saturate
 .my-person-role { font-weight: 400; color: var(--muted); }
 .my-person-late { font-size: 12px; font-weight: 500; padding: 1px 8px; border-radius: 999px; background: var(--tint-red-bg); color: var(--tint-red-fg); }
 .my-person-empty { font-size: 13px; color: var(--muted); padding: 12px 14px; border: 1px dashed var(--border); border-radius: 10px; }
-.admin-lead { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin-top: 2px; }
-.admin-lead-select {
-  font: inherit; font-size: 12px; color: var(--text); background: transparent; max-width: 160px;
-  border: 1px solid transparent; border-radius: 6px; padding: 2px 4px; cursor: pointer;
-}
-.admin-lead-select:hover, .admin-lead-select:focus-visible { border-color: var(--border); background: var(--card); outline: none; }
 
 /* ─── Teams (views/teams.js) — reuses the Insights .ins-* blocks ────────────────── */
 .team-top { grid-template-columns: minmax(260px, 1.4fr) repeat(4, minmax(150px, 1fr)); }
@@ -7227,7 +6980,7 @@ html[data-mode="dark"] .task-assignee-avatar { filter: brightness(1.55) saturate
 }
 .admin-chip span { color: var(--muted); font-size: 11.5px; }
 .admin-chip:hover { background: var(--hover); }
-.admin-chip.is-on { background: var(--text); border-color: var(--text); color: var(--bg); }
+.admin-chip.is-on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .admin-chip.is-on span { color: inherit; opacity: .7; }
 .admin-chip--warn:not(.is-on) { border-color: var(--tint-amber-fg); color: var(--tint-amber-fg); }
 .admin-search {
@@ -7368,8 +7121,6 @@ button.qa-card-name { background: none; border: none; padding: 0; text-align: le
 .qa-modal-subs li.is-done .qa-modal-sub-title { color: var(--muted); text-decoration: line-through; }
 .qa-modal-sub-who { font-size: 12px; color: var(--muted); flex-shrink: 0; }
 .qa-modal-sub-status { flex-shrink: 0; font-size: 11px; font-weight: 500; padding: 1px 8px; border-radius: 999px; }
-.qa-sub-story { align-items: center; }
-.qa-sub-story-link { font-size: 12px; font-weight: 500; color: var(--text); display: inline-flex; gap: 6px; align-items: center; }
 .qa-modal-sub-status--todo { background: var(--tint-slate-bg); color: var(--tint-slate-fg); }
 .qa-modal-sub-status--doing { background: var(--tint-blue-bg); color: var(--tint-blue-fg); }
 .qa-modal-sub-status--done { background: var(--tint-green-bg); color: var(--tint-green-fg); }
@@ -7422,7 +7173,6 @@ button.qa-card-name { background: none; border: none; padding: 0; text-align: le
   .peek-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
 }
 .peek-facts .peek-status { width: 100%; min-width: 0; max-width: 200px; box-sizing: border-box; padding: 4px 8px; font-size: 13px; }
-.peek-cap { text-transform: capitalize; }
 .peek-sub-link { background: none; border: 0; padding: 0; text-align: left; cursor: pointer; font: inherit; }
 .peek-sub-link:hover { color: var(--accent); text-decoration: underline; }
 .qa-modal-foot > .qa-card-actions, .qa-modal-foot > .qa-card-rework { flex: 1; margin-top: 0; }
@@ -7437,6 +7187,7 @@ button.qa-card-name { background: none; border: none; padding: 0; text-align: le
 .person-link.my-person-avatar:hover, .person-link.sa-avatar:hover { text-decoration: none; box-shadow: 0 0 0 2px var(--accent); }
 .person-inline { font-weight: 600; color: var(--text); }
 .person-hero { display: flex; flex-direction: column; gap: 12px; }
+.person-role { font-size: 18px; font-weight: 600; color: var(--text); }
 .person-hero-top { display: flex; align-items: center; gap: 12px; }
 .person-avatar { width: 44px; height: 44px; font-size: 18px; flex-shrink: 0; }
 .person-reports { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -7534,8 +7285,10 @@ button.qa-card-name { background: none; border: none; padding: 0; text-align: le
 .sprint-select-error { font-size: 11.5px; color: var(--tint-red-fg); }
 
 /* List view: Sprint column + label chips (components/TaskTree.js) */
-.tl-sprint { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted); }
+.tl-sprint { display: inline-block; vertical-align: middle; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted); }
 .tl-sprint--active { color: var(--tint-blue-fg); font-weight: 600; }
+/* A sub-task's sprint is always its story's — kept, but quiet. */
+.tl-sprint--via { color: var(--muted); font-weight: 400; }
 .tl-label { display: inline-flex; align-items: center; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 7px; border-radius: 999px; font-size: 11px; line-height: 18px; background: color-mix(in srgb, var(--status-color) 15%, transparent); color: color-mix(in srgb, var(--status-color) 70%, var(--text)); border: 1px solid color-mix(in srgb, var(--status-color) 30%, transparent); }
 
 /* Settings → Roles: per-person extra rights in one project (components/ProjectGrants.js) */
@@ -7592,3 +7345,18 @@ button.qa-card-name { background: none; border: none; padding: 0; text-align: le
 /* Tasks page: old closed stories hidden by default (lib/task-closed-filter.js) */
 .task-closed-toggle { font-size: 12px; padding: 3px 10px; color: var(--muted); }
 .task-load-more { display: flex; align-items: center; gap: 12px; justify-content: center; padding: 14px 0 4px; font-size: 13px; }
+
+/* ─── Phone overrides shared by several pages ───────────────────────────────
+   Last in the file on purpose: they must beat each component's own base rule. */
+@media (max-width: 640px) {
+  /* Pill rows scroll sideways instead of stacking above the content. */
+  .epic-filters, .status-count-row, .admin-chips {
+    flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 3px; margin-inline: -3px;
+    min-width: 0; max-width: calc(100% + 6px);
+  }
+  .task-context-tools { min-width: 0; max-width: 100%; } /* or the chip row widens the page */
+  .epic-filters > *, .status-count-row > *, .admin-chips > * { flex-shrink: 0; white-space: nowrap; }
+  .epic-filters::-webkit-scrollbar, .status-count-row::-webkit-scrollbar, .admin-chips::-webkit-scrollbar { display: none; }
+  .sprint-summary-grid { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); }
+  .qa-card-actions { display: grid; grid-template-columns: 1fr 1fr; }
+}

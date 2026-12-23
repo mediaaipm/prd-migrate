@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react'
 import { useState, useEffect, useRef, useMemo, useDeferredValue, createContext, useContext } from 'react'
 import { isLeadUser, statusBlockedFor, subtaskDoneOpen } from '../lib/roles'
 import { needsPoints, POINTS_NEEDED } from '../lib/story-points'
@@ -462,7 +463,7 @@ function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignee
             aria-expanded={hasChildren ? expanded : undefined}
             tabIndex={hasChildren ? undefined : -1}
           >
-            {expanded ? '▾' : '▸'}
+            <ChevronRight className={`chev${expanded ? ' is-open' : ''}`} aria-hidden="true" />
           </button>
           <div className="tl-title-block">
               {showNumber && (
@@ -539,7 +540,7 @@ function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignee
 
         <div className="tl-cell tl-cell-sprint">
           {storySprint
-            ? <span className={`tl-sprint${storySprint.status === 'active' ? ' tl-sprint--active' : ''}`} title={`${storySprint.name}${storySprint.status === 'active' ? ' (active)' : ' (planned)'}${node.parentId ? ' — via its story' : ''}`}>{storySprint.name}</span>
+            ? <span className={`tl-sprint${node.parentId ? ' tl-sprint--via' : storySprint.status === 'active' ? ' tl-sprint--active' : ''}`} title={`${storySprint.name}${storySprint.status === 'active' ? ' (active)' : ' (planned)'}${node.parentId ? ' — via its story' : ''}`}>{storySprint.name}</span>
             : <span className="tl-empty">—</span>}
         </div>
 
@@ -1031,16 +1032,18 @@ export default function TaskTree({ tasks, apiBase, slug, onRefresh, currentUser,
               className="btn-ghost tt-toolbar-btn"
               onClick={() => broadcastExpand(true)}
               title="Expand all sub-tasks"
+              aria-label="Expand all sub-tasks"
             >
-              <span aria-hidden="true">⊞</span> Expand all
+              <span aria-hidden="true">⊞</span><span className="tt-expand-label"> Expand all</span>
             </button>
             <button
               type="button"
               className="btn-ghost tt-toolbar-btn"
               onClick={() => broadcastExpand(false)}
               title="Collapse all sub-tasks"
+              aria-label="Collapse all sub-tasks"
             >
-              <span aria-hidden="true">⊟</span> Collapse all
+              <span aria-hidden="true">⊟</span><span className="tt-expand-label"> Collapse all</span>
             </button>
           </div>
         )}

@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react'
 import { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
 import { apiFetch } from '../lib/api-fetch'
@@ -99,10 +100,6 @@ const SPRINT_STATUS = {
   completed: { label: 'Completed', group: 'Completed', chip: '' },
 }
 const SPRINT_STATUS_ORDER = ['active', 'planned', 'completed']
-
-function statusLabel(status) {
-  return SPRINT_STATUS[status]?.label || (status ? String(status) : 'Unknown')
-}
 
 // Buckets in lifecycle order, empty ones dropped. Anything with a status this build does
 // not know about still has to be reachable, so it lands in a trailing bucket rather than
@@ -652,7 +649,7 @@ function Overview({ focus, usesPoints, compact, columns = [] }) {
         <div className="sa-card-body">{healthSentence(focus)}</div>
       </div>
 
-      <div className="sa-grid">
+      <div className="sa-grid sa-grid--tiles">
         <Tile title="Completion" sub={`${int(focus?.pct)}%`} value={`${num(focus?.doneTasks)}/${num(focus?.totalTasks)}`} label="tasks done">
           <Bar pct={focus?.pct} />
           <span className="sa-stat-label">Ideal by now: {int(focus?.expectedPct)}%</span>
@@ -942,12 +939,6 @@ export default function SprintAnalytics({ slug, currentUser, sprintId, onSprintC
               </optgroup>
             ))}
           </select>
-          {focus?.status && (
-            <span className={`sa-chip ${SPRINT_STATUS[focus.status]?.chip || ''}`}>
-              <span className="sa-chip-dot" />{statusLabel(focus.status)}
-            </span>
-          )}
-          {focus && <span className="sa-chip sa-chip--info"><span className="sa-chip-dot" />{fmtRange(focus.startDate, focus.endDate)}</span>}
           {focus?.health && (
             <span className={`sa-chip ${HEALTH_CHIP[focus.health] || 'sa-chip--info'}`}>
               <span className="sa-chip-dot" />{HEALTH_LABEL[focus.health] || focus.health}
@@ -1022,7 +1013,7 @@ export default function SprintAnalytics({ slug, currentUser, sprintId, onSprintC
           </p>
 
           <button type="button" className="btn-ghost" onClick={() => setShowAllTime(v => !v)}>
-            {showAllTime ? '▾' : '▸'} All sprints ({arr(data.teamAllTime).length})
+            <ChevronRight className={`chev${showAllTime ? ' is-open' : ''}`} aria-hidden="true" /> All sprints ({arr(data.teamAllTime).length})
           </button>
           {showAllTime && (
             <div className="sa-card">

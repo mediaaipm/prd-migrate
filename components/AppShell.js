@@ -59,7 +59,7 @@ function LoginScreen({ onLogin }) {
     <main className="login-screen">
       <form className="login-card" onSubmit={handleSubmit} aria-labelledby="login-title">
         <div className="login-brand">
-          <img src="/bird.png" alt="" width={36} height={36} className="login-logo" />
+          <img src="/bird-sm.png" alt="" width={36} height={36} className="login-logo" />
           <div>
             <div className="login-brand-name">Sanatan Sansaar</div>
             <div className="login-brand-sub">Task Manager</div>

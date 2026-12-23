@@ -140,11 +140,9 @@ export default function Person({ currentUser }) {
                 <div className="person-hero-top">
                   <span className="my-person-avatar person-avatar" aria-hidden="true">{name.charAt(0).toUpperCase()}</span>
                   <div>
-                    <div className="team-hero-name">{name}</div>
-                    <div className="ins-stat-sub">
-                      {data.exists ? roleLabel(data.role) : 'Not a current account'}
-                      {data.lead && <> · reports to <PersonLink name={data.lead} className="person-inline" /></>}
-                    </div>
+                    {/* The name is the page title; the card says who they are here. */}
+                    <div className="person-role">{data.exists ? roleLabel(data.role) : 'Not a current account'}</div>
+                    {data.lead && <div className="ins-stat-sub">Reports to <PersonLink name={data.lead} className="person-inline" /></div>}
                   </div>
                 </div>
                 {data.reports.length > 0 && (

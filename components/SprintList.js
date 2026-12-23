@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { startSprint, deleteSprint, dateRange, daysLeft, sprintProgress, SPRINT_STATUS } from '../lib/sprints'
+import { startSprint, deleteSprint, dateRange, sprintTimeLeft, sprintProgress, SPRINT_STATUS } from '../lib/sprints'
 import { SprintFormModal, SprintReviewModal } from './SprintModals'
 import MoreMenu from './MoreMenu'
 
@@ -19,7 +19,7 @@ function Row({ slug, sprint, today, canManage, canPlan, canDeleteCompleted, hasA
   // A closed sprint reports its frozen result, not today's state of its stories.
   const done = completed && sum ? sum.completedStories : p.storiesDone
   const total = completed && sum ? (sum.committedStories || 0) + (sum.addedStories || 0) : p.stories
-  const left = sprint.status === 'active' ? daysLeft(sprint.endDate, today) : null
+  const time = sprint.status === 'active' ? sprintTimeLeft(sprint, today) : null
   const canDelete = canManage && sprint.status !== 'active' && (!completed || canDeleteCompleted)
 
   async function act(fn) {
@@ -49,7 +49,7 @@ function Row({ slug, sprint, today, canManage, canPlan, canDeleteCompleted, hasA
         </div>
         <div className="epic-muted sprint-row-dates">
           {dateRange(sprint)}
-          {left != null && <> · <span className={left <= 2 ? 'epic-late' : ''}>{left > 0 ? `${left} day${left === 1 ? '' : 's'} left` : 'ends today'}</span></>}
+          {time && <> · <span className={time.late ? 'epic-late' : ''}>{time.text}</span></>}
         </div>
         {sprint.goal && <div className="sprint-row-goal">🎯 {sprint.goal}</div>}
         {sprint.description && <div className="sprint-row-desc">{sprint.description}</div>}

@@ -12,7 +12,7 @@ import { scopeUserToProject } from '../../../lib/scoped-user'
 import { hasPerm, isNestingCapped } from '../../../lib/client-permissions'
 import { useEpics, epicMap, epicIdsOf, addStoryEpic, removeStoryEpic, updateStory, notifyEpicsChanged } from '../../../lib/epics'
 import EpicMenu from '../../../components/EpicMenu'
-import { useSprints, addStoriesToSprint } from '../../../lib/sprints'
+import { useSprintIndex, addStoriesToSprint } from '../../../lib/sprints'
 import { useTaskPeek, peekClick } from '../../../components/TaskPeekModal'
 
 // The backlog: every story (root task) still in the `backlog` status, across all
@@ -45,17 +45,19 @@ export default function ProjectBacklog({ currentUser }) {
   const { epics } = useEpics(slug)
   const epicsById = useMemo(() => epicMap(epics), [epics])
   // Planned/active sprints a story can be planned into (project:update or sprint:plan).
-  const { sprints, canPlan } = useSprints(slug)
+  const { sprints, canPlan } = useSprintIndex(slug)
   const openSprints = sprints.filter(s => s.status !== 'completed')
 
   // Backlog stories, searched / filtered / sorted on the server (lib/task-search.js):
-  // priority first, then oldest. `count` is the unfiltered backlog size for "x of y".
+  // priority first, then oldest. `count` is the unfiltered backlog size for "x of y",
+  // asked for only while a filter is on (otherwise `found.total` is that number).
   const found = useTaskSearch(slug, { kind: 'story', assignee: 'all', status: 'backlog', sort: 'priority', limit: 200, q: query.trim(), qmode: 'phrase', epic: epicFilter }, { debounceMs: 200 })
-  const count = useTaskSearch(slug, { kind: 'story', assignee: 'all', status: 'backlog', limit: 1 })
+  const filtered = !!(query.trim() || epicFilter)
+  const count = useTaskSearch(slug, { kind: 'story', assignee: 'all', status: 'backlog', limit: 1 }, { enabled: filtered })
   const tasks = found.items
   const { reload: reloadFound } = found
   const { reload: reloadCount } = count
-  const load = useCallback(async () => { reloadFound(); reloadCount() }, [reloadFound, reloadCount])
+  const load = useCallback(async () => { reloadFound(); if (filtered) reloadCount() }, [reloadFound, reloadCount, filtered])
   // A story opens as a card here (TaskPeekModal), not on the task page.
   const [peek, openTask] = useTaskPeek(load)
 
@@ -121,8 +123,7 @@ export default function ProjectBacklog({ currentUser }) {
     load()
   }
 
-  const total = count.total
-  const filtered = !!(query.trim() || epicFilter)
+  const total = filtered ? count.total : found.total
 
   return (
     <>

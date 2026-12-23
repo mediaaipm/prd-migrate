@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import SprintBoard from './SprintBoard'
 import { CompleteSprintModal, SprintFormModal, ExpandableText } from './SprintModals'
-import { startSprint, dateRange, daysLeft, sprintProgress, fmtDay, WEEKDAYS } from '../lib/sprints'
+import { startSprint, dateRange, daysLeft, sprintProgress, sprintTimeLeft, fmtDay, WEEKDAYS } from '../lib/sprints'
 import { useOptimistic } from '../lib/optimistic'
 
 // The sprint being worked: header with goal, time left and progress against capacity,
@@ -97,9 +97,8 @@ export default function SprintCurrent({ slug, sprints, config, today, velocity, 
 
   const p = sprintProgress({ ...active, tasks: boardTasks, stories: boardTasks.filter(t => (active.storyIds || []).includes(t.id)) })
   const donePct = p.stories ? Math.round((p.storiesDone / p.stories) * 100) : 0
-  const left = daysLeft(active.endDate, today)
+  const time = sprintTimeLeft(active, today)
   const limit = active.capacityPoints ?? velocity
-  const overdue = active.endDate && today && active.endDate < today
   // Completing by hand opens on the sprint's last day, unless the cadence allows early.
   const canCompleteNow = !active.endDate || !today || config?.earlyComplete || today >= active.endDate
 
@@ -111,7 +110,7 @@ export default function SprintCurrent({ slug, sprints, config, today, velocity, 
             <div className="sprint-hero-name">{active.name}</div>
             <div className="epic-muted">
               {dateRange(active)}
-              {left != null && <> · <span className={left <= 2 ? 'epic-late' : ''}>{overdue ? 'past its end date — closes at the next rollover' : left > 0 ? `${left} day${left === 1 ? '' : 's'} left` : 'ends today'}</span></>}
+              {time && <> · <span className={time.late ? 'epic-late' : ''}>{time.text}</span></>}
             </div>
           </div>
           <div className="sprint-hero-actions">

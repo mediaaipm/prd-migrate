@@ -291,7 +291,7 @@ export default function Nav({ projectName }) {
     <>
       <nav className="nav">
         <Link prefetch={false} href="/" className="nav-brand" aria-label="Projects home">
-          <Image src="/bird.png" alt="" width={28} height={28} className="nav-logo" unoptimized />
+          <Image src="/bird-sm.png" alt="" width={28} height={28} className="nav-logo" unoptimized />
           <span className="nav-brand-name"><span>Sanatan Sansaar</span> Task Manager</span>
         </Link>
         <div className="nav-links nav-links--desktop">{globalLinks}</div>

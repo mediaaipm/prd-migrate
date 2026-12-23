@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react'
+import { Check, ChevronDown } from 'lucide-react'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel } from './ui/dropdown-menu'
 
 // A story's epics as a compact dropdown for list rows (Backlog) — a story may be in
@@ -12,7 +12,8 @@ export default function EpicMenu({ epics, value, onToggle, disabled = false, cla
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <button type="button" className={`${className} epic-menu-trigger`} disabled={disabled} title={on.length ? `Epics: ${on.map(id => epics.find(e => e.id === id)?.name).join(', ')}` : 'Epics'}>
-          {label}
+          <span className="epic-menu-label">{label}</span>
+          <ChevronDown className="epic-menu-caret" aria-hidden="true" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-48 max-h-80 overflow-y-auto">

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import dynamic from 'next/dynamic'
 import { assigneesUrl } from '../lib/config-cache'
 import { useRouter } from '../lib/router-compat'
 import Nav from '../components/Nav'
@@ -8,15 +9,18 @@ import MoreMenu from '../components/MoreMenu'
 import { apiFetch } from '../lib/api-fetch'
 import { ALL_PERMISSIONS, PERMISSION_LABELS } from '../lib/permissions'
 import PermissionGrid, { ProjectPicker } from '../components/PermissionGrid'
-import GroupsTab from '../components/GroupsTab'
-import HolidaysTab from '../components/HolidaysTab'
-import TaskStorageTab from '../components/TaskStorageTab'
-import UserAccessEditor from '../components/UserAccessEditor'
 import SubmitButton from '../components/SubmitButton'
 import { hasPerm } from '../lib/client-permissions'
 import { ROLES, MEMBER_ROLES, roleLabel, isLeadRole, canLead } from '../lib/roles'
 import { enqueue, onSync } from '../lib/submit-queue'
 import { useOptimistic } from '../lib/optimistic'
+
+// Opened one at a time and rarely: each loads when its tab / panel is first opened.
+const tabLoading = () => <div className="empty-state-sm" role="status">Loading…</div>
+const GroupsTab = dynamic(() => import('../components/GroupsTab'), { loading: tabLoading })
+const HolidaysTab = dynamic(() => import('../components/HolidaysTab'), { loading: tabLoading })
+const TaskStorageTab = dynamic(() => import('../components/TaskStorageTab'), { loading: tabLoading })
+const UserAccessEditor = dynamic(() => import('../components/UserAccessEditor'), { loading: tabLoading })
 
 const ACTION_LABELS = {
   task_storage_convert: 'Converted task storage',

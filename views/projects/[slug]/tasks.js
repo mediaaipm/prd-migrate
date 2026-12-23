@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { accessUrl } from '../../../lib/config-cache'
 import { useRouter } from '../../../lib/router-compat'
@@ -574,7 +575,7 @@ export default function TasksPage({ currentUser }) {
                 onClick={() => setShowArchived(v => !v)}
                 aria-expanded={showArchived}
               >
-                <span aria-hidden="true">{showArchived ? '▾' : '▸'}</span> Archived ({archivedTasks.length})
+                <ChevronRight className={`chev${showArchived ? ' is-open' : ''}`} aria-hidden="true" /> Archived ({archivedTasks.length})
               </button>
             </div>
             {showArchived && (

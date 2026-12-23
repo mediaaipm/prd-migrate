@@ -2028,32 +2028,23 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
               <option value="">None</option>
             </select>
           </label>
-          <label className="swim-axis">
-            <span className="swim-axes-label">Sub-lanes</span>
-            <select
-              className="swim-axis-select"
-              value={subLane}
-              disabled={layout !== 'swimlanes'}
-              onChange={e => chooseSubLane(e.target.value)}
-              title={layout === 'swimlanes' ? 'Split each lane into category rails, or give it one row of statuses' : 'Pick Story lanes first'}
-              aria-label="Sub-lanes"
-            >
-              <option value="category">Category</option>
-              <option value="none">None</option>
-            </select>
-          </label>
-          <label className="swim-axis">
-            <span className="swim-axes-label">Columns</span>
-            <select
-              className="swim-axis-select"
-              defaultValue="status"
-              disabled
-              title="Columns are board statuses"
-              aria-label="Columns"
-            >
-              <option value="status">Status</option>
-            </select>
-          </label>
+          {/* Only with lanes on — it splits a lane. Columns are always statuses, so there
+              is no picker for them. */}
+          {layout === 'swimlanes' && (
+            <label className="swim-axis">
+              <span className="swim-axes-label">Sub-lanes</span>
+              <select
+                className="swim-axis-select"
+                value={subLane}
+                onChange={e => chooseSubLane(e.target.value)}
+                title="Split each lane into category rails, or give it one row of statuses"
+                aria-label="Sub-lanes"
+              >
+                <option value="category">Category</option>
+                <option value="none">None</option>
+              </select>
+            </label>
+          )}
         </div>
         {/* Two different "all"s, so they are labelled by what they act on: one
             hides the tasks under every story, the other decides whether the

@@ -315,9 +315,10 @@ export default function Home({ currentUser }) {
               <div key={p.slug} className={`project-card${p._pending ? ' is-pending' : ''}`}>
                 {p._pending && <span className="pending-dot" title="Saving…" />}
                 <div className="project-card-header">
-                  <span className="project-icon" aria-hidden="true">&#9670;</span>
+                  <span className="project-icon" aria-hidden="true">{(p.name || '?').trim().charAt(0).toUpperCase()}</span>
                   {/* The name is the card's link: its ::after stretches over the whole
-                      card, so a click anywhere opens the project (menu + Open sit above it). */}
+                      card, so a click anywhere opens the project (the menu sits above it). A
+                      project still being created has no link yet — its page would 404. */}
                   {p._pending
                     ? <span className="project-name">{p.name}</span>
                     : <Link prefetch={false} href={`/projects/${p.slug}/tasks`} className="project-name project-name-link" title={p.name}>{p.name}</Link>}
@@ -329,28 +330,17 @@ export default function Home({ currentUser }) {
                   )}
                 </div>
                 {p.description && <p className="project-desc">{p.description}</p>}
-                <div className="project-meta">
-                  <span className="meta-badge">v{p.latestVersion || '—'}</span>
-                  {p.status && p.status !== 'active' && (
-                    <span className={`meta-badge project-status-badge project-status--${p.status}`}>{p.status === 'on-hold' ? 'On Hold' : p.status.charAt(0).toUpperCase() + p.status.slice(1)}</span>
-                  )}
-                  {p.priority && p.priority !== 'medium' && (
-                    <span className={`meta-badge project-priority-badge project-priority--${p.priority}`}>{p.priority.charAt(0).toUpperCase() + p.priority.slice(1)}</span>
-                  )}
-                </div>
-                <div className="project-card-footer">
-                  {/* Opening a project whose POST has not landed would 404 — the task
-                      manager loads it by slug. Swallow the click until the create syncs. */}
-                  <Link prefetch={false}
-                    href={p._pending ? '#' : `/projects/${p.slug}/tasks`}
-                    onClick={e => { if (p._pending) e.preventDefault() }}
-                    aria-disabled={p._pending || undefined}
-                    aria-label={`Open ${p.name}`}
-                    tabIndex={p._pending ? -1 : undefined}
-                    className="btn-primary project-open-btn"
-                  >
-                    Open
-                  </Link>
+                <div className="project-card-foot">
+                  <div className="project-meta">
+                    <span className="meta-badge">v{p.latestVersion || '—'}</span>
+                    {p.status && p.status !== 'active' && (
+                      <span className={`meta-badge project-status-badge project-status--${p.status}`}>{p.status === 'on-hold' ? 'On Hold' : p.status.charAt(0).toUpperCase() + p.status.slice(1)}</span>
+                    )}
+                    {p.priority && p.priority !== 'medium' && (
+                      <span className={`meta-badge project-priority-badge project-priority--${p.priority}`}>{p.priority.charAt(0).toUpperCase() + p.priority.slice(1)}</span>
+                    )}
+                  </div>
+                  <span className="project-open-hint" aria-hidden="true">{p._pending ? 'Saving…' : 'Open →'}</span>
                 </div>
               </div>
             ))}
