@@ -305,7 +305,7 @@ const TOOLS = [
   },
   {
     name: 'set_status',
-    description: 'Move a task to a status. The app\'s rules apply: moving a story to in-review hands it to QA; Done/Rework on a story are usually QA verdicts (use qa_verdict); a story moved to done or obsolete closes its open sub-tasks.',
+    description: 'Move a task to a status. The app\'s rules apply: moving a story to in-review hands it to QA (refused while any of its sub-tasks is not Done or Obsolete); Done/Rework on a story are usually QA verdicts (use qa_verdict); a story moved to done or obsolete closes its open sub-tasks.',
     inputSchema: { type: 'object', properties: { project: S.project, task: S.task, status: S.status }, required: ['project', 'task', 'status'] },
     run: async ({ project, task, status }, ctx) => {
       const { p, t, version } = await ctx.resolve(project, task)

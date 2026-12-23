@@ -4,6 +4,7 @@ import { useTaskPeek } from './TaskPeekModal'
 import { commentCount, mentionedNames } from '../lib/task-comments'
 import { isLeadUser, statusBlockedFor, subtaskDoneOpen } from '../lib/roles'
 import { needsPoints, POINTS_NEEDED } from '../lib/story-points'
+import { reviewBlockers, subtasksOpenMessage } from '../lib/review-gate'
 import { enqueue, onSync } from '../lib/submit-queue'
 import { taskDraft, taskCreateBody } from '../lib/task-draft'
 import AssigneeInput from './AssigneeInput'
@@ -852,7 +853,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
   function dropOk(status) {
     const t = draggingId && taskById[draggingId]
     if (!t || t.status === status) return false
-    return canChangeStatus(t) && statusAllowedForUser(status, t) && !needsPoints(status, t)
+    return canChangeStatus(t) && statusAllowedForUser(status, t) && !needsPoints(status, t) && !reviewBlockers(status, t, boardTasks).length
   }
 
   async function updateStatus(taskId, newStatus) {
@@ -864,6 +865,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
       return
     }
     if (needsPoints(newStatus, task)) { alert(POINTS_NEEDED); return }
+    { const open = reviewBlockers(newStatus, task, boardTasks); if (open.length) { alert(subtasksOpenMessage(open)); return } }
     if (newStatus === 'done' && !confirmAcceptance(task)) return
     // The wait here is the card's leave animation, not the database.
     setAnimatingOut(prev => new Set([...prev, taskId]))
@@ -1206,6 +1208,10 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
       alert(POINTS_NEEDED)
       return
     }
+    if ('status' in patch) {
+      const open = reviewBlockers(patch.status, { ...dragged, parentId: 'parentId' in patch ? patch.parentId : dragged.parentId }, boardTasks)
+      if (open.length) { alert(subtasksOpenMessage(open)); return }
+    }
     // Assignees may move their own card between columns; changing its category or
     // its story is an edit, which is admin-only.
     if (!canEditAll && Object.keys(patch).some(k => k !== 'status')) {
@@ -1412,6 +1418,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
         onSetStatus={(t, next) => {
           if (!statusAllowedForUser(next, t)) { alert('You are not allowed to set this status.'); return }
           if (needsPoints(next, t)) { alert(POINTS_NEEDED); return }
+          { const open = reviewBlockers(next, t, boardTasks); if (open.length) { alert(subtasksOpenMessage(open)); return } }
           if (next === 'done' && !confirmAcceptance(t)) return
           enqueueUpdate(t.id, { status: next }, `Move “${t.title}”`)
         }}

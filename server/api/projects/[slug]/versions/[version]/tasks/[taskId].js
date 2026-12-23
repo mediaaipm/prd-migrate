@@ -1,6 +1,6 @@
 const { normRole, restrictedStatusesFor, isQaStatus, subtaskDoneOpen, storyObsoleteBarred, qaSelfDoneBarred } = require('../../../../../../../lib/roles');
 const { getSessionUser } = require('../../../../../../../lib/session');
-const { getTask, updateTask, deleteTask, reorderTask, moveTask, restorePositions, reorderBoard, listTasks } = require('../../../../../../../lib/task-store');
+const { getTask, updateTask, deleteTask, reorderTask, moveTask, restorePositions, reorderBoard, listTasks, loadTasks } = require('../../../../../../../lib/task-store');
 const { getTaskWithFamily } = require('../../../../../../../lib/task-family');
 const { logAudit, getAuditUser } = require('../../../../../../../lib/audit-log');
 const { recordTaskUpdate } = require('../../../../../../../lib/task-history-store');
@@ -20,6 +20,7 @@ const { requestedEpicIds } = require('../../../../../../../lib/epic-ids');
 const { epicLinkError } = require('../../../../../../../lib/epic-store');
 const { unknownAssigneeError } = require('../../../../../../../lib/assignee-check');
 const { needsPoints, hasPoints, POINTS_NEEDED, POINTS_KEEP } = require('../../../../../../../lib/story-points');
+const { reviewBlockers, subtasksOpenMessage } = require('../../../../../../../lib/review-gate');
 
 // Same shared surfaces as the root task route: a board opened on a version tab
 // writes here instead, and a tick box that works on one board and 403s on the
@@ -182,6 +183,11 @@ async function route(req, res) {
     // A story handed to QA: stamp who handed it over and when (the QA board sorts by it).
     const parentAfterSave = 'parentId' in updates ? updates.parentId : before.parentId;
     const enteringReview = 'status' in updates && updates.status === QA_STATUS && before.status !== QA_STATUS && !parentAfterSave;
+    // Not while anything under the story is still open — for everyone (lib/review-gate.js).
+    if (enteringReview) {
+      const blockers = reviewBlockers(QA_STATUS, { id: taskId, parentId: null }, await loadTasks(slug, version))
+      if (blockers.length) return res.status(400).json({ error: subtasksOpenMessage(blockers) });
+    }
     if (enteringReview) {
       updates.qa = { ...(before.qa || {}), state: 'review', devPass: null, submittedBy: getAuditUser(req)?.name || null, submittedAt: new Date().toISOString() };
     }

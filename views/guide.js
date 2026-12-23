@@ -278,7 +278,7 @@ export default function Guide({ currentUser }) {
             <Section s={sec('qa')} hidden={hidden}>
               <p>The <em>QA Review</em> tab in the project bar is where finished stories get checked before they count as done.</p>
               <ol className="guide-steps">
-                <li><strong>Hand it over.</strong> When a story is built, its dev moves it to the <em>QA Review</em> column. It appears on the QA board and the project's QA accounts get a notification.</li>
+                <li><strong>Hand it over.</strong> When a story is built, its dev moves it to the <em>QA Review</em> column. It appears on the QA board and the project's QA accounts get a notification. <strong>Every sub-task must be finished first</strong> — Done or Obsolete — for everyone, leads and admins included; the move is refused with a message naming the open sub-tasks. An imported story in QA Review with open sub-tasks comes in as In Progress.</li>
                 <li><strong>QA checks it</strong> against the user story and acceptance criteria shown on the card. <em>Open card</em> (or the story title) opens the story's task card right there — user story, description, sub-tasks, comments, QA history — with <em>Send back</em>, <em>Dev pass</em> and <em>Pass QA</em> at the bottom. Tick acceptance criteria off as you check them.</li>
                 <li><strong>Dev pass</strong> (optional) records that it passed on the development environment. The story moves from <em>Waiting for QA</em> to the <em>Dev passed</em> tab (next to <em>Passed</em>), still in QA Review with a <em>Passed on dev</em> chip, and the people on it are notified. Pass QA or Send back from there. Send back clears it — the next build needs a dev pass again.</li>
                 <li><strong>Pass QA</strong> moves it to <em>Done</em> (any open sub-tasks close with it). Unmet acceptance criteria ask for confirmation first.</li>
@@ -346,7 +346,7 @@ export default function Guide({ currentUser }) {
                   <tbody>
                     <Row what="See projects, tasks, sprints, insights, the QA board" r="dgqtlmas" />
                     <Row what="Change status of tasks assigned to you" r="dgqtlmas" />
-                    <Row what="Hand a story to QA (QA Review)" r="dqtlmas" />
+                    <Row what="Hand a story to QA (QA Review) — once all its sub-tasks are Done or Obsolete" r="dqtlmas" />
                     <Row what="Move your own work straight to Done (design work has no QA step)" r="gtlmas" />
                     <Row what="Add sub-tasks" r="dgqtlmas" />
                     <Row what="Mark your sub-tasks Done or Obsolete" r="dgqtlmas" />
@@ -387,6 +387,7 @@ export default function Guide({ currentUser }) {
             <Section s={sec('faq')} hidden={hidden}>
               <Faq q="Why can't I drag a sub-task?">Only stories move between columns. Set a sub-task's status from the pill on its row, or open it and change it there.</Faq>
               <Faq q="Why can't I set a task to Done?">A dev's story reaches Done by passing QA: move it to <em>QA Review</em> instead. QA can move a story to Done, unless they are assigned to it. Other gated statuses are set by leads and admins.</Faq>
+              <Faq q="Why can't I move my story to QA Review?">One of its sub-tasks is still Not started or In progress. Finish them (Done), or mark ones no longer needed Obsolete, then hand the story over.</Faq>
               <Faq q="My story came back in Rework.">QA sent it back — the reason is in its comments and on the QA board's <em>Sent back</em> tab. Fix it, then move it to <em>QA Review</em> again.</Faq>
               <Faq q={'Why don’t I see “Add Story”?'}>Stories are added by team leads, managers and admins. You can add sub-tasks under any story with <em>+ sub</em> / <em>+ sub-task</em>.</Faq>
               <Faq q="Why is the Complete sprint button missing?">It appears on the sprint's last day. Until then the sprint shows the date it can be completed on.</Faq>

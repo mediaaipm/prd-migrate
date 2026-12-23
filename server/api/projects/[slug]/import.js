@@ -6,6 +6,7 @@ import { getSessionUser } from '../../../../lib/session'
 import { isLeadUser } from '../../../../lib/roles'
 import { knownPeople, namesOf } from '../../../../lib/assignee-check'
 import { needsPoints, snapToFibonacci } from '../../../../lib/story-points'
+import { REVIEW_STATUS, openSubtasks } from '../../../../lib/review-gate'
 
 // Only people added in the task manager can be assigned (lib/assignee-check.js). An
 // import from elsewhere carries other names: those are dropped, the task still lands,
@@ -155,6 +156,11 @@ export default async function handler(req, res) {
   const idMap = {}
   const keep = await peopleFilter()
   const gate = pointsGate()
+  // A story goes to QA Review only once its sub-tasks are finished (lib/review-gate.js):
+  // one arriving in review with open sub-tasks lands in In Progress; the reply counts them.
+  const heldFromReview = new Set(tasksToImport
+    .filter(t => t && t.id && !t.parentId && t.status === REVIEW_STATUS && openSubtasks(t.id, tasksToImport).length)
+    .map(t => t.id))
 
   for (const { t, labelIds } of resolved) {
     const parentId = t.parentId ? (idMap[t.parentId] || null) : null
@@ -162,7 +168,7 @@ export default async function handler(req, res) {
     const newTask = await createTask(slug, version || null, {
       title: t.title || 'Untitled',
       description: t.description || '',
-      status: gate(t.status || 'todo', { parentId, points }),
+      status: gate(heldFromReview.has(t.id) ? 'in-progress' : (t.status || 'todo'), { parentId, points }),
       points,
       priority: t.priority || 'medium',
       assignees: keep(t.assignees || (t.assignee ? [t.assignee] : [])),
@@ -176,5 +182,5 @@ export default async function handler(req, res) {
     created.push(newTask)
   }
 
-  return res.status(200).json({ created: created.length, tasks: created, droppedAssignees: keep.dropped(), movedToTodo: gate.moved() })
+  return res.status(200).json({ created: created.length, tasks: created, droppedAssignees: keep.dropped(), movedToTodo: gate.moved(), heldFromReview: heldFromReview.size })
 }

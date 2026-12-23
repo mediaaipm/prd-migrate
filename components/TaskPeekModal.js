@@ -4,6 +4,7 @@ import { apiFetch } from '../lib/api-fetch'
 import { useColumns, labelForStatus } from '../lib/kanban-columns'
 import { statusBlockedFor } from '../lib/roles'
 import { needsPoints, POINTS_NEEDED } from '../lib/story-points'
+import { reviewBlockers, subtasksOpenMessage } from '../lib/review-gate'
 import { statusOptions, subtaskStatusDisplay } from '../lib/subtask-status'
 import { USER_STORY_PARTS } from '../lib/user-story'
 import { reworkNote } from '../lib/qa-note'
@@ -309,7 +310,7 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
                       className="form-input peek-status"
                       value={task.status}
                       disabled={saving}
-                      onChange={e => { const s = e.target.value; if (needsPoints(s, task)) setError(POINTS_NEEDED); else put({ status: s }) }}
+                      onChange={e => { const s = e.target.value; const open = reviewBlockers(s, task, kids); if (needsPoints(s, task)) setError(POINTS_NEEDED); else if (open.length) setError(subtasksOpenMessage(open)); else put({ status: s }) }}
                       aria-label="Status"
                     >
                       {!hasStatus && <option value={task.status}>{labelForStatus(task.status)}</option>}

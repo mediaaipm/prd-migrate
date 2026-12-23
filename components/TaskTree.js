@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useDeferredValue, createContext, useContext } from 'react'
 import { isLeadUser, statusBlockedFor, subtaskDoneOpen } from '../lib/roles'
 import { needsPoints, POINTS_NEEDED } from '../lib/story-points'
+import { reviewBlockers, subtasksOpenMessage } from '../lib/review-gate'
 import { apiFetch } from '../lib/api-fetch'
 import { enqueue } from '../lib/submit-queue'
 import { taskDraft, taskCreateBody } from '../lib/task-draft'
@@ -25,6 +26,9 @@ import { useTaskPeek } from './TaskPeekModal'
 import { commentCount, mentionedNames } from '../lib/task-comments'
 import SprintSelect from './SprintSelect'
 import { useSprintIndex } from '../lib/sprints'
+
+// Every task under a tree node (buildTree's children), for the QA Review gate.
+const descendantsOf = n => (n.children || []).flatMap(c => [c, ...descendantsOf(c)])
 
 // Tree-wide actions for every row: open the full task card, the sprint index (which
 // open sprint holds each story), and the "Add to sprint" picker.
@@ -259,6 +263,7 @@ function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignee
     if (!canChangeStatus || next === localStatus) return
     if (!statusAllowed(next)) { alert('You are not allowed to set this status.'); return }
     if (needsPoints(next, node)) { alert(POINTS_NEEDED); return }
+    { const open = reviewBlockers(next, node, descendantsOf(node)); if (open.length) { alert(subtasksOpenMessage(open)); return } }
     setLocalStatus(next)
     enqueueUpdate({ status: next }, `Set “${node.title}” to ${next}`)
   }
