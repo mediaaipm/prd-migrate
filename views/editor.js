@@ -21,33 +21,31 @@ export default function Page() {
           <aside className="editor-sidebar">
             <div className="sidebar-header">
               {slug ? (
-                <Link prefetch={false} href={`/projects/${slug}`} style={{ color: 'var(--sidebar-muted)', fontSize: 11 }}>
-                  ← {slug}
+                <Link prefetch={false} href={`/projects/${slug}`} className="editor-back">
+                  ← All versions
                 </Link>
               ) : 'PRD Editor'}
             </div>
             <div className="sidebar-list">
               {slug && !isProposal && version && (
-                <div className="sidebar-item active">v{version}</div>
+                <div className="sidebar-item active" aria-current="page">v{version}</div>
               )}
               {isProposal && id && (
-                <div className="sidebar-item active">Proposal · {id}</div>
+                <div className="sidebar-item active" aria-current="page">Proposal · {id}</div>
               )}
             </div>
           </aside>
 
           <div className="editor-main">
-            <div className="editor-toolbar">
-              <span className="editor-path-label">
-                {slug ? `${slug}${isProposal ? ` / proposal` : ` / v${version}`}` : ''}
-              </span>
-            </div>
-            {slug && (
+            {slug ? (
               <Editor
                 slug={slug}
                 version={isProposal ? null : version}
                 proposalId={isProposal ? id : null}
+                label={isProposal ? `${slug} / proposal` : `${slug} / v${version}`}
               />
+            ) : (
+              <div className="empty-state">No version picked. Open one from a project’s Project Version page.</div>
             )}
           </div>
         </div>

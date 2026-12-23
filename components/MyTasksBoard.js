@@ -5,6 +5,7 @@ import { DEFAULT_COLUMNS, labelForStatus } from '../lib/kanban-columns'
 import { statusBlockedFor } from '../lib/roles'
 import { needsPoints, POINTS_NEEDED } from '../lib/story-points'
 import { usePeekOpen, peekClick } from './TaskPeekModal'
+import PersonLink from './PersonLink'
 
 // My tasks as a board (`/my-tasks?layout=board`). Projects have their own columns, so
 // the board uses the four phases My tasks already splits by (phaseOf in views/my-tasks.js);
@@ -61,7 +62,9 @@ const Card = memo(function Card({ item, project, today, showPeople, dueOf, onDra
         {item.points != null && <span className="my-pts">{item.points} pt{item.points === 1 ? '' : 's'}</span>}
         {item.dueDate && <span className={`my-due${tone}`}>{new Date(due).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span>}
       </div>
-      {showPeople && item.assignees.length > 0 && <div className="my-card-people">{item.assignees.join(', ')}</div>}
+      {showPeople && item.assignees.length > 0 && (
+        <div className="my-card-people">{item.assignees.map((n, k) => <span key={n}>{k > 0 && ', '}<PersonLink name={n} /></span>)}</div>
+      )}
     </li>
   )
 })
@@ -137,7 +140,7 @@ export default function MyTasksBoard({ open, done, projects, today, currentUser,
                 {phase.label}<span className="my-group-count">{list.length}</span>
                 {phase.key === 'done' && <span className="my-board-note">last 30 days</span>}
               </h2>
-              {list.length === 0 ? <div className="my-board-empty">Nothing here.</div> : (
+              {list.length === 0 ? <div className="my-board-empty">{target ? 'Drop here' : phase.key === 'done' ? 'Nothing finished in the last 30 days.' : 'Nothing here.'}</div> : (
                 <ul className="my-board-list" onDragEnd={() => { setDrag(null); setOver('') }}>
                   {list.slice(0, limit).map(i => (
                     <Card key={keyOf(i)} item={i} project={projects.get(i.project)} today={today} showPeople={showPeople} dueOf={dueOf} onDragStart={setDrag} dragging={drag && keyOf(drag) === keyOf(i)} />

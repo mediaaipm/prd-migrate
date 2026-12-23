@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { startSprint, deleteSprint, dateRange, daysLeft, sprintProgress, SPRINT_STATUS } from '../lib/sprints'
 import { SprintFormModal, SprintReviewModal } from './SprintModals'
+import MoreMenu from './MoreMenu'
 
 // Every sprint of the project on one timeline: active first, then what is planned in
 // date order, then history newest-first.
@@ -26,11 +27,21 @@ function Row({ slug, sprint, today, canManage, canPlan, canDeleteCompleted, hasA
     try { await fn() } catch (e) { alert(e.message) }
     setBusy(false)
   }
+  const open = () => (completed ? onReview(sprint) : onOpen(sprint))
+  function remove() {
+    const warn = completed ? ' Its history leaves velocity and story-flow charts.' : ' Its stories go back to being unplanned.'
+    if (confirm(`Delete “${sprint.name}”?${warn} This cannot be undone.`)) act(() => deleteSprint(slug, sprint.id))
+  }
+  // One or two primary buttons per row; Edit / Delete sit in the ⋯ menu beside them.
+  // An active sprint has nothing else, so its Edit stays a button.
+  const editInMenu = canManage && sprint.status !== 'active'
+  const pct = total ? Math.round((done / total) * 100) : 0
 
   return (
     <div className={`sprint-row sprint-row--${sprint.status}`}>
-      <div className="sprint-row-main" onClick={() => (completed ? onReview(sprint) : onOpen(sprint))} role="button" tabIndex={0}
-        onKeyDown={e => { if (e.key === 'Enter') (completed ? onReview(sprint) : onOpen(sprint)) }}>
+      <div className="sprint-row-main" onClick={open} role="button" tabIndex={0}
+        aria-label={completed ? `Review ${sprint.name}` : sprint.status === 'active' ? `Open ${sprint.name} board` : `Plan ${sprint.name}`}
+        onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open() } }}>
         <div className="sprint-row-title">
           <strong>{sprint.name}</strong>
           <StatusChip status={sprint.status} />
@@ -41,10 +52,12 @@ function Row({ slug, sprint, today, canManage, canPlan, canDeleteCompleted, hasA
           {left != null && <> · <span className={left <= 2 ? 'epic-late' : ''}>{left > 0 ? `${left} day${left === 1 ? '' : 's'} left` : 'ends today'}</span></>}
         </div>
         {sprint.goal && <div className="sprint-row-goal">🎯 {sprint.goal}</div>}
-        {sprint.description && <div className="sprint-row-desc" title={sprint.description}>{sprint.description}</div>}
+        {sprint.description && <div className="sprint-row-desc">{sprint.description}</div>}
       </div>
       <div className="sprint-row-stats">
-        <div className="epic-progress"><div className="epic-progress-fill" style={{ width: `${total ? (done / total) * 100 : 0}%` }} /></div>
+        <div className="epic-progress" role="progressbar" aria-label={`${sprint.name}: stories complete`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+          <div className="epic-progress-fill" style={{ width: `${pct}%` }} />
+        </div>
         <span className="epic-muted">
           {done}/{total} stories
           {completed && sum?.carriedStories > 0 && <> · <span className="sf-carried">{sum.carriedStories} carried</span></>}
@@ -63,14 +76,14 @@ function Row({ slug, sprint, today, canManage, canPlan, canDeleteCompleted, hasA
           </>
         )}
         {completed && <button className="btn-ghost epic-btn-sm" onClick={() => onReview(sprint)}>Review</button>}
-        {canManage && <button className="btn-ghost epic-btn-sm" onClick={() => onEdit(sprint)}>Edit</button>}
-        {canDelete && (
-          <button className="task-action-btn danger" disabled={busy} title="Delete sprint"
-            onClick={() => {
-              const warn = completed ? ' Its history leaves velocity and story-flow charts.' : ' Its stories go back to being unplanned.'
-              if (confirm(`Delete “${sprint.name}”?${warn} This cannot be undone.`)) act(() => deleteSprint(slug, sprint.id))
-            }}>✕</button>
-        )}
+        {canManage && !editInMenu && <button className="btn-ghost epic-btn-sm" onClick={() => onEdit(sprint)}>Edit</button>}
+        <MoreMenu
+          label={`More actions for ${sprint.name}`}
+          items={[
+            { label: 'Edit sprint', onClick: () => onEdit(sprint), hidden: !editInMenu },
+            { label: 'Delete sprint…', onClick: remove, danger: true, hidden: !canDelete || busy },
+          ]}
+        />
       </div>
     </div>
   )
@@ -87,7 +100,11 @@ export default function SprintList({ slug, sprints, today, canManage, canPlan = 
 
   return (
     <div className="sprint-list">
-      {!sprints.length && <div className="section-card epic-empty">No sprints yet.</div>}
+      {!sprints.length && (
+        <div className="section-card epic-empty">
+          No sprints yet.{canManage ? ' Use + New Sprint to create the first one.' : ' They show here once one is created.'}
+        </div>
+      )}
       {[['Active', active], ['Planned', planned], ['Completed', completed]].map(([label, list]) => list.length > 0 && (
         <section key={label} className="section-card sprint-list-group">
           <div className="backlog-group-head">{label} <span className="epic-filter-count">{list.length}</span></div>

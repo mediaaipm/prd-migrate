@@ -52,6 +52,14 @@ function formatIsoDate(v) {
   return `${MONTH_ABBR[+mo - 1]} ${+d}, ${y}`
 }
 
+// Enter / Space on a role="button" element. Only when the element itself has focus:
+// a key pressed on a button *inside* a card (copy link, comments) must not also
+// open the card behind it.
+function activateKey(e, fn) {
+  if (e.target !== e.currentTarget) return
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn() }
+}
+
 function updateAtPath(tree, path, updater) {
   if (path.length === 0) return updater(tree)
   const [head, ...rest] = path
@@ -840,6 +848,13 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
     openEdit(task)
   }
 
+  // Only invite a drop the move would actually accept (role, points gate).
+  function dropOk(status) {
+    const t = draggingId && taskById[draggingId]
+    if (!t || t.status === status) return false
+    return canChangeStatus(t) && statusAllowedForUser(status, t) && !needsPoints(status, t)
+  }
+
   async function updateStatus(taskId, newStatus) {
     const task = boardTasks.find(t => t.id === taskId)
     if (!task || task.status === newStatus) return
@@ -1013,6 +1028,18 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
   // (all versions, archived too) before dropping the column — sub-tasks snap onto
   // their own statuses. The count here is this board's only; the server's is total.
   const [deletingCol, setDeletingCol] = useState(null)   // { status, label, count, to, busy, error }
+  // Esc closes the board's own small dialogs (task settings, delete column) like
+  // every other dialog in the app. Not while a column delete is in flight.
+  const deleteBusy = !!deletingCol?.busy
+  useEffect(() => {
+    if (!showAclMgr && !deletingCol) return
+    const onKey = e => {
+      if (e.key !== 'Escape') return
+      if (deletingCol) { if (!deleteBusy) setDeletingCol(null) } else setShowAclMgr(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [showAclMgr, !!deletingCol, deleteBusy]) // eslint-disable-line react-hooks/exhaustive-deps
   function deleteColumn(status) {
     if (!canEditColumns) return
     if (columns.length <= 1) {
@@ -1317,8 +1344,10 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
                 .map(t => renderTaskCard(t, col, { orphan: true, flat: true, swim }))}
               {!expanded && cell.length > SWIM_CELL_VISIBLE && (
                 <button
+                  type="button"
                   className="swim-more"
                   title={`${cell.length} tasks here — click to manage them`}
+                  aria-label={`Show all ${cell.length} tasks in ${col.label}`}
                   onClick={() => setCellPeek({
                     rootId,
                     railId: rail.id,
@@ -1339,7 +1368,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
                   onMouseDown={e => e.stopPropagation()}
                   onClick={() => openCellAdd(rootId, rail.id, col.status)}
                   title={`Add a task to ${rootId === LOOSE_LANE ? 'no story' : (taskById[rootId]?.title || 'this story')}${rail.id === null ? '' : ` › ${rail.name || 'Uncategorised'}`} › ${col.label}`}
-                  aria-label="Add task to this cell"
+                  aria-label={`Add a task to ${col.label}${rail.id === null ? '' : ` › ${rail.name || 'Uncategorised'}`}`}
                 >+</button>
               )}
             </div>
@@ -1508,9 +1537,11 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
                 <div className="swim-lane-bar">
                   <div className="swim-lane-bar-inner">
                     <button
+                      type="button"
                       className="swim-lane-caret"
                       onClick={() => toggleLane(root.id)}
                       aria-expanded={!collapsed}
+                      aria-label={`${collapsed ? 'Show' : 'Hide'} the tasks under “${root.title}”`}
                       title={collapsed ? 'Expand lane' : 'Collapse lane'}
                     >{collapsed ? '▶' : '▼'}</button>
                     {root.number && <span className="task-number">{root.number}</span>}
@@ -1519,12 +1550,14 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
                       role="button"
                       tabIndex={0}
                       onClick={() => openEdit(root)}
-                      onKeyDown={e => { if (e.key === 'Enter') openEdit(root) }}
+                      onKeyDown={e => activateKey(e, () => openEdit(root))}
                       title="Open story"
                     >{root.title}</span>
                     <span className="swim-lane-kind">Story</span>
+                    {/* Hue from data as --status-color; the wash and the ink are
+                        derived in CSS so a yellow or orange column stays readable. */}
                     {rootCol && (
-                      <span className="swim-lane-status" style={{ background: rootCol.color }}>{rootCol.label}</span>
+                      <span className="swim-lane-status" style={{ '--status-color': rootCol.color }}>{rootCol.label}</span>
                     )}
                     {(() => {
                       const { met, total } = acceptanceProgress(root)
@@ -1574,9 +1607,11 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
               <div className="swim-lane-bar swim-lane-bar--loose">
                 <div className="swim-lane-bar-inner">
                   <button
+                    type="button"
                     className="swim-lane-caret"
                     onClick={() => toggleLane(LOOSE_LANE)}
                     aria-expanded={!collapsedLanes.has(LOOSE_LANE)}
+                    aria-label={`${collapsedLanes.has(LOOSE_LANE) ? 'Show' : 'Hide'} the tasks with no story`}
                     title={collapsedLanes.has(LOOSE_LANE) ? 'Expand lane' : 'Collapse lane'}
                   >{collapsedLanes.has(LOOSE_LANE) ? '▶' : '▼'}</button>
                   <span className="swim-lane-title swim-lane-title--loose">No story</span>
@@ -1718,7 +1753,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
             tabIndex={0}
             title={hover}
             onClick={() => openEdit(task)}
-            onKeyDown={e => { if (e.key === 'Enter') openEdit(task) }}
+            onKeyDown={e => activateKey(e, () => openEdit(task))}
             onContextMenu={e => handleCardContextMenu(e, task)}
             onDragStart={e => onDragStart(e, task.id)}
             onDragOver={e => onCardDragOver(e, task)}
@@ -1739,6 +1774,8 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
                 <span
                   className="kanban-card-swim-dot"
                   style={{ background: PRIORITY_COLOR[task.priority] }}
+                  role="img"
+                  aria-label={`${PRIORITY_LABEL[task.priority]} priority`}
                 />
               )}
             </div>
@@ -1774,7 +1811,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
           role="button"
           tabIndex={0}
           onClick={() => openEdit(task)}
-          onKeyDown={e => { if (e.key === 'Enter') openEdit(task) }}
+          onKeyDown={e => activateKey(e, () => openEdit(task))}
           onContextMenu={e => handleCardContextMenu(e, task)}
           onDragStart={e => onDragStart(e, task.id)}
           onDragOver={isChild ? undefined : e => onCardDragOver(e, task)}
@@ -1788,7 +1825,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
               tabIndex={0}
               title={`Parent: ${parent.title}`}
               onClick={e => { e.stopPropagation(); openEdit(parent) }}
-              onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); openEdit(parent) } }}
+              onKeyDown={e => { e.stopPropagation(); activateKey(e, () => openEdit(parent)) }}
             >
               <span className="kanban-card-parent-crumb-arrow">↳</span>
               {parent.number && <span className="task-number" style={{ fontSize: 9 }}>{parent.number}</span>}
@@ -1802,20 +1839,26 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
                 no ID. A child card's "↳ parent" crumb already says it is a sub-task. */}
             {(task.seq != null || task.number) && <span className="task-id-badge" style={{ fontSize: 10 }}>{task.seq != null ? (taskPrefix ? `${taskPrefix}-${task.seq}` : `#${task.seq}`) : `#${task.number}`}</span>}
             <button
+              type="button"
               className="kanban-card-edit-btn"
               onClick={e => openUpdates(e, task)}
               title="Comments"
+              aria-label={`Comments on “${task.title}”`}
             >💬</button>
             <button
-              className="kanban-card-edit-btn"
+              type="button"
+              className={`kanban-card-edit-btn${copiedId === task.id ? ' is-done' : ''}`}
               onClick={e => copyCardLink(e, task)}
-              title="Copy link to this task"
+              title={copiedId === task.id ? 'Link copied' : 'Copy link to this task'}
+              aria-label={copiedId === task.id ? 'Link copied' : `Copy link to “${task.title}”`}
             >{copiedId === task.id ? '✓' : '🔗'}</button>
             {canEditAll && (
               <button
+                type="button"
                 className="kanban-card-edit-btn"
                 onClick={e => { e.stopPropagation(); openEdit(task) }}
                 title="Edit task"
+                aria-label={`Edit “${task.title}”`}
               >✎</button>
             )}
           </div>
@@ -1827,20 +1870,21 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
           )}
           <div className="kanban-card-meta">
             {/* Medium is the default — a chip on every card says nothing. */}
+            {/* Tint pairs from the theme, not the raw hue: a slate/red ink on a
+                dark card was the low-contrast half of every dark theme. */}
             {task.priority && task.priority !== 'medium' && (
               <span
-                className="task-meta-chip"
-                style={{
-                  color: PRIORITY_COLOR[task.priority],
-                  borderColor: `${PRIORITY_COLOR[task.priority]}44`,
-                  background: `${PRIORITY_COLOR[task.priority]}11`,
-                }}
+                className={`task-meta-chip kanban-prio kanban-prio--${task.priority}`}
+                title={`${PRIORITY_LABEL[task.priority]} priority`}
               >
                 {PRIORITY_LABEL[task.priority]}
               </span>
             )}
             {task.dueDate && (
-              <span className={`task-meta-chip${overdue ? ' task-due' : ''}`}>
+              <span
+                className={`task-meta-chip${overdue ? ' task-due' : ''}`}
+                title={`${overdue ? 'Overdue — was due' : 'Due'} ${formatDate(task.dueDate)}`}
+              >
                 {overdue ? '⚠ ' : ''}{formatDate(task.dueDate)}
               </span>
             )}
@@ -1855,8 +1899,9 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
                 role="button"
                 tabIndex={0}
                 title={`${commentCount(task)} comment(s) — click to open`}
+                aria-label={`${commentCount(task)} comment${commentCount(task) === 1 ? '' : 's'} — open`}
                 onClick={e => openUpdates(e, task)}
-                onKeyDown={e => { if (e.key === 'Enter') openUpdates(e, task) }}
+                onKeyDown={e => { e.stopPropagation(); activateKey(e, () => openEdit(task)) }}
               >💬 {commentCount(task)}</span>
             )}
             {(() => {
@@ -1946,11 +1991,13 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
           <input
             className="form-input search-input"
             placeholder="Search tasks or people…"
+            aria-label="Search tasks or people"
             value={kbSearch}
             onChange={e => setKbSearch(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Escape' && kbSearch) setKbSearch('') }}
           />
           {kbSearch && (
-            <button className="btn-ghost search-clear" onClick={() => setKbSearch('')} title="Clear">&#x2715;</button>
+            <button type="button" className="btn-ghost search-clear" onClick={() => setKbSearch('')} title="Clear" aria-label="Clear search">&#x2715;</button>
           )}
         </div>
         {/* The board's three axes. Only the first is a real choice today —
@@ -1959,36 +2006,47 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
             and so swapping a sub-lane for Assignee or Sprint later is a new
             option rather than new chrome. */}
         <div className="swim-axes" role="group" aria-label="Board axes">
-          <span className="swim-axes-label">Lanes</span>
-          <select
-            className="swim-axis-select"
-            value={layout === 'swimlanes' ? 'story' : ''}
-            onChange={e => chooseLayout(e.target.value === 'story' ? 'swimlanes' : 'columns')}
-            title="One lane per story, or no lanes at all"
-          >
-            <option value="story">Story</option>
-            <option value="">None</option>
-          </select>
-          <span className="swim-axes-label">Sub-lanes</span>
-          <select
-            className="swim-axis-select"
-            value={subLane}
-            disabled={layout !== 'swimlanes'}
-            onChange={e => chooseSubLane(e.target.value)}
-            title="Split each lane into category rails, or give it one row of statuses"
-          >
-            <option value="category">Category</option>
-            <option value="none">None</option>
-          </select>
-          <span className="swim-axes-label">Columns</span>
-          <select
-            className="swim-axis-select"
-            defaultValue="status"
-            disabled
-            title="Columns are board statuses"
-          >
-            <option value="status">Status</option>
-          </select>
+          {/* Each label wraps its select, so a pair stays together when the
+              toolbar wraps on a phone (and the label names the control). */}
+          <label className="swim-axis">
+            <span className="swim-axes-label">Lanes</span>
+            <select
+              className="swim-axis-select"
+              value={layout === 'swimlanes' ? 'story' : ''}
+              onChange={e => chooseLayout(e.target.value === 'story' ? 'swimlanes' : 'columns')}
+              title="One lane per story, or no lanes at all"
+              aria-label="Lanes"
+            >
+              <option value="story">Story</option>
+              <option value="">None</option>
+            </select>
+          </label>
+          <label className="swim-axis">
+            <span className="swim-axes-label">Sub-lanes</span>
+            <select
+              className="swim-axis-select"
+              value={subLane}
+              disabled={layout !== 'swimlanes'}
+              onChange={e => chooseSubLane(e.target.value)}
+              title={layout === 'swimlanes' ? 'Split each lane into category rails, or give it one row of statuses' : 'Pick Story lanes first'}
+              aria-label="Sub-lanes"
+            >
+              <option value="category">Category</option>
+              <option value="none">None</option>
+            </select>
+          </label>
+          <label className="swim-axis">
+            <span className="swim-axes-label">Columns</span>
+            <select
+              className="swim-axis-select"
+              defaultValue="status"
+              disabled
+              title="Columns are board statuses"
+              aria-label="Columns"
+            >
+              <option value="status">Status</option>
+            </select>
+          </label>
         </div>
         {/* Two different "all"s, so they are labelled by what they act on: one
             hides the tasks under every story, the other decides whether the
@@ -2201,7 +2259,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
       </FilterSidebar>
       {deletingCol && (
         <div className="kanban-modal-overlay" onClick={e => { if (e.target === e.currentTarget && !deletingCol.busy) setDeletingCol(null) }}>
-          <div className="kanban-modal" role="dialog" aria-label="Delete column">
+          <div className="kanban-modal" role="dialog" aria-modal="true" aria-label="Delete column">
             <div className="kanban-modal-header">
               <span>Delete “{deletingCol.label}”</span>
               <button className="kanban-modal-close" onClick={() => setDeletingCol(null)} disabled={deletingCol.busy} aria-label="Close">✕</button>
@@ -2323,33 +2381,46 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
                       />
                     ) : (
                       <span
-                        className="kanban-col-label"
+                        className={canEditColumns ? 'kanban-col-label' : undefined}
                         title={canEditColumns ? 'Click to rename' : undefined}
-                        onClick={e => { e.stopPropagation(); startRenameCol(col.status, col.label) }}
+                        onClick={e => { if (canEditColumns) { e.stopPropagation(); startRenameCol(col.status, col.label) } }}
                       >{col.label}</span>
                     )}
-                    <span className="kanban-column-count">
-                      {/* Stories only — sub-tasks are counted on their story's card. */}
-                      {colTasks.length}
-                      {hasKbFilters ? `/${boardTasks.filter(t => !t.parentId && t.status === col.status).length}` : ''}
-                    </span>
+                    {(() => {
+                      // Stories only — sub-tasks are counted on their story's card.
+                      const all = boardTasks.filter(t => !t.parentId && t.status === col.status).length
+                      const said = hasKbFilters
+                        ? `${colTasks.length} of ${all} stories shown`
+                        : `${colTasks.length} stor${colTasks.length === 1 ? 'y' : 'ies'}`
+                      return (
+                        <span className="kanban-column-count" title={said} aria-label={said}>
+                          {colTasks.length}
+                          {hasKbFilters ? `/${all}` : ''}
+                        </span>
+                      )
+                    })()}
                   </div>
                   {(canAddRootTask || canEditColumns) && (
                     <div className="kanban-col-header-actions" onClick={e => e.stopPropagation()}>
                       {canAddRootTask && (
                         <button
-                          className="kanban-add-btn"
+                          type="button"
+                          className={`kanban-add-btn${addingFor === col.status ? ' is-on' : ''}`}
                           onMouseDown={e => e.stopPropagation()}
                           onClick={() => addingFor === col.status ? setAddingFor(null) : startAdding(col.status)}
-                          title={`Add task to ${col.label}`}
-                        >+</button>
+                          title={addingFor === col.status ? 'Close the form' : `Add a story to ${col.label} (full form)`}
+                          aria-label={addingFor === col.status ? `Close the add form in ${col.label}` : `Add a story to ${col.label}`}
+                          aria-expanded={addingFor === col.status}
+                        >{addingFor === col.status ? '−' : '+'}</button>
                       )}
                       {canEditColumns && (
                         <button
+                          type="button"
                           className="kanban-col-delete-btn"
                           onMouseDown={e => e.stopPropagation()}
                           onClick={() => deleteColumn(col.status)}
                           title="Delete column"
+                          aria-label={`Delete column ${col.label}`}
                         >✕</button>
                       )}
                     </div>
@@ -2407,7 +2478,10 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
                   {colTasks.map(task => renderTaskCard(task, col))}
 
                   {colTasks.length === 0 && addingFor !== col.status && quickAddFor !== col.status && (
-                    <div className="kanban-empty">No tasks</div>
+                    // While a card is in the air the empty column says it will take it.
+                    <div className={`kanban-empty${isTaskDragOver ? ' kanban-empty--drop' : ''}`}>
+                      {isTaskDragOver && dropOk(col.status) ? `Drop to move to ${col.label}` : hasKbFilters ? 'No matching stories' : 'No stories'}
+                    </div>
                   )}
 
                   {/* Quick-add card composer */}
@@ -2415,7 +2489,8 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
                     <div className="kanban-quick-add">
                       <textarea
                         className="form-input"
-                        placeholder="Enter a title…"
+                        placeholder="Story title — Enter to add, Esc to close"
+                        aria-label={`New story title in ${col.label}`}
                         value={quickAddTitle}
                         autoFocus
                         rows={2}
@@ -2437,19 +2512,20 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
                                 type="button"
                                 className="kanban-label-chip kanban-label-chip--toggle"
                                 style={{ background: on ? l.color : 'transparent', color: on ? '#fff' : l.color, borderColor: l.color }}
+                                aria-pressed={on}
                                 onClick={() => toggleQuickLabel(l.id)}
                               >{on ? '✓ ' : ''}{l.name}</button>
                             )
                           })}
                         </div>
                       )}
-                      <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-                        <button className="btn-primary" style={{ fontSize: 12, padding: '4px 12px' }} onClick={() => quickAdd(col.status)} disabled={!quickAddTitle.trim()}>Add card</button>
-                        <button className="btn-ghost" style={{ fontSize: 12, padding: '4px 10px' }} onClick={() => { setQuickAddFor(null); setQuickAddTitle('') }}>✕</button>
+                      <div className="kanban-quick-add-actions">
+                        <button type="button" className="btn-primary" onClick={() => quickAdd(col.status)} disabled={!quickAddTitle.trim()}>Add story</button>
+                        <button type="button" className="btn-ghost" onClick={() => { setQuickAddFor(null); setQuickAddTitle('') }}>Cancel</button>
                       </div>
                     </div>
                   ) : canAddRootTask ? (
-                    <button className="kanban-quick-add-btn" onClick={() => { setQuickAddFor(col.status); setQuickAddTitle('') }}>+ Add a card</button>
+                    <button type="button" className="kanban-quick-add-btn" onClick={() => { setQuickAddFor(col.status); setQuickAddTitle('') }}>+ Add story</button>
                   ) : null}
                 </div>
               </div>
@@ -2518,10 +2594,10 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
       {/* Permissions (ACL) modal */}
       {showAclMgr && aclDraft && (
         <div className="kanban-modal-overlay" onClick={e => { if (e.target === e.currentTarget) setShowAclMgr(false) }}>
-          <div className="kanban-modal" style={{ maxWidth: 440 }}>
+          <div className="kanban-modal" style={{ maxWidth: 440 }} role="dialog" aria-modal="true" aria-label="Task settings">
             <div className="kanban-modal-header">
               <span>Task Settings</span>
-              <button className="kanban-modal-close" onClick={() => setShowAclMgr(false)}>✕</button>
+              <button type="button" className="kanban-modal-close" onClick={() => setShowAclMgr(false)} aria-label="Close">✕</button>
             </div>
             <div className="task-form">
               <div style={{ borderBottom: '1px solid var(--border)', paddingBottom: 12, marginBottom: 4 }}>
@@ -2598,10 +2674,10 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
             onClick={e => { if (e.target === e.currentTarget) closeSubAdd() }}
             onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); closeSubAdd() } }}
           >
-            <div className="kanban-modal">
+            <div className="kanban-modal" role="dialog" aria-modal="true" aria-label={subAddCell ? 'Add task' : 'Add sub-task'}>
               <div className="kanban-modal-header">
                 <span>{subAddCell ? 'Add Task' : 'Add Sub-task'}</span>
-                <button className="kanban-modal-close" onClick={closeSubAdd}>✕</button>
+                <button type="button" className="kanban-modal-close" onClick={closeSubAdd} aria-label="Close">✕</button>
               </div>
               <div className="kanban-sub-modal-body">
                 <div className="kanban-sub-parent">

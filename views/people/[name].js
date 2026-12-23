@@ -167,7 +167,7 @@ export default function Person({ currentUser }) {
                   <WeeklyBars values={s.weekly} label={`Tasks done per week by ${name}`} />
                 </Card>
                 <Card title={tab === 'open' ? 'Open tasks' : `Done in the last ${days} days`}>
-                  <div className="epic-filters person-tabs" role="tablist">
+                  <div className="epic-filters person-tabs" role="tablist" aria-label="Tasks">
                     <button role="tab" aria-selected={tab === 'open'} className={`epic-filter${tab === 'open' ? ' is-on' : ''}`} onClick={() => setTab('open')}>Open<span className="epic-filter-count">{data.openTotal}</span></button>
                     <button role="tab" aria-selected={tab === 'done'} className={`epic-filter${tab === 'done' ? ' is-on' : ''}`} onClick={() => setTab('done')}>Done<span className="epic-filter-count">{data.done.length}</span></button>
                   </div>
@@ -213,10 +213,11 @@ export default function Person({ currentUser }) {
                   <Card title="By project">
                     <div className="person-table-wrap">
                     <table className="team-table person-projects">
-                      <thead><tr><th>Project</th><th>Open</th><th>Overdue</th><th>Done ({days}d)</th><th>Points ({days}d)</th><th>On time</th><th>QA first pass</th><th>Sent back</th><th>Typical time</th></tr></thead>
+                      <thead><tr><th scope="col">Project</th><th>Open</th><th>Overdue</th><th>Done ({days}d)</th><th>Points ({days}d)</th><th>On time</th><th>QA first pass</th><th>Sent back</th><th>Typical time</th></tr></thead>
                       <tbody>
                         {data.byProject.map(p => (
-                          <tr key={p.slug} onClick={() => pickProject(p.slug)} tabIndex={0} onKeyDown={e => { if (e.key === 'Enter') pickProject(p.slug) }}>
+                          <tr key={p.slug} onClick={() => pickProject(p.slug)} tabIndex={0} title={project === p.slug ? undefined : `Show only ${p.name}`}
+                            onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickProject(p.slug) } }}>
                             <td><strong>{p.name}</strong></td>
                             <td>{p.open}</td>
                             <td className={p.overdue ? 'team-num--late' : ''}>{p.overdue}</td>

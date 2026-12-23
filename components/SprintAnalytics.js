@@ -212,8 +212,8 @@ function Burndown({ focus, usesPoints }) {
   if (!focus.startDate || !focus.endDate || rows.length === 0) {
     return (
       <div className="sa-chart-empty">
-        A burndown needs both a start and an end date. Open <strong>Manage</strong> on the sprint
-        and set the sprint window — the chart appears as soon as both dates are saved.
+        A burndown needs both a start and an end date. Use <strong>Edit</strong> on the sprint
+        to set its dates — the chart appears as soon as both are saved.
       </div>
     )
   }
@@ -496,12 +496,11 @@ function TeamTable({ rows, usesPoints, showSprints }) {
               <th
                 key={c.key}
                 className={c.numeric ? 'sa-table-num' : undefined}
-                onClick={() => toggle(c.key)}
-                title={`Sort by ${c.label}`}
                 aria-sort={sort.key === c.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
-                style={{ cursor: 'pointer', userSelect: 'none' }}
               >
-                {c.label}{sort.key === c.key ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}
+                <button type="button" className="sa-sort-btn" onClick={() => toggle(c.key)} title={`Sort by ${c.label}`}>
+                  {c.label}{sort.key === c.key ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}
+                </button>
               </th>
             ))}
           </tr>
@@ -707,14 +706,14 @@ function Overview({ focus, usesPoints, compact, columns = [] }) {
           </div>
           <div className="sa-card-body">
             {/* Same wrapping chip row the tasks page uses for these statuses. */}
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            <div className="sa-status-chips">
               {Object.entries(byStatus)
                 .sort((a, b) => num(b[1]) - num(a[1]))
                 .map(([status, count]) => (
                   <span key={status} className="status-count-chip" style={{ '--status-color': STATUS_COLOR[status] || colByStatus[status]?.color || '#64748b' }}>
                     <span className="status-count-dot" />
                     {colByStatus[status]?.label || status.replace(/-/g, ' ')}
-                    <span style={{ fontWeight: 800 }}>{num(count)}</span>
+                    <span className="sa-status-num">{num(count)}</span>
                   </span>
                 ))}
             </div>
@@ -899,8 +898,7 @@ export default function SprintAnalytics({ slug, currentUser, sprintId, onSprintC
     return (
       <div className="sprint-analytics">
         <div className="sa-empty">
-          <p>No sprints in this project yet. Create one on the Tasks page and its burndown, velocity and team breakdown appear here.</p>
-          <Link prefetch={false} href={`/projects/${slug}/tasks`} className="btn-ghost">Go to Tasks</Link>
+          <p>No sprints in this project yet. Create one with <strong>+ New Sprint</strong> and its burndown, velocity and team breakdown appear here.</p>
         </div>
       </div>
     )
@@ -911,7 +909,7 @@ export default function SprintAnalytics({ slug, currentUser, sprintId, onSprintC
       <div className="sprint-analytics">
         <div className="sa-toolbar">
           <span className="sa-card-title">{focus?.name || 'Sprint'}</span>
-          <Link prefetch={false} href={`/projects/${slug}/sprints${currentId ? `?sprint=${encodeURIComponent(currentId)}` : ''}`} className="btn-ghost">
+          <Link prefetch={false} href={`/projects/${slug}/sprints?tab=metrics${currentId ? `&sprint=${encodeURIComponent(currentId)}` : ''}`} className="btn-ghost">
             Full analytics →
           </Link>
         </div>
@@ -925,13 +923,12 @@ export default function SprintAnalytics({ slug, currentUser, sprintId, onSprintC
       <div className="sa-toolbar">
         {/* .sa-toolbar is space-between, so the picker and its chips travel as one
             group and the tab strip stays pinned to the other end. */}
-        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10, minWidth: 0 }}>
+        <div className="sa-picker">
           <select
-            className="form-input"
+            className="form-input sa-sprint-select"
             value={currentId}
             onChange={e => pickSprint(e.target.value)}
             aria-label="Choose a sprint"
-            style={{ width: 'auto', minWidth: 180 }}
           >
             {/* A ?sprint= id that no longer exists must not leave the select blank. */}
             {!sprints.some(s => s?.id === currentId) && <option value={currentId}>Select a sprint…</option>}
@@ -957,11 +954,13 @@ export default function SprintAnalytics({ slug, currentUser, sprintId, onSprintC
             </span>
           )}
         </div>
-        <div className="sa-tabs">
+        <div className="sa-tabs" role="tablist" aria-label="Sprint metrics">
           {TABS.map(t => (
             <button
               key={t.key}
               type="button"
+              role="tab"
+              aria-selected={tab === t.key}
               className={`sa-tab${tab === t.key ? ' active' : ''}`}
               onClick={() => setTab(t.key)}
             >

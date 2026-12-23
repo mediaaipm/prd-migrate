@@ -41,10 +41,10 @@ function GroupEditor({ group, projects, users, onSaved, onCancel }) {
   const shown = q ? users.filter(u => u.name.toLowerCase().includes(q) || (u.username || '').toLowerCase().includes(q)) : users
 
   return (
-    <div style={{ padding: '12px 16px 16px', background: 'var(--sidebar-bg)', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div style={{ padding: '12px 16px 16px', background: 'var(--surface-2)', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div className="form-row">
-        <input className="form-input" placeholder="Group name *" value={name} onChange={e => setName(e.target.value)} />
-        <input className="form-input" placeholder="Description" value={description} onChange={e => setDescription(e.target.value)} />
+        <input className="form-input" placeholder="Group name *" aria-label="Group name (required)" value={name} onChange={e => setName(e.target.value)} />
+        <input className="form-input" placeholder="Description" aria-label="Description" value={description} onChange={e => setDescription(e.target.value)} />
       </div>
 
       <PermissionGrid selected={perms} onToggle={toggle} />
@@ -78,13 +78,8 @@ function GroupEditor({ group, projects, users, onSaved, onCancel }) {
                 type="button"
                 onClick={() => setMembers(prev => active ? prev.filter(m => m !== u.name) : [...prev, u.name])}
                 title={u.role || 'user'}
-                style={{
-                  fontSize: 12, padding: '4px 10px', borderRadius: 5, cursor: 'pointer', border: '1px solid',
-                  borderColor: active ? 'var(--accent, #818cf8)' : 'var(--border)',
-                  background: active ? 'rgba(129,140,248,0.12)' : 'transparent',
-                  color: active ? 'var(--accent, #818cf8)' : 'var(--muted)',
-                  fontWeight: active ? 500 : 400,
-                }}
+                aria-pressed={active}
+                className={`perm-chip${active ? ' is-on' : ''}`}
               >
                 {active ? '✓ ' : ''}{u.name}
               </button>
@@ -99,7 +94,7 @@ function GroupEditor({ group, projects, users, onSaved, onCancel }) {
           {group.id ? 'Save group' : 'Create group'}
         </SubmitButton>
         <button className="btn-ghost" style={{ fontSize: 12, padding: '4px 10px' }} onClick={onCancel}>Cancel</button>
-        {msg && <span style={{ fontSize: 12, color: '#f87171' }}>{msg}</span>}
+        {msg && <span style={{ fontSize: 12, color: 'var(--tint-red-fg)' }} role="alert">{msg}</span>}
       </div>
     </div>
   )

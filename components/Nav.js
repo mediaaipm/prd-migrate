@@ -40,6 +40,21 @@ function rememberName(slug, name) {
 // NOTIF_FRESH_MS reuses it instead of costing an invocation) and which ids have already
 // chimed (so the chime plays once per new notification, not once per page).
 const NOTIF_FRESH_MS = 60000
+
+// "5 min ago" for the notification list; the exact time sits in the title.
+function timeAgo(iso) {
+  const t = new Date(iso).getTime()
+  if (!Number.isFinite(t)) return ''
+  const s = Math.max(0, Math.round((Date.now() - t) / 1000))
+  if (s < 60) return 'Just now'
+  const m = Math.round(s / 60)
+  if (m < 60) return `${m} min ago`
+  const h = Math.round(m / 60)
+  if (h < 24) return `${h} h ago`
+  const d = Math.round(h / 24)
+  if (d < 7) return d === 1 ? 'Yesterday' : `${d} days ago`
+  return new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' })
+}
 const notifState = { at: 0, list: null, seen: null }
 
 function projectTabs(slug, user) {
@@ -207,13 +222,13 @@ export default function Nav({ projectName }) {
   const globalLinks = (
     <>
       {canView(currentUser, 'project') && (
-        <Link prefetch={false} href="/" className={`nav-link${pathname === '/' || pathname.startsWith('/projects') ? ' active' : ''}`} onClick={() => setMenuOpen(false)}>Projects</Link>
+        <Link prefetch={false} href="/" className={`nav-link${pathname === '/' || pathname.startsWith('/projects') ? ' active' : ''}`} aria-current={pathname === '/' ? 'page' : undefined} onClick={() => setMenuOpen(false)}>Projects</Link>
       )}
       {currentUser && (
-        <Link prefetch={false} href="/my-tasks" className={`nav-link${pathname === '/my-tasks' ? ' active' : ''}`} onClick={() => setMenuOpen(false)}>My tasks</Link>
+        <Link prefetch={false} href="/my-tasks" className={`nav-link${pathname === '/my-tasks' ? ' active' : ''}`} aria-current={pathname === '/my-tasks' ? 'page' : undefined} onClick={() => setMenuOpen(false)}>My tasks</Link>
       )}
       {(['manager', 'teamlead', 'designlead', 'admin', 'superadmin'].includes(currentUser?.role) || currentUser?.isAdmin) && (
-        <Link prefetch={false} href="/teams" className={`nav-link${pathname === '/teams' ? ' active' : ''}`} onClick={() => setMenuOpen(false)}>Teams</Link>
+        <Link prefetch={false} href="/teams" className={`nav-link${pathname === '/teams' ? ' active' : ''}`} aria-current={pathname === '/teams' ? 'page' : undefined} onClick={() => setMenuOpen(false)}>Teams</Link>
       )}
     </>
   )
@@ -237,18 +252,40 @@ export default function Nav({ projectName }) {
   useEffect(() => {
     const row = tabsRef.current
     if (!row) return
+    // Fade whichever edge hides tabs, so a clipped row reads as scrollable.
+    const edges = () => {
+      const max = row.scrollWidth - row.clientWidth
+      row.classList.toggle('is-clipped-l', max > 1 && row.scrollLeft > 1)
+      row.classList.toggle('is-clipped-r', max > 1 && row.scrollLeft < max - 1)
+    }
     const centre = () => {
       const el = row.querySelector('.project-tab.active')
-      if (!el || row.scrollWidth <= row.clientWidth) return
-      const left = el.getBoundingClientRect().left - row.getBoundingClientRect().left + row.scrollLeft
-      row.scrollLeft = Math.max(0, left - (row.clientWidth - el.offsetWidth) / 2)
+      if (el && row.scrollWidth > row.clientWidth) {
+        const left = el.getBoundingClientRect().left - row.getBoundingClientRect().left + row.scrollLeft
+        row.scrollLeft = Math.max(0, left - (row.clientWidth - el.offsetWidth) / 2)
+      }
+      edges()
     }
     centre()
     // Tabs arrive with the signed-in user and fonts settle late; re-centre once then.
     const raf = requestAnimationFrame(centre)
     const t = setTimeout(centre, 300)
-    return () => { cancelAnimationFrame(raf); clearTimeout(t) }
+    row.addEventListener('scroll', edges, { passive: true })
+    window.addEventListener('resize', edges)
+    return () => {
+      cancelAnimationFrame(raf); clearTimeout(t)
+      row.removeEventListener('scroll', edges)
+      window.removeEventListener('resize', edges)
+    }
   }, [current, projectSlug, tabs.length])
+
+  // The phone drawer closes on Escape, like the dropdown menus do.
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKey = e => { if (e.key === 'Escape') setMenuOpen(false) }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [menuOpen])
 
   return (
     <>
@@ -312,12 +349,12 @@ export default function Nav({ projectName }) {
               </div>
               <div className="nav-notif-list">
                 {notifs.length === 0 ? (
-                  <div className="nav-notif-empty">No notifications</div>
+                  <div className="nav-notif-empty">You’re all caught up — nothing new.</div>
                 ) : (
                   notifs.map(n => (
                     <DropdownMenuItem key={n.id} className={`nav-notif-item${n.read ? '' : ' unread'} flex-col items-start gap-0.5 rounded-none px-3 py-2.5`} onSelect={() => openNotif(n)}>
                       <div className="nav-notif-text">{n.text}</div>
-                      <div className="nav-notif-time">{new Date(n.createdAt).toLocaleString()}</div>
+                      <time className="nav-notif-time" dateTime={n.createdAt} title={new Date(n.createdAt).toLocaleString()}>{timeAgo(n.createdAt)}</time>
                     </DropdownMenuItem>
                   ))
                 )}
@@ -338,7 +375,7 @@ export default function Nav({ projectName }) {
             <div className="nav-desktop-only">
             <DropdownMenu open={userMenuOpen} onOpenChange={setUserMenuOpen} modal={false}>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="nav-user-btn h-9 gap-2 pl-1 pr-2" title={currentUser.username}>
+                <Button variant="ghost" className="nav-user-btn h-9 gap-2 pl-1 pr-2" title={currentUser.username} aria-label={`Account menu — ${displayName}`}>
                   <span className="nav-avatar" aria-hidden="true">{displayName.charAt(0).toUpperCase()}</span>
                   <span className="nav-user-name">{displayName}</span>
                   <ChevronDown className="opacity-60" />
@@ -370,10 +407,12 @@ export default function Nav({ projectName }) {
           )}
 
           <button
+            type="button"
             className="nav-hamburger"
             onClick={() => setMenuOpen(v => !v)}
-            aria-label="Toggle menu"
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={menuOpen}
+            aria-controls="nav-mobile-drawer"
           >
             <span className={`nav-hamburger-icon${menuOpen ? ' open' : ''}`} />
           </button>
@@ -400,23 +439,27 @@ export default function Nav({ projectName }) {
       {menuOpen && (
         <div className="nav-mobile-overlay" onClick={() => setMenuOpen(false)} />
       )}
-      <div className={`nav-mobile-drawer${menuOpen ? ' open' : ''}`}>
+      <nav id="nav-mobile-drawer" className={`nav-mobile-drawer${menuOpen ? ' open' : ''}`} aria-label="Menu">
         {currentUser && (
           <div className="nav-menu-head nav-menu-head--drawer">
             <strong>{displayName}</strong>
             <span>{roleLabel}</span>
           </div>
         )}
+        {globalLinks}
         {currentUser && (
           <Link prefetch={false} href="/guide" className={`nav-link${pathname === '/guide' ? ' active' : ''}`} onClick={() => setMenuOpen(false)}>Guide</Link>
         )}
-        {globalLinks}
         {currentUser?.name && (
           <Link prefetch={false} href={profileHref(currentUser.name)} className={`nav-link${pathname === profileHref(currentUser.name) ? ' active' : ''}`} onClick={() => setMenuOpen(false)}>My performance</Link>
         )}
+        {/* Same gate as the account menu's entry — the drawer is the only menu on a phone. */}
+        {mcpAllowed(currentUser) && (
+          <Link prefetch={false} href="/settings/tokens" className={`nav-link${pathname === '/settings/tokens' ? ' active' : ''}`} onClick={() => setMenuOpen(false)}>API tokens (MCP)</Link>
+        )}
         {adminLinks}
-        <button onClick={handleSignOut} className="nav-link nav-signout">Sign out</button>
-      </div>
+        <button type="button" onClick={handleSignOut} className="nav-link nav-signout">Sign out</button>
+      </nav>
     </>
   )
 }

@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { useTaskPeek, peekClick, taskPageHref } from './TaskPeekModal'
 import { reworkNote } from '../lib/qa-note'
 import { addStoriesToSprint, removeStoriesFromSprint, dateRange, pointsOf, SPRINT_STATUS } from '../lib/sprints'
-import { SprintFormModal } from './SprintModals'
+import { SprintFormModal, ExpandableText } from './SprintModals'
 
 // Sprint planning: unplanned stories on the left, the chosen sprint on the right.
 // Membership is by story — a story's sub-tasks come with it, and its points are the
@@ -91,6 +91,15 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, canP
   function toggle(id) {
     setPicked(p => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n })
   }
+  // "Select all" covers the stories on screen (the current search / filter).
+  const allShownPicked = available.length > 0 && available.every(t => picked.has(t.id))
+  function toggleAllShown() {
+    setPicked(p => {
+      const n = new Set(p)
+      for (const t of available) allShownPicked ? n.delete(t.id) : n.add(t.id)
+      return n
+    })
+  }
 
   async function add() {
     if (!sprint || !picked.size) return
@@ -122,12 +131,17 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, canP
     <div className="planner">
       <div className="planner-col section-card">
         <div className="planner-head">
-          <strong>Unplanned stories</strong>
-          <span className="epic-muted">{avail.total}</span>
+          <strong>Unplanned stories <span className="epic-filter-count">{avail.total}</span></strong>
+          {canPlan && available.length > 1 && (
+            <label className="planner-toggle">
+              <input type="checkbox" checked={allShownPicked} onChange={toggleAllShown} /> Select all shown
+            </label>
+          )}
         </div>
+        {!canPlan && <div className="planner-readonly">View only — you can't add stories to sprints in this project.</div>}
         <div className="planner-filters">
-          <input className="form-input" placeholder="Search…" value={query} onChange={e => setQuery(e.target.value)} />
-          <select className="form-input" value={epicFilter} onChange={e => setEpicFilter(e.target.value)}>
+          <input className="form-input" type="search" placeholder="Search by title or ID…" aria-label="Search unplanned stories" value={query} onChange={e => setQuery(e.target.value)} />
+          <select className="form-input" value={epicFilter} onChange={e => setEpicFilter(e.target.value)} aria-label="Filter by epic">
             <option value="">All epics</option>
             {epics.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
             <option value="__none">No epic</option>
@@ -137,20 +151,26 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, canP
           </label>
         </div>
         <div className="planner-list">
-          {tasks === null && <div className="epic-muted">Loading stories…</div>}
-          {tasks && available.length === 0 && <div className="epic-muted">{query || epicFilter || onlyBacklog ? 'No story matches.' : 'Nothing left to plan.'}</div>}
+          {tasks === null && <div className="epic-muted planner-empty">Loading stories…</div>}
+          {tasks && available.length === 0 && (
+            <div className="epic-muted planner-empty">
+              {query || epicFilter || onlyBacklog
+                ? <>No story matches. <button type="button" className="planner-link-btn" onClick={() => { setQuery(''); setEpicFilter(''); setOnlyBacklog(false) }}>Clear filters</button></>
+                : 'Nothing left to plan — every open story is already in a sprint.'}
+            </div>
+          )}
           {available.map(t => {
             const storyEpics = epicIdsOf(t).map(id => epicsById[id]).filter(Boolean)
             return (
               <label key={`${t.version || ''}:${t.id}`} className={`planner-row${picked.has(t.id) ? ' is-on' : ''}`}>
-                {canPlan && <input type="checkbox" checked={picked.has(t.id)} onChange={() => toggle(t.id)} />}
+                {canPlan && <input type="checkbox" checked={picked.has(t.id)} onChange={() => toggle(t.id)} aria-label={`Select ${t.title}`} />}
                 <span className="task-number">{t.number}</span>
                 {titleLink(t)}
                 {Number(t.carryOver) > 0 && <span className={`carry-badge${t.carryOver > 1 ? ' carry-badge--hot' : ''}`} title={`Carried over ${t.carryOver}×`}>↻ {t.carryOver}</span>}
                 {reworkNote(t, () => null) && <span className="planner-qa" title={`Sent back from QA: ${t.qa.note}`}>↩ QA: {t.qa.note}</span>}
                 {storyEpics.map(e => <span key={e.id} className="epic-chip planner-epic-chip" style={{ '--status-color': e.color }} title={`Epic: ${e.name}`}>◆ {e.name}</span>)}
                 <span className="epic-task-status">{statusName(t.status)}</span>
-                <span className="planner-pts">{subtreePoints[t.id] || 1}p</span>
+                <span className="planner-pts" title="Story points (whole story, sub-tasks included)">{subtreePoints[t.id] || 1}p</span>
               </label>
             )
           })}
@@ -158,9 +178,12 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, canP
         </div>
         {canPlan && (
           <div className="planner-foot">
-            <span className="epic-muted">{picked.size} selected · {pickedPoints}p</span>
+            <span className="epic-muted">
+              {picked.size} selected · {pickedPoints}p
+              {picked.size > 0 && <> · <button type="button" className="planner-link-btn" onClick={() => setPicked(new Set())}>Clear</button></>}
+            </span>
             <button className="btn-primary" onClick={add} disabled={busy || !picked.size || !sprint}>
-              Add to {sprint ? sprint.name : 'sprint'} →
+              {busy ? 'Adding…' : `Add to ${sprint ? sprint.name : 'sprint'} →`}
             </button>
           </div>
         )}
@@ -168,7 +191,7 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, canP
 
       <div className="planner-col section-card">
         <div className="planner-head">
-          <select className="form-input planner-sprint-select" value={sprintId} onChange={e => setSprintId(e.target.value)}>
+          <select className="form-input planner-sprint-select" value={sprintId} onChange={e => setSprintId(e.target.value)} aria-label="Sprint to plan">
             {open.map(s => <option key={s.id} value={s.id}>{s.name} — {SPRINT_STATUS[s.status].label}</option>)}
           </select>
           {sprint && <span className="epic-muted">{dateRange(sprint)}</span>}
@@ -177,14 +200,14 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, canP
         {sprint && (
           <>
             {sprint.goal && <div className="sprint-goal">🎯 {sprint.goal}</div>}
-            {sprint.description && <div className="sprint-desc">{sprint.description}</div>}
+            <ExpandableText key={sprint.id} text={sprint.description} />
             <div className={`planner-load${over ? ' is-over' : ''}`}>
               <div className="planner-load-nums">
                 <strong>{plannedPoints}{pickedPoints ? ` + ${pickedPoints}` : ''}p</strong> planned
                 {limit != null ? <> of <strong>{limit}p</strong> {limitLabel}</> : <span className="epic-muted"> · set a capacity or finish a sprint to get a limit</span>}
               </div>
               {limit != null && (
-                <div className="epic-progress planner-load-bar">
+                <div className="epic-progress planner-load-bar" role="progressbar" aria-label={`Planned points against ${limitLabel}`} aria-valuemin={0} aria-valuemax={limit} aria-valuenow={plannedPoints + pickedPoints}>
                   <div className="epic-progress-fill" style={{ width: `${Math.min(100, ((plannedPoints + pickedPoints) / Math.max(limit, 1)) * 100)}%` }} />
                 </div>
               )}
@@ -195,7 +218,7 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, canP
         {error && <div className="kanban-col-error">{error}</div>}
         {notice && <div className="planner-notice">{notice}</div>}
         <div className="planner-list">
-          {sprint && planned.length === 0 && <div className="epic-muted">No stories yet — pick some on the left.</div>}
+          {sprint && planned.length === 0 && <div className="epic-muted planner-empty">{canPlan ? 'No stories yet — tick some on the left, then Add.' : 'No stories planned yet.'}</div>}
           {planned.map(s => {
             const storyEpics = epicIdsOf(s).map(id => epicsById[id]).filter(Boolean)
             const carriedIn = (sprint.carriedInStoryIds || []).includes(s.id)
@@ -204,12 +227,12 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, canP
                 <span className="task-number">{s.number}</span>
                 {titleLink(s)}
                 {carriedIn && <span className="carry-badge" title="Carried in from the previous sprint">carried in</span>}
-                {Number(s.carryOver) > 0 && <span className={`carry-badge${s.carryOver > 1 ? ' carry-badge--hot' : ''}`}>↻ {s.carryOver}</span>}
+                {Number(s.carryOver) > 0 && <span className={`carry-badge${s.carryOver > 1 ? ' carry-badge--hot' : ''}`} title={`Carried over ${s.carryOver}×`}>↻ {s.carryOver}</span>}
                 {reworkNote(s, () => null) && <span className="planner-qa" title={`Sent back from QA: ${s.qa.note}`}>↩ QA: {s.qa.note}</span>}
                 {storyEpics.map(e => <span key={e.id} className="epic-chip planner-epic-chip" style={{ '--status-color': e.color }} title={`Epic: ${e.name}`}>◆ {e.name}</span>)}
                 <span className="epic-task-status">{statusName(s.status)}</span>
                 <span className="planner-pts">{subtreePoints[s.id] || pointsOf(s)}p</span>
-                {canPlan && <button className="task-action-btn" onClick={() => remove(s)} disabled={busy} title="Remove from sprint">✕</button>}
+                {canPlan && <button className="task-action-btn" onClick={() => remove(s)} disabled={busy} title="Remove from sprint" aria-label={`Remove ${s.title} from the sprint`}>✕</button>}
               </div>
             )
           })}

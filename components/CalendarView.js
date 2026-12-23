@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { apiFetch } from '../lib/api-fetch'
+import AutoTextarea from './AutoTextarea'
 import { isRetired } from '../lib/obsolete'
 import { assigneesUrl } from '../lib/config-cache'
 import { enqueue } from '../lib/submit-queue'
@@ -9,29 +10,45 @@ import AssigneeInput from './AssigneeInput'
 import SubmitButton from './SubmitButton'
 import TaskContextMenu from './TaskContextMenu'
 import TaskHistoryModal from './TaskHistoryModal'
-import { useColumns, columnsWithTaskStatuses } from '../lib/kanban-columns'
+import { useColumns, columnsWithTaskStatuses, labelForStatus } from '../lib/kanban-columns'
 import { useTaskPeek } from './TaskPeekModal'
+import { statusBlockedFor } from '../lib/roles'
+import { statusOptions } from '../lib/subtask-status'
+import { needsPoints, POINTS_NEEDED } from '../lib/story-points'
 
 const PRIORITY_COLOR = { low: '#64748b', medium: '#f59e0b', high: '#dc2626', critical: '#9f1239' }
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+// A day cell shows this many tasks; the rest sit behind "+N more" (opens the day).
+const CELL_MAX = 3
 function blankForm(dueDate) {
   return { title: '', description: '', status: 'todo', priority: 'medium', assignees: [], startDate: '', dueDate: dueDate || '' }
 }
 
-function DayTaskForm({ initial, onSave, onCancel, label, assignees, columns = [] }) {
+// `parentId` = the story a sub-task goes under (null for a story); `hideStatus` = the
+// viewer's blocked-status check, so the picker lists only what they may set.
+function DayTaskForm({ initial, onSave, onCancel, label, assignees, columns = [], parentId = null, hideStatus }) {
   const [form, setForm] = useState(initial)
-  const f = (k) => e => setForm(p => ({ ...p, [k]: e.target.value }))
+  const [error, setError] = useState('')
+  const f = (k) => e => { setError(''); setForm(p => ({ ...p, [k]: e.target.value })) }
+  const options = statusOptions(columns, { parentId, status: initial.status }, hideStatus)
+  // This form has no points field, so a story can't start past To Do (lib/story-points.js).
+  function submit() {
+    if (!form.title.trim()) return
+    if (needsPoints(form.status, { parentId, points: null })) { setError(POINTS_NEEDED); return }
+    onSave(form)
+  }
 
   return (
     <div className="task-form">
-      <input className="form-input" placeholder="Task title *" value={form.title} onChange={f('title')} autoFocus />
-      <textarea className="form-input task-desc-input" placeholder="Description (optional)" value={form.description} onChange={f('description')} rows={2} />
+      <input className="form-input" placeholder="Task title *" aria-label="Task title" value={form.title} onChange={f('title')} autoFocus
+        onKeyDown={e => { if (e.key === 'Enter') submit() }} />
+      <AutoTextarea className="form-input task-desc-input" placeholder="Description (optional)" aria-label="Description" value={form.description} onChange={f('description')} minRows={3} maxHeight={0.5} />
       <div className="task-form-row">
-        <select className="form-input" value={form.status} onChange={f('status')}>
-          {columns.map(c => <option key={c.status} value={c.status}>{c.label}</option>)}
+        <select className="form-input" value={form.status} onChange={f('status')} aria-label="Status">
+          {options.map(c => <option key={c.status} value={c.status}>{c.label}</option>)}
         </select>
-        <select className="form-input" value={form.priority} onChange={f('priority')}>
+        <select className="form-input" value={form.priority} onChange={f('priority')} aria-label="Priority">
           <option value="low">Low priority</option>
           <option value="medium">Medium priority</option>
           <option value="high">High priority</option>
@@ -40,14 +57,15 @@ function DayTaskForm({ initial, onSave, onCancel, label, assignees, columns = []
       </div>
       <AssigneeInput value={form.assignees} options={assignees} onChange={next => setForm(p => ({ ...p, assignees: next }))} />
       <div className="task-form-row">
-        <input className="form-input" type="date" title="Start date" value={form.startDate} onChange={f('startDate')} />
-        <input className="form-input" type="date" title="Due date" value={form.dueDate} onChange={f('dueDate')} />
-        <div style={{ display: 'flex', gap: 6, marginLeft: 'auto' }}>
-          <button className="btn-ghost" type="button" onClick={onCancel} style={{ fontSize: 12 }}>Cancel</button>
-          <SubmitButton className="btn-primary" onClick={() => form.title.trim() && onSave(form)} style={{ fontSize: 12 }} disabled={!form.title.trim()}>
-            {label || 'Save'}
-          </SubmitButton>
-        </div>
+        <input className="form-input" type="date" title="Start date" aria-label="Start date" value={form.startDate} onChange={f('startDate')} />
+        <input className="form-input" type="date" title="Due date" aria-label="Due date" value={form.dueDate} min={form.startDate || undefined} onChange={f('dueDate')} />
+      </div>
+      {error && <div className="kanban-col-error" role="alert">{error}</div>}
+      <div className="sprint-modal-actions">
+        <button className="btn-ghost" type="button" onClick={onCancel}>Cancel</button>
+        <SubmitButton className="btn-primary" onClick={submit} disabled={!form.title.trim()}>
+          {label || 'Save'}
+        </SubmitButton>
       </div>
     </div>
   )
@@ -78,6 +96,10 @@ export default function CalendarView({ tasks, apiBase, slug, version = null, tas
   const canCreate = hasPerm(currentUser, 'task:create')
   const canEdit = hasPerm(currentUser, 'task:update')
   const canDelete = isSuperAdmin(currentUser) // superadmin only, by policy
+  const blockedForMe = statusBlockedFor(currentUser)
+  const statusLabel = st => columns.find(c => c.status === st)?.label || labelForStatus(st) || st
+  // Same ID the list shows: PREFIX-12 (or #12) for a story, the tree number (3.1) for a sub-task.
+  const taskLabel = t => (!t.parentId && t.seq != null ? (taskPrefix ? `${taskPrefix}-${t.seq}` : `#${t.seq}`) : (t.number ? String(t.number) : ''))
   function handleTaskContextMenu(e, task) {
     if (!canEdit) return
     e.preventDefault()
@@ -149,6 +171,22 @@ export default function CalendarView({ tasks, apiBase, slug, version = null, tas
 
   const todayKey = ymd(today)
   const openDayTasks = openDay ? (byDay[openDay] || []) : []
+  function closeDay() { setOpenDay(null); closeForm() }
+  // Esc closes the day panel.
+  useEffect(() => {
+    if (!openDay) return
+    function onKey(e) {
+      // The activity dialog / right-click menu on top handle their own Esc.
+      if (e.key !== 'Escape' || e.defaultPrevented || historyTask || ctxMenu) return
+      // Not while the add form is open — Esc there would throw away what was typed.
+      if (editId === 'new') return
+      setOpenDay(null)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [openDay, editId, historyTask, ctxMenu])
+  const dayLabel = k => new Date(k + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
+  const onKeyActivate = fn => e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn() } }
 
   // Group children directly under their parent when both are due the same day;
   // children whose parent isn't in this day's list render as their own row.
@@ -170,13 +208,17 @@ export default function CalendarView({ tasks, apiBase, slug, version = null, tas
   return (
     <div className="cal-view">
       <div className="cal-toolbar">
-        <button className="btn-ghost" onClick={() => setCursor(new Date(year, month - 1, 1))}>‹ Prev</button>
-        <span className="cal-title">{MONTHS[month]} {year}</span>
-        <button className="btn-ghost" onClick={() => setCursor(new Date(year, month + 1, 1))}>Next ›</button>
-        <button className="btn-ghost" onClick={() => setCursor(new Date(today.getFullYear(), today.getMonth(), 1))}>Today</button>
+        <h2 className="cal-title" aria-live="polite">{MONTHS[month]} {year}</h2>
+        <div className="cal-nav" role="group" aria-label="Change month">
+          <button type="button" className="btn-ghost" onClick={() => setCursor(new Date(year, month - 1, 1))} aria-label="Previous month" title="Previous month">‹</button>
+          <button type="button" className="btn-ghost" onClick={() => setCursor(new Date(today.getFullYear(), today.getMonth(), 1))}
+            disabled={year === today.getFullYear() && month === today.getMonth()}>Today</button>
+          <button type="button" className="btn-ghost" onClick={() => setCursor(new Date(year, month + 1, 1))} aria-label="Next month" title="Next month">›</button>
+        </div>
+        <span className="cal-hint">By due date · click a day to see or add tasks</span>
       </div>
 
-      <div className="cal-grid cal-grid--head">
+      <div className="cal-grid cal-grid--head" aria-hidden="true">
         {WEEKDAYS.map(w => <div key={w} className="cal-weekday">{w}</div>)}
       </div>
       <div className="cal-grid">
@@ -184,29 +226,44 @@ export default function CalendarView({ tasks, apiBase, slug, version = null, tas
           if (!date) return <div key={`e${i}`} className="cal-cell cal-cell--empty" />
           const k = ymd(date)
           const items = byDay[k] || []
+          const shown = items.length > CELL_MAX ? items.slice(0, CELL_MAX - 1) : items
+          const hidden = items.length - shown.length
+          const openThisDay = () => { setOpenDay(k); setEditId(null) }
           return (
             <div
               key={k}
-              className={`cal-cell${k === todayKey ? ' cal-cell--today' : ''}`}
-              onClick={() => { setOpenDay(k); setEditId(null) }}
-              style={{ cursor: 'pointer' }}
+              className={`cal-cell${k === todayKey ? ' cal-cell--today' : ''}${k < todayKey ? ' cal-cell--past' : ''}`}
+              onClick={openThisDay}
               title="Click to see this day"
             >
-              <div className="cal-cell-date">{date.getDate()}</div>
+              <button
+                type="button"
+                className="cal-cell-date"
+                onClick={e => { e.stopPropagation(); openThisDay() }}
+                aria-label={`${dayLabel(k)}${k === todayKey ? ' (today)' : ''} — ${items.length ? `${items.length} task${items.length === 1 ? '' : 's'} due` : 'nothing due'}`}
+              >{date.getDate()}</button>
               <div className="cal-cell-items">
-                {items.map(t => (
+                {shown.map(t => (
                   <div
                     key={t.id}
                     className="cal-task"
+                    role="button"
+                    tabIndex={0}
                     onContextMenu={e => handleTaskContextMenu(e, t)}
                     onClick={e => { e.stopPropagation(); openTask(t) }}
-                    title={t.title}
+                    onKeyDown={onKeyActivate(() => openTask(t))}
+                    title={`${taskLabel(t) ? `${taskLabel(t)} · ` : ''}${t.title} — ${statusLabel(t.status || 'todo')}`}
                     style={{ borderLeftColor: PRIORITY_COLOR[t.priority] || 'var(--muted)' }}
                   >
-                    {t.number && <span className="cal-task-num">#{t.number}</span>}
-                    <span className={t.status === 'done' ? 'cal-task-done' : ''}>{t.title}</span>
+                    {taskLabel(t) && <span className="cal-task-num">{taskLabel(t)}</span>}
+                    <span className={`cal-task-title${t.status === 'done' ? ' cal-task-done' : ''}`}>{t.title}</span>
                   </div>
                 ))}
+                {hidden > 0 && (
+                  <button type="button" className="cal-more" onClick={e => { e.stopPropagation(); openThisDay() }}>
+                    +{hidden} more
+                  </button>
+                )}
               </div>
             </div>
           )
@@ -215,7 +272,7 @@ export default function CalendarView({ tasks, apiBase, slug, version = null, tas
 
       {unscheduled.length > 0 && (
         <div className="cal-unscheduled">
-          <div className="cal-unscheduled-title">Unscheduled ({undatedTotal > unscheduled.length ? `${unscheduled.length} of ${undatedTotal}` : unscheduled.length})</div>
+          <div className="cal-unscheduled-title">No due date ({undatedTotal > unscheduled.length ? `${unscheduled.length} of ${undatedTotal}` : unscheduled.length})</div>
           <div className="cal-unscheduled-list">
             {unscheduled.map(t => (
               <div
@@ -224,11 +281,12 @@ export default function CalendarView({ tasks, apiBase, slug, version = null, tas
                 role="button"
                 tabIndex={0}
                 onClick={() => openTask(t)}
-                onKeyDown={e => { if (e.key === 'Enter') openTask(t) }}
+                onKeyDown={onKeyActivate(() => openTask(t))}
                 onContextMenu={e => handleTaskContextMenu(e, t)}
+                title={`${t.title} — ${statusLabel(t.status || 'todo')}`}
                 style={{ borderLeftColor: PRIORITY_COLOR[t.priority] || 'var(--muted)' }}
               >
-                {t.number && <span className="cal-task-num">#{t.number}</span>}
+                {taskLabel(t) && <span className="cal-task-num">{taskLabel(t)}</span>}
                 {t.title}
               </div>
             ))}
@@ -237,20 +295,17 @@ export default function CalendarView({ tasks, apiBase, slug, version = null, tas
       )}
 
       {openDay && (
-        <div
-          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 16 }}
-          onClick={e => { if (e.target === e.currentTarget) { setOpenDay(null); closeForm() } }}
-        >
-          <div style={{ background: 'var(--surface)', borderRadius: 14, width: '100%', maxWidth: 520, boxShadow: '0 20px 60px rgba(0,0,0,.18)', maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}>
-            <div style={{ padding: '18px 22px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <h2 style={{ fontSize: 16, fontWeight: 800, margin: 0 }}>{new Date(openDay + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</h2>
-              <button onClick={() => { setOpenDay(null); closeForm() }} style={{ background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', color: 'var(--muted)', lineHeight: 1 }}>×</button>
+        <div className="kanban-modal-overlay" onClick={e => { if (e.target === e.currentTarget) closeDay() }}>
+          <div className="kanban-modal cal-day-modal" role="dialog" aria-modal="true" aria-labelledby="cal-day-title">
+            <div className="kanban-modal-header">
+              <span id="cal-day-title">{dayLabel(openDay)}</span>
+              <button type="button" className="kanban-modal-close" onClick={closeDay} aria-label="Close">✕</button>
             </div>
-            <div style={{ padding: '16px 22px', overflowY: 'auto' }}>
+            <div className="cal-day-body">
               {editId === 'new' ? (
                 <>
                   {subParent && (
-                    <p style={{ fontSize: 12, color: 'var(--muted)', margin: '0 0 10px' }}>
+                    <p className="task-form-hint cal-day-sub">
                       Sub-task of <strong>{boardTasks.find(x => x.id === subParent)?.title || 'task'}</strong>
                     </p>
                   )}
@@ -258,31 +313,39 @@ export default function CalendarView({ tasks, apiBase, slug, version = null, tas
                     initial={blankForm(openDay)}
                     onSave={saveTask}
                     onCancel={closeForm}
-                    label={subParent ? 'Add Sub-task' : 'Add Task'}
+                    label={subParent ? 'Add sub-task' : 'Add task'}
                     assignees={assignees}
                     columns={columns}
+                    parentId={subParent || null}
+                    hideStatus={blockedForMe}
                   />
                 </>
               ) : (
                 <>
                   {openDayTasks.length === 0 ? (
-                    <p style={{ fontSize: 13, color: 'var(--muted)', margin: '0 0 14px' }}>No tasks due this day.</p>
+                    <p className="cal-day-empty">Nothing is due this day.</p>
                   ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 14 }}>
+                    <ul className="cal-day-list">
                       {orderDayTasks(openDayTasks).map(({ task: t, isChild }) => (
-                        <div key={t.id} onContextMenu={e => handleTaskContextMenu(e, t)} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', border: '1px solid var(--border)', borderRadius: 8, borderLeft: `3px solid ${PRIORITY_COLOR[t.priority] || 'var(--muted)'}`, marginLeft: isChild ? 18 : 0 }}>
-                          {isChild && <span style={{ color: 'var(--muted)', fontSize: 12 }}>↳</span>}
-                          {t.number && <span style={{ fontSize: 11, color: 'var(--muted)' }}>#{t.number}</span>}
-                          <button type="button" className="cal-day-title" onClick={() => openTask(t)} style={{ textDecoration: t.status === 'done' ? 'line-through' : 'none' }}>{t.title}</button>
-                          <span style={{ fontSize: 10, fontWeight: 600, padding: '1px 7px', borderRadius: 10, background: 'var(--tint-slate-bg)', color: 'var(--muted)' }}>{t.status}</span>
-                          {!isChild && canCreate && canAddUnder(currentUser, t) && <button className="btn-ghost" style={{ fontSize: 12, padding: '3px 8px' }} title="Add sub-task" onClick={() => { setSubParent(t.id); setEditId('new') }}>+ sub</button>}
-                          <button className="btn-ghost" style={{ fontSize: 12, padding: '3px 10px' }} onClick={() => openTask(t)}>Open</button>
-                          {canDelete && <button className="btn-ghost" style={{ fontSize: 12, padding: '3px 8px', color: 'var(--tint-red-fg)' }} onClick={() => deleteTask(t.id)}>✕</button>}
-                        </div>
+                        <li key={t.id} className={`cal-day-row${isChild ? ' cal-day-row--child' : ''}`} onContextMenu={e => handleTaskContextMenu(e, t)}
+                          style={{ '--prio-color': PRIORITY_COLOR[t.priority] || 'var(--muted)' }}>
+                          {isChild && <span className="cal-day-child-mark" aria-hidden="true">↳</span>}
+                          {taskLabel(t) && <span className="cal-day-num">{taskLabel(t)}</span>}
+                          <button type="button" className={`cal-day-title${t.status === 'done' ? ' cal-task-done' : ''}`} onClick={() => openTask(t)}>{t.title}</button>
+                          <span className="cal-day-status">{statusLabel(t.status || 'todo')}</span>
+                          {!isChild && canCreate && canAddUnder(currentUser, t) && (
+                            <button type="button" className="btn-ghost cal-day-btn" title="Add a sub-task due this day" aria-label={`Add sub-task to ${t.title}`} onClick={() => { setSubParent(t.id); setEditId('new') }}>+ Sub-task</button>
+                          )}
+                          {canDelete && (
+                            <button type="button" className="btn-ghost cal-day-btn cal-day-btn--danger" title="Delete task" aria-label={`Delete ${t.title}`} onClick={() => deleteTask(t.id)}>✕</button>
+                          )}
+                        </li>
                       ))}
-                    </div>
+                    </ul>
                   )}
-                  {canCreate && canAddUnder(currentUser, null) && <button className="btn-primary" style={{ fontSize: 13, padding: '7px 16px' }} onClick={() => { setSubParent(null); setEditId('new') }}>+ Add task on this day</button>}
+                  {canCreate && canAddUnder(currentUser, null) && (
+                    <button type="button" className="btn-primary cal-day-add" onClick={() => { setSubParent(null); setEditId('new') }}>+ Add task due this day</button>
+                  )}
                 </>
               )}
             </div>

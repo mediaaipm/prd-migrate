@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useRouter } from '../../../lib/router-compat'
 import Link from 'next/link'
 import { useTaskPeek, peekClick } from '../../../components/TaskPeekModal'
@@ -7,6 +7,7 @@ import PageHeader from '../../../components/PageHeader'
 import AutoTextarea from '../../../components/AutoTextarea'
 import { apiFetch } from '../../../lib/api-fetch'
 import { useTaskSearch } from '../../../lib/use-task-search'
+import { useColumns } from '../../../lib/kanban-columns'
 import {
   useEpics, createEpic, updateEpic, deleteEpic, fetchEpic, addStoryEpic, removeStoryEpic, epicIdsOf,
   EPIC_STATUSES, EPIC_STATUS, EPIC_COLORS, epicMap, pct,
@@ -35,8 +36,27 @@ function StatusChip({ status }) {
   return <span className={`epic-status epic-status--${s.tint}`}>{s.label}</span>
 }
 
-function TaskStatusChip({ status }) {
-  return <span className="epic-task-status">{(status || 'todo').replace(/-/g, ' ')}</span>
+// Shows the board's column name ("QA Review", "Rework"), not the raw status key.
+function TaskStatusChip({ status, statusName }) {
+  return <span className="epic-task-status">{statusName ? statusName(status) : (status || 'todo').replace(/-/g, ' ')}</span>
+}
+
+// Esc closes the top dialog from anywhere on the page, not only while focus is inside
+// it. `enabled` is off while another dialog sits on top (the edit form over the epic);
+// the task card on top stops the event itself.
+function useEscape(onEsc, enabled = true) {
+  const ref = useRef(onEsc)
+  ref.current = onEsc
+  useEffect(() => {
+    if (!enabled) return undefined
+    const onKey = e => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      e.preventDefault()
+      ref.current()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [enabled])
 }
 
 function ProgressBar({ done, total }) {
@@ -59,7 +79,11 @@ function EpicFormModal({ initial, onSave, onDelete, onClose, canDelete }) {
   const [error, setError] = useState('')
   const set = k => e => setForm(p => ({ ...p, [k]: e.target.value }))
 
+  const titleId = useId()
+  useEscape(onClose)
+
   async function submit() {
+    if (busy) return
     if (!form.name.trim()) { setError('Give the epic a name.'); return }
     setBusy(true); setError('')
     try {
@@ -72,20 +96,32 @@ function EpicFormModal({ initial, onSave, onDelete, onClose, canDelete }) {
 
   return (
     <div className="kanban-modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="kanban-modal epic-form-modal" onKeyDown={e => { if (e.key === 'Escape') onClose() }}>
+      <div
+        className="kanban-modal epic-form-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit() } }}
+      >
         <div className="kanban-modal-header">
-          <span>{initial?.id ? 'Edit epic' : 'New epic'}</span>
-          <button className="kanban-modal-close" onClick={onClose}>✕</button>
+          <span id={titleId}>{initial?.id ? 'Edit epic' : 'New epic'}</span>
+          <button type="button" className="kanban-modal-close" onClick={onClose} aria-label="Close">✕</button>
         </div>
         <div className="task-form">
           {error && <div className="kanban-col-error">{error}</div>}
-          <input className="form-input" placeholder="Epic name *" value={form.name} onChange={set('name')} autoFocus maxLength={120} />
-          <AutoTextarea className="form-input epic-form-desc" placeholder="What this epic delivers (optional)" value={form.description} onChange={set('description')} minRows={4} maxHeight={480} />
+          <input className="form-input" placeholder="Epic name *" aria-label="Epic name" value={form.name} onChange={set('name')} onKeyDown={e => { if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit() } }} autoFocus maxLength={120} />
+          <AutoTextarea className="form-input epic-form-desc" placeholder="What this epic delivers (optional)" aria-label="Description" value={form.description} onChange={set('description')} minRows={4} maxHeight={0.5} />
           <div className="task-form-row">
-            <select className="form-input" value={form.status} onChange={set('status')} title="Status">
-              {EPIC_STATUSES.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
-            </select>
-            <input className="form-input" placeholder="Owner (optional)" value={form.owner || ''} onChange={set('owner')} />
+            <label className="task-form-date">
+              <span className="task-form-date-label">Status</span>
+              <select className="form-input" value={form.status} onChange={set('status')}>
+                {EPIC_STATUSES.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+              </select>
+            </label>
+            <label className="task-form-date">
+              <span className="task-form-date-label">Owner</span>
+              <input className="form-input" placeholder="Optional" value={form.owner || ''} onChange={set('owner')} />
+            </label>
           </div>
           <div className="task-form-row">
             <label className="task-form-date">
@@ -98,7 +134,8 @@ function EpicFormModal({ initial, onSave, onDelete, onClose, canDelete }) {
             </label>
           </div>
           <div className="epic-swatches" role="radiogroup" aria-label="Colour">
-            {EPIC_COLORS.map(c => (
+            <span className="task-form-date-label epic-swatches-label" aria-hidden="true">Colour</span>
+            {EPIC_COLORS.map((c, i) => (
               <button
                 key={c}
                 type="button"
@@ -107,7 +144,8 @@ function EpicFormModal({ initial, onSave, onDelete, onClose, canDelete }) {
                 className={`epic-swatch${form.color === c ? ' is-on' : ''}`}
                 style={{ '--status-color': c }}
                 onClick={() => setForm(p => ({ ...p, color: c }))}
-                title={c}
+                title={`Colour ${i + 1}`}
+                aria-label={`Colour ${i + 1}`}
               />
             ))}
           </div>
@@ -127,9 +165,17 @@ function EpicFormModal({ initial, onSave, onDelete, onClose, canDelete }) {
 
 // --- Link stories picker -------------------------------------------------------------
 
-function LinkStoriesPanel({ slug, epic, epicsById, onDone, onCancel }) {
+function LinkStoriesPanel({ slug, epic, epicsById, statusName, onDone, onCancel }) {
   const [query, setQuery] = useState('')
   const [chosenRows, setChosenRows] = useState(() => new Map()) // id → row, kept across searches
+  // Esc here clears the search, or (when empty) closes the picker — never the whole
+  // epic dialog, which would drop the stories ticked so far.
+  function onSearchKey(e) {
+    if (e.key !== 'Escape') return
+    e.preventDefault()
+    if (query) setQuery('')
+    else if (!chosenRows.size) onCancel?.()
+  }
   const [picked, setPicked] = useState(() => new Set())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -159,7 +205,7 @@ function LinkStoriesPanel({ slug, epic, epicsById, onDone, onCancel }) {
   return (
     <div className="epic-link-panel">
       <div className="epic-link-head">
-        <input className="form-input" placeholder="Search stories…" value={query} onChange={e => setQuery(e.target.value)} autoFocus />
+        <input className="form-input" type="search" placeholder="Search stories by title or ID…" aria-label="Search stories to link" value={query} onChange={e => setQuery(e.target.value)} onKeyDown={onSearchKey} autoFocus />
       </div>
       {error && <div className="kanban-col-error epic-pre">{error}</div>}
       <div className="epic-link-list">
@@ -170,12 +216,12 @@ function LinkStoriesPanel({ slug, epic, epicsById, onDone, onCancel }) {
           const others = epicIdsOf(s).map(id => epicsById[id]).filter(Boolean)
           return (
             <label key={`${s.version || ''}:${s.id}`} className="epic-link-row">
-              <input type="checkbox" checked={picked.has(s.id)} onChange={() => toggle(s)} />
+              <input type="checkbox" checked={picked.has(s.id)} onChange={() => toggle(s)} aria-label={`Select ${s.title}`} />
               <span className="task-number">{s.number}</span>
               <span className="epic-link-title">{s.title}</span>
               {s.version && <span className="epic-version">v{s.version}</span>}
-              <TaskStatusChip status={s.status} />
-              {others.map(o => <span key={o.id} className="epic-chip" style={{ '--status-color': o.color }} title="Already in this epic — it stays there too">◆ {o.name}</span>)}
+              <TaskStatusChip status={s.status} statusName={statusName} />
+              {others.map(o => <span key={o.id} className="epic-chip" style={{ '--status-color': o.color }} title={`Also in “${o.name}” — linking keeps it there too`}>◆ {o.name}</span>)}
             </label>
           )
         })}
@@ -195,7 +241,7 @@ function LinkStoriesPanel({ slug, epic, epicsById, onDone, onCancel }) {
 
 // --- Detail (stories in one epic) -------------------------------------------------
 
-function EpicDetailModal({ slug, epicId, epicsById, canLink, canManage, onEdit, onClose }) {
+function EpicDetailModal({ slug, epicId, epicsById, statusName, canLink, canManage, covered, onEdit, onClose }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [linking, setLinking] = useState(false)
@@ -217,24 +263,38 @@ function EpicDetailModal({ slug, epicId, epicsById, canLink, canManage, onEdit, 
   const epic = epicsById[epicId] || data?.epic
   const stories = data?.stories || []
   const p = epic?.progress
+  const titleId = useId()
+  const panelRef = useRef(null)
+  // Off while the edit form is open over this one — Esc closes that first.
+  useEscape(onClose, !covered)
+  useEffect(() => { panelRef.current?.focus() }, [])
 
   return (
     <>
     <div className="kanban-modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="kanban-modal epic-detail-modal" style={{ '--status-color': epic?.color || '#94a3b8' }}>
+      <div
+        ref={panelRef}
+        className="kanban-modal epic-detail-modal"
+        style={{ '--status-color': epic?.color || '#94a3b8' }}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+      >
         <div className="kanban-modal-header epic-detail-header">
-          <span className="epic-detail-title">
+          <span className="epic-detail-title" id={titleId}>
             <span className="epic-dot" />
             {epic?.name || 'Epic'}
             {epic && <StatusChip status={epic.status} />}
           </span>
           <span className="epic-detail-actions">
             {canManage && epic && <button className="btn-ghost epic-btn-sm" onClick={() => onEdit(epic)}>Edit</button>}
-            <button className="kanban-modal-close" onClick={onClose}>✕</button>
+            <button type="button" className="kanban-modal-close" onClick={onClose} aria-label="Close">✕</button>
           </span>
         </div>
         <div className="epic-detail-body">
           {error && <div className="kanban-col-error">{error}</div>}
+          {error && !epic && <div className="epic-muted">This epic may have been deleted, or the link is wrong.</div>}
           {epic?.description && <p className="epic-detail-desc">{epic.description}</p>}
           {p && (
             <div className="epic-detail-stats">
@@ -246,6 +306,8 @@ function EpicDetailModal({ slug, epicId, epicsById, canLink, canManage, onEdit, 
           )}
           {p && <ProgressBar done={p.storiesDone} total={p.stories} />}
 
+          {!epic && !error && <div className="epic-muted">Loading…</div>}
+          {epic && <>
           <div className="epic-detail-section-head">
             <span>Stories</span>
             {canLink && !linking && <button className="btn-primary epic-btn-sm" onClick={() => setLinking(true)}>+ Link stories</button>}
@@ -256,6 +318,7 @@ function EpicDetailModal({ slug, epicId, epicsById, canLink, canManage, onEdit, 
               slug={slug}
               epic={epic}
               epicsById={epicsById}
+              statusName={statusName}
               onCancel={() => setLinking(false)}
               onDone={() => { setLinking(false); load() }}
             />
@@ -271,15 +334,16 @@ function EpicDetailModal({ slug, epicId, epicsById, canLink, canManage, onEdit, 
                 <span className="task-number">{s.number}</span>
                 <Link prefetch={false} href={storyHref(slug, s)} className="epic-story-title" onClick={peekClick(openTask, { slug, version: s.version, id: s.id })}>{s.title}</Link>
                 {s.version && <span className="epic-version">v{s.version}</span>}
-                <TaskStatusChip status={s.status} />
+                <TaskStatusChip status={s.status} statusName={statusName} />
                 {s.qaNote && <span className="planner-qa" title={`Sent back from QA: ${s.qaNote}`}>↩ QA: {s.qaNote}</span>}
                 <span className="epic-muted epic-story-subs" title="Sub-tasks done">
                   {s.subtasks ? `${s.subtasksDone}/${s.subtasks} sub-tasks` : 'no sub-tasks'}
                 </span>
-                {canLink && <button className="task-action-btn" onClick={() => unlink(s)} title="Unlink from epic">✕</button>}
+                {canLink && <button className="task-action-btn" onClick={() => unlink(s)} title="Unlink from epic" aria-label={`Unlink ${s.title} from this epic`}>✕</button>}
               </div>
             ))}
           </div>
+          </>}
         </div>
       </div>
     </div>
@@ -297,6 +361,11 @@ export default function ProjectEpics() {
   const { epics, canManage, canLink, canDelete, loading, error, reload } = useEpics(slug)
   const [filter, setFilter] = useState('active')
   const [editing, setEditing] = useState(null) // null | {} (new) | epic
+  const columns = useColumns(slug)
+  const statusName = useMemo(() => {
+    const m = Object.fromEntries(columns.map(c => [c.status, c.label]))
+    return st => m[st || 'todo'] || String(st || 'todo').replace(/-/g, ' ')
+  }, [columns])
 
   useEffect(() => {
     if (!router.isReady || !slug) return
@@ -344,9 +413,9 @@ export default function ProjectEpics() {
           actions={canManage && <button className="btn-primary" onClick={() => setEditing({})}>+ New Epic</button>}
         />
 
-        <div className="epic-filters" role="tablist">
+        <div className="epic-filters" role="tablist" aria-label="Epic status">
           {[['active', 'Active'], ['done', 'Done'], ['all', 'All']].map(([k, label]) => (
-            <button key={k} role="tab" aria-selected={filter === k} className={`epic-filter${filter === k ? ' is-on' : ''}`} onClick={() => setFilter(k)}>
+            <button key={k} type="button" role="tab" aria-selected={filter === k} className={`epic-filter${filter === k ? ' is-on' : ''}`} onClick={() => setFilter(k)}>
               {label} <span className="epic-filter-count">{counts[k]}</span>
             </button>
           ))}
@@ -358,8 +427,11 @@ export default function ProjectEpics() {
         {!loading && shown.length === 0 && (
           <div className="section-card epic-empty">
             {epics.length === 0
-              ? <>No epics yet.{canManage ? ' Create one to start grouping your stories.' : ''}</>
-              : 'No epics in this view.'}
+              ? <>
+                  <div>No epics yet.{canManage ? ' Create one to start grouping your stories.' : ''}</div>
+                  {canManage && <button type="button" className="btn-primary epic-empty-cta" onClick={() => setEditing({})}>+ New Epic</button>}
+                </>
+              : <>No {filter === 'done' ? 'done' : 'active'} epics. <button type="button" className="planner-link-btn" onClick={() => setFilter('all')}>Show all epics</button></>}
           </div>
         )}
 
@@ -403,8 +475,10 @@ export default function ProjectEpics() {
             slug={slug}
             epicId={openId}
             epicsById={epicsById}
+            statusName={statusName}
             canLink={canLink}
             canManage={canManage}
+            covered={!!editing}
             onEdit={e => setEditing(e)}
             onClose={() => openEpic(null)}
           />

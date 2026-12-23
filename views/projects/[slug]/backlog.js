@@ -40,6 +40,7 @@ export default function ProjectBacklog({ currentUser }) {
   const [epicFilter, setEpicFilter] = useState('')
   const [busyId, setBusyId] = useState(null)
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
   const savedColumns = useColumns(slug)
   const { epics } = useEpics(slug)
   const epicsById = useMemo(() => epicMap(epics), [epics])
@@ -90,9 +91,10 @@ export default function ProjectBacklog({ currentUser }) {
     return out
   }, [stories, epics, liveEpics])
 
-  async function act(story, fn) {
-    setBusyId(story.id); setError('')
-    try { await fn(); await load() } catch (e) { setError(e.message) }
+  // `done` is a short confirmation for moves that take the story off this list.
+  async function act(story, fn, done = '') {
+    setBusyId(story.id); setError(''); setNotice('')
+    try { await fn(); if (done) setNotice(done); await load() } catch (e) { setError(e.message) }
     setBusyId(null)
   }
 
@@ -120,6 +122,7 @@ export default function ProjectBacklog({ currentUser }) {
   }
 
   const total = count.total
+  const filtered = !!(query.trim() || epicFilter)
 
   return (
     <>
@@ -152,20 +155,28 @@ export default function ProjectBacklog({ currentUser }) {
         )}
 
         <div className="backlog-toolbar">
-          <input className="form-input backlog-search" placeholder="Search backlog…" value={query} onChange={e => setQuery(e.target.value)} />
-          <select className="form-input backlog-epic-filter" value={epicFilter} onChange={e => setEpicFilter(e.target.value)} title="Filter by epic">
+          <input className="form-input backlog-search" type="search" placeholder="Search by title or ID…" aria-label="Search the backlog" value={query} onChange={e => setQuery(e.target.value)} />
+          <select className="form-input backlog-epic-filter" value={epicFilter} onChange={e => setEpicFilter(e.target.value)} title="Filter by epic" aria-label="Filter by epic">
             <option value="">All epics</option>
             {epics.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
             <option value={NO_EPIC}>No epic</option>
           </select>
-          <span className="epic-muted">{found.total} of {total} stories</span>
+          {tasks && (
+            <span className="epic-muted" role="status">
+              {filtered ? `${found.total} of ${total} ${total === 1 ? 'story' : 'stories'}` : `${total} ${total === 1 ? 'story' : 'stories'}`}
+            </span>
+          )}
+          {filtered && <button type="button" className="planner-link-btn" onClick={() => { setQuery(''); setEpicFilter('') }}>Clear filters</button>}
         </div>
 
-        {error && <div className="kanban-col-error">{error}</div>}
-        {tasks === null && <div className="epic-muted">Loading backlog…</div>}
+        {error && <div className="kanban-col-error" role="alert">{error}</div>}
+        {notice && <div className="planner-notice backlog-notice" role="status">{notice}</div>}
+        {tasks === null && <span className="skeleton backlog-skeleton" aria-busy="true" aria-label="Loading backlog" />}
         {tasks && groups.length === 0 && (
           <div className="section-card epic-empty">
-            {total === 0 ? 'The backlog is empty.' : 'No stories match these filters.'}
+            {total === 0 && !filtered
+              ? <>The backlog is empty.{canCreate ? ' New stories land here — use + New Story to add one.' : ' New stories land here until someone plans them.'}</>
+              : <>No stories match these filters. <button type="button" className="planner-link-btn" onClick={() => { setQuery(''); setEpicFilter('') }}>Clear filters</button></>}
           </div>
         )}
 
@@ -182,7 +193,7 @@ export default function ProjectBacklog({ currentUser }) {
               const subs = s.subtasks || 0
               return (
                 <div key={`${s.version || ''}:${s.id}`} className="backlog-row">
-                  <span className={`backlog-priority backlog-priority--${s.priority || 'medium'}`} title={`${s.priority || 'medium'} priority`} />
+                  <span className={`backlog-priority backlog-priority--${s.priority || 'medium'}`} title={`${s.priority || 'medium'} priority`} role="img" aria-label={`${s.priority || 'medium'} priority`} />
                   <span className="task-number">{s.number}</span>
                   <Link prefetch={false} href={storyHref(slug, s)} className="backlog-title" onClick={peekClick(openTask, { slug, version: s.version, id: s.id })}>{s.title}</Link>
                   {s.version && <span className="epic-version">v{s.version}</span>}
@@ -203,8 +214,13 @@ export default function ProjectBacklog({ currentUser }) {
                       className="form-input backlog-epic-select"
                       value=""
                       disabled={busyId === s.id}
-                      onChange={e => { const id = e.target.value; if (id) act(s, () => addStoriesToSprint(slug, id, [s.id])) }}
+                      onChange={e => {
+                        const id = e.target.value
+                        const sp = openSprints.find(x => x.id === id)
+                        if (id) act(s, () => addStoriesToSprint(slug, id, [s.id]), `“${s.title}” added to ${sp?.name || 'the sprint'} — it moved to To Do.`)
+                      }}
                       title="Plan into a sprint — the story moves to To Do"
+                      aria-label={`Add ${s.title} to a sprint`}
                     >
                       <option value="">Add to sprint…</option>
                       {openSprints.map(sp => <option key={sp.id} value={sp.id}>{sp.name}{sp.status === 'active' ? ' (active)' : ''}</option>)}
@@ -214,8 +230,9 @@ export default function ProjectBacklog({ currentUser }) {
                     <button
                       className="btn-ghost backlog-ready"
                       disabled={busyId === s.id}
-                      onClick={() => act(s, () => updateStory(slug, s, { status: 'todo' }))}
-                      title="Move to To Do"
+                      onClick={() => act(s, () => updateStory(slug, s, { status: 'todo' }), `“${s.title}” moved to To Do.`)}
+                      title="Move to To Do (leaves the backlog)"
+                      aria-label={`Move ${s.title} to To Do`}
                     >
                       → To Do
                     </button>

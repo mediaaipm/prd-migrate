@@ -156,7 +156,10 @@ export default function TaskMiniBoard({
                       } : undefined}
                       onDragEnd={grabbable ? endDrag : undefined}
                       onClick={() => onOpen?.(task)}
-                      onKeyDown={e => { if (e.key === 'Enter') onOpen?.(task) }}
+                      onKeyDown={e => {
+                        if (e.target !== e.currentTarget) return
+                        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen?.(task) }
+                      }}
                     >
                       <div className="kanban-card-swim-top">
                         <span className="kanban-card-swim-num">
@@ -166,6 +169,8 @@ export default function TaskMiniBoard({
                           <span
                             className="kanban-card-swim-dot"
                             style={{ background: PRIORITY_COLOR[task.priority] }}
+                            role="img"
+                            aria-label={`${PRIORITY_LABEL[task.priority]} priority`}
                           />
                         )}
                       </div>
@@ -205,8 +210,10 @@ export default function TaskMiniBoard({
                 })}
                 {!expand && cell.length > CELL_VISIBLE && (
                   <button
+                    type="button"
                     className="swim-more"
                     title={`${cell.length} tasks here — click to see them`}
+                    aria-label={`Show all ${cell.length} tasks in ${col.label}`}
                     onClick={() => setPeek({ railId: rail.id, railName: rail.name, status: col.status })}
                   >
                     +{cell.length - CELL_VISIBLE}

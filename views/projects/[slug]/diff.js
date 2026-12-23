@@ -47,17 +47,25 @@ export default function DiffPage() {
 
   const versions = project?.versions || []
 
+  // Picking one side before the other is set fills the other with the latest
+  // version, so the first pick always shows a comparison.
+  const latest = versions[0]?.version || ''
   function handleLeftChange(e) {
     const val = e.target.value
-    if (!val || !right) return
+    if (!val) return
     const isProposal = val.startsWith('prop-')
-    navigate(val, isProposal ? 'proposal' : 'version', right)
+    navigate(val, isProposal ? 'proposal' : 'version', right || latest)
   }
 
   function handleRightChange(e) {
     const val = e.target.value
-    if (!val || !left) return
-    navigate(left, leftType, val)
+    if (!val) return
+    navigate(left || latest, left ? leftType : 'version', val)
+  }
+
+  const canSwap = left && right && leftType === 'version'
+  function swap() {
+    if (canSwap) navigate(right, 'version', left)
   }
 
   return (
@@ -71,6 +79,7 @@ export default function DiffPage() {
           <div className="diff-toolbar" style={{ marginBottom: 0 }}>
             <select
               className="form-input diff-select"
+              aria-label="Compare from"
               value={left || ''}
               onChange={handleLeftChange}
             >
@@ -84,10 +93,11 @@ export default function DiffPage() {
               )}
             </select>
 
-            <span className="diff-vs">vs</span>
+            <button type="button" className="btn-ghost btn-sm diff-swap" onClick={swap} disabled={!canSwap} title="Swap sides" aria-label="Swap sides">⇄</button>
 
             <select
               className="form-input diff-select"
+              aria-label="Compare to"
               value={right || ''}
               onChange={handleRightChange}
             >
@@ -97,14 +107,18 @@ export default function DiffPage() {
               ))}
             </select>
 
-            <div className="diff-mode-toggle" style={{ marginLeft: 'auto' }}>
+            <div className="diff-mode-toggle" style={{ marginLeft: 'auto' }} role="group" aria-label="Layout">
               <button
+                type="button"
+                aria-pressed={viewMode === 'split'}
                 className={`diff-mode-btn${viewMode === 'split' ? ' active' : ''}`}
                 onClick={() => setViewMode('split')}
               >
-                Split
+                Side by side
               </button>
               <button
+                type="button"
+                aria-pressed={viewMode === 'unified'}
                 className={`diff-mode-btn${viewMode === 'unified' ? ' active' : ''}`}
                 onClick={() => setViewMode('unified')}
               >
@@ -133,10 +147,10 @@ export default function DiffPage() {
           </div>
         )}
 
-        {loading && <div className="empty-state">Loading diff…</div>}
-        {error && <div className="empty-state" style={{ color: 'var(--danger)' }}>{error}</div>}
-        {!loading && !error && !left && !right && (
-          <div className="empty-state">Select two items above to compare.</div>
+        {loading && <div className="empty-state" role="status">Loading the comparison…</div>}
+        {error && <div className="empty-state" role="alert" style={{ color: 'var(--danger)' }}>{error}</div>}
+        {!loading && !error && (!left || !right) && (
+          <div className="empty-state">Pick two versions above to compare.</div>
         )}
 
         {diffData && (

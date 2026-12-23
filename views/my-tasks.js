@@ -227,23 +227,24 @@ function TeamProgress({ summary, today, person, onPerson }) {
   async function copy() {
     try { await navigator.clipboard.writeText(progressText(rows, total, today)); setCopied(true); setTimeout(() => setCopied(false), 2000) } catch { alert('Could not copy — your browser blocked the clipboard.') }
   }
-  const num = (v, tone) => <td className={v && tone ? tone : ''}>{v}</td>
+  // Zeros fade so the numbers that need a look stand out.
+  const num = (v, tone) => <td className={!v ? 'team-num--zero' : tone || ''}>{v}</td>
   return (
     <section className="my-progress">
       <div className="my-progress-head">
         <h2 className="my-group-head">Team progress<span className="my-group-count">{rows.length} {rows.length === 1 ? 'person' : 'people'}</span></h2>
-        <button type="button" className="btn-ghost btn-sm" onClick={copy}>{copied ? 'Copied' : 'Copy update'}</button>
+        <button type="button" className="btn-ghost btn-sm" onClick={copy} aria-live="polite" title="Copy a plain-text team update to paste into chat or email">{copied ? 'Copied ✓' : 'Copy update'}</button>
       </div>
       <div className="ins-card team-table-card">
         <table className="team-table my-progress-table">
           <thead>
-            <tr><th>Person</th><th>In progress</th><th>To do</th><th>In review</th><th>Blocked</th><th>Overdue</th><th>Done (7d)</th><th>Done (30d)</th></tr>
+            <tr><th scope="col">Person</th><th>In progress</th><th>To do</th><th>In review</th><th>Blocked</th><th>Overdue</th><th>Done (7d)</th><th>Done (30d)</th></tr>
           </thead>
           <tbody>
             {rows.map(r => (
               <tr key={r.member.name} className={person === r.member.name ? 'is-on' : ''} tabIndex={0}
                 onClick={() => onPerson(person === r.member.name ? '' : r.member.name)}
-                onKeyDown={e => { if (e.key === 'Enter') onPerson(person === r.member.name ? '' : r.member.name) }}
+                onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPerson(person === r.member.name ? '' : r.member.name) } }}
                 title={person === r.member.name ? 'Show everyone' : `Show only ${r.member.name}`}>
                 <td><PersonLink name={r.member.name} className="my-person-name" /><span className="team-cell-sub"> {roleLabel(r.member.role)}</span></td>
                 {num(r.stats.progress)}{num(r.stats.todo)}{num(r.stats.review)}
@@ -404,6 +405,14 @@ export default function MyTasks({ currentUser }) {
     window.history.pushState(null, '', url)
   }
 
+  // My team with nobody on it: only the explanation, no empty tabs and filters.
+  const noTeam = !!data && view === 'team' && !hasTeam
+  // An alert chip jumps to the tab that lists those tasks; plain text where it can't
+  // (board layout has no tabs, or that tab is already showing).
+  const alertChip = (toTab, tone, text, hint) => (board || tab === toTab
+    ? <span className={`my-alert ${tone}`}>{text}</span>
+    : <button type="button" className={`my-alert my-alert--link ${tone}`} onClick={() => go({ tab: toTab })} title={hint}>{text}</button>)
+
   const viewSwitch = (hasTeam || view === 'team') && (
     <div className="my-view-switch" role="tablist" aria-label="Whose tasks">
       <button role="tab" aria-selected={view === 'mine'} className={view === 'mine' ? 'is-on' : ''} onClick={() => go({ view: 'mine' })}>Mine</button>
@@ -445,10 +454,10 @@ export default function MyTasks({ currentUser }) {
           />
         )}
 
-        {data && tab !== 'done' && (overdue > 0 || rework > 0) && (
+        {data && tab !== 'done' && !noTeam && (overdue > 0 || rework > 0) && (
           <div className="my-alerts">
-            {overdue > 0 && <span className="my-alert my-alert--late">{overdue} overdue</span>}
-            {rework > 0 && <span className="my-alert my-alert--rework">{rework} sent back by QA</span>}
+            {overdue > 0 && alertChip('open', 'my-alert--late', `${overdue} overdue`, 'Show all open work — overdue tasks are listed first')}
+            {rework > 0 && alertChip('progress', 'my-alert--rework', `${rework} sent back by QA`, 'Show work in progress — Rework counts as in progress')}
           </div>
         )}
 
@@ -461,7 +470,7 @@ export default function MyTasks({ currentUser }) {
           />
         )}
 
-        <div className="my-toolbar">
+        {!noTeam && <div className="my-toolbar">
           {board ? <span /> : <div className="epic-filters my-tabs" role="tablist" aria-label="Status">
             {TABS.map(t => (
               <button key={t.key} role="tab" aria-selected={tab === t.key} className={`epic-filter${tab === t.key ? ' is-on' : ''}`} onClick={() => go({ tab: t.key })}>
@@ -495,10 +504,15 @@ export default function MyTasks({ currentUser }) {
               </select>
             )}
           </div>
-        </div>
+        </div>}
 
-        {error && <div className="kanban-col-error">{error}</div>}
-        {!data && !error && <div className="section-card epic-empty">Loading…</div>}
+        {error && (
+          <div className="kanban-col-error my-error" role="alert">
+            {error}
+            <button type="button" className="btn-ghost btn-sm" onClick={() => { setError(''); load() }}>Try again</button>
+          </div>
+        )}
+        {!data && !error && <div className="section-card epic-empty" role="status">Loading…</div>}
         {data && view === 'team' && !hasTeam && (
           <div className="section-card epic-empty">{currentUser?.role === 'manager' ? 'No teams are set up yet.' : 'Nobody reports to you yet.'} An admin or manager sets each person's team lead under Admin → Users.</div>
         )}
@@ -529,7 +543,7 @@ export default function MyTasks({ currentUser }) {
                 <span className="my-person-avatar" aria-hidden="true">{g.member.name.charAt(0).toUpperCase()}</span>
                 <PersonLink name={g.member.name} className="my-person-name" />
                 <span className="my-person-role">{roleLabel(g.member.role)}{!g.member.direct && g.member.lead ? <> · reports to <PersonLink name={g.member.lead} /></> : ''}</span>
-                <span className="my-group-count">{g.items.length} {TABS.find(t => t.key === tab).label.toLowerCase()}</span>
+                <span className="my-group-count">{g.items.length} {tab === 'open' ? 'open' : TABS.find(t => t.key === tab).label.toLowerCase()}</span>
                 {g.overdue > 0 && <span className="my-person-late">{g.overdue} overdue</span>}
               </h2>
             ) : (

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import SprintBoard from './SprintBoard'
-import { CompleteSprintModal, SprintFormModal } from './SprintModals'
+import { CompleteSprintModal, SprintFormModal, ExpandableText } from './SprintModals'
 import { startSprint, dateRange, daysLeft, sprintProgress, fmtDay, WEEKDAYS } from '../lib/sprints'
 import { useOptimistic } from '../lib/optimistic'
 
@@ -61,7 +61,7 @@ export default function SprintCurrent({ slug, sprints, config, today, velocity, 
             )}
           </div>
           {nextPlanned.goal && <div className="sprint-goal">🎯 {nextPlanned.goal}</div>}
-          {nextPlanned.description && <div className="sprint-desc">{nextPlanned.description}</div>}
+          <ExpandableText text={nextPlanned.description} />
           <div className="sprint-summary-grid">
             <div><strong>{p.stories}</strong><span>stories planned</span></div>
             <div><strong>{p.tasks}</strong><span>tasks</span></div>
@@ -84,13 +84,19 @@ export default function SprintCurrent({ slug, sprints, config, today, velocity, 
   if (!active) {
     return (
       <div className="section-card epic-empty sprint-none">
-        <div>No sprint is running.</div>
+        <div className="sprint-none-title">No sprint is running</div>
+        <div>
+          {canManage
+            ? 'Create a sprint, then plan stories into it.'
+            : 'When a sprint is planned or started, it shows here.'}
+        </div>
         {canManage && <button className="btn-primary" onClick={onCreateSprint}>+ New Sprint</button>}
       </div>
     )
   }
 
   const p = sprintProgress({ ...active, tasks: boardTasks, stories: boardTasks.filter(t => (active.storyIds || []).includes(t.id)) })
+  const donePct = p.stories ? Math.round((p.storiesDone / p.stories) * 100) : 0
   const left = daysLeft(active.endDate, today)
   const limit = active.capacityPoints ?? velocity
   const overdue = active.endDate && today && active.endDate < today
@@ -113,11 +119,11 @@ export default function SprintCurrent({ slug, sprints, config, today, velocity, 
             {canPlan && <button className="btn-ghost" onClick={() => onPlan(active)}>Add stories</button>}
             {canManage && (canCompleteNow
               ? <button className="btn-primary" onClick={() => setCompleting(true)}>Complete sprint</button>
-              : <span className="sprint-complete-hint" title="An admin can allow early completion in the cadence settings">Complete on {fmtDay(active.endDate)}</span>)}
+              : <span className="sprint-complete-hint" title="Early completion can be allowed in Sprints → ⚙ Settings">Can complete on {fmtDay(active.endDate)}</span>)}
           </div>
         </div>
         {active.goal && <div className="sprint-goal">🎯 {active.goal}</div>}
-        {active.description && <div className="sprint-desc">{active.description}</div>}
+        <ExpandableText text={active.description} />
         <div className="sprint-summary-grid">
           <div><strong>{p.storiesDone}/{p.stories}</strong><span>stories done</span></div>
           <div><strong>{p.tasksDone}/{p.tasks}</strong><span>tasks done</span></div>
@@ -125,7 +131,20 @@ export default function SprintCurrent({ slug, sprints, config, today, velocity, 
           {limit != null && <div className={p.points > limit ? 'is-over' : ''}><strong>{limit}p</strong><span>{active.capacityPoints != null ? 'capacity' : 'avg velocity'}</span></div>}
           {(active.carriedInStoryIds || []).length > 0 && <div><strong>{active.carriedInStoryIds.length}</strong><span>carried in</span></div>}
         </div>
-        <div className="epic-progress"><div className="epic-progress-fill" style={{ width: `${p.stories ? (p.storiesDone / p.stories) * 100 : 0}%` }} /></div>
+        <div
+          className="epic-progress"
+          role="progressbar"
+          aria-label="Stories complete"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={donePct}
+        >
+          <div className="epic-progress-fill" style={{ width: `${donePct}%` }} />
+        </div>
+        <div className="sprint-hero-progress-note">
+          {donePct}% of stories complete
+          <span className="epic-muted"> · a story counts once it is Done or in QA review</span>
+        </div>
       </div>
 
       {p.tasks === 0 ? (

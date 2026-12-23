@@ -201,7 +201,7 @@ export default function SprintBoard({ slug, tasks, currentUser, taskAcl, taskPre
       url: `${base}/${task.id}`,
       method: 'PUT',
       body: { status },
-      label: `Move “${task.title}” to ${status}`,
+      label: `Move “${task.title}” to ${columns.find(c => c.status === status)?.label || status}`,
       // Same scope string the Tasks page uses, so a card moved here is already moved
       // when the user walks over to the board.
       optimistic: statusOptimistic(versionTasks(task), task, { status }, base, canEditAll),
@@ -293,6 +293,8 @@ export default function SprintBoard({ slug, tasks, currentUser, taskAcl, taskPre
     const draggableCard = movable && !task.parentId
     const names = assigneeNames(task)
     const qaBack = reworkNote(task, id => projectById.get(id))
+    // Enter / Space on the card itself opens it — not when it comes from the card's
+    // status select or an avatar link inside it.
     return (
       <div key={task.id} className="sprint-card-group">
         <div
@@ -304,7 +306,8 @@ export default function SprintBoard({ slug, tasks, currentUser, taskAcl, taskPre
           onDragStart={e => onDragStart(e, task)}
           onDragEnd={onDragEnd}
           onClick={() => openCard(task)}
-          onKeyDown={e => { if (e.key === 'Enter') openCard(task) }}
+          onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openCard(task) } }}
+          aria-label={`${task.title} — open card`}
         >
           {crumbParent && (
             <div
@@ -313,7 +316,7 @@ export default function SprintBoard({ slug, tasks, currentUser, taskAcl, taskPre
               tabIndex={0}
               title={`Parent: ${crumbParent.title}${byId.has(crumbParent.id) ? '' : ' (not in this sprint)'} — click to open`}
               onClick={e => { e.stopPropagation(); openCard(crumbParent) }}
-              onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); openCard(crumbParent) } }}
+              onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); openCard(crumbParent) } }}
             >
               ↳ {crumbParent.title}
             </div>
@@ -321,7 +324,7 @@ export default function SprintBoard({ slug, tasks, currentUser, taskAcl, taskPre
           <div className="sprint-card-top">
             {d > 0 && <span className="sprint-sub-badge" title="Sub-task">↳ sub</span>}
             {(task.seq != null || task.number) && (
-              <span className="task-id-badge" style={{ fontSize: 9 }}>
+              <span className="task-id-badge sprint-card-id">
                 {task.seq != null ? (taskPrefix ? `${taskPrefix}-${task.seq}` : `#${task.seq}`) : `#${task.number}`}
               </span>
             )}
@@ -421,11 +424,14 @@ export default function SprintBoard({ slug, tasks, currentUser, taskAcl, taskPre
       </select>
       {filtering && (
         <>
-          <span className="sprint-filter-count">{shownCards} of {allCards.length} {allCards.length === 1 ? 'story' : 'stories'}</span>
+          <span className="sprint-filter-count" role="status">{shownCards} of {allCards.length} {allCards.length === 1 ? 'story' : 'stories'}</span>
           <button className="btn-ghost epic-btn-sm" onClick={() => { setTeamFilter(''); setPersonFilter('') }}>Clear</button>
         </>
       )}
     </div>
+    {filtering && shownCards === 0 && (
+      <div className="sprint-filter-empty">No story in this sprint matches these filters.</div>
+    )}
     <div
       ref={wrapRef}
       className="sprint-board-wrap"

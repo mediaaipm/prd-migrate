@@ -54,7 +54,7 @@ export default function ProjectGrants({ slug, scopeName }) {
           <button className="btn-ghost" onClick={() => setEditing({ name: candidates[0]?.name || '', perms: ['story:create'], isNew: true })} disabled={!candidates.length}>+ Add person</button>
         )}
       </div>
-      {error && <div className="kanban-col-error">{error}</div>}
+      {error && <div className="kanban-col-error" role="alert">{error}</div>}
 
       {rows.length === 0 && !editing && <div className="pgrants-empty">Nobody has extra rights in this project.</div>}
       {rows.length > 0 && (
@@ -64,8 +64,8 @@ export default function ProjectGrants({ slug, scopeName }) {
               <div className="pgrants-who"><strong>{name}</strong>{roleOf(name) && <span className="pgrants-role">{roleLabel(roleOf(name))}</span>}</div>
               <div className="pgrants-perms">{perms.map(p => <span key={p} className="pgrants-chip">{PERMISSION_LABELS[p] || p}</span>)}</div>
               <div className="pgrants-actions">
-                <button className="btn-ghost epic-btn-sm" onClick={() => setEditing({ name, perms: [...perms], isNew: false })} disabled={busy}>Edit</button>
-                <button className="btn-ghost epic-btn-sm" onClick={() => { if (confirm(`Remove ${name}'s extra rights in ${scopeName}?`)) save(name, []) }} disabled={busy}>Remove</button>
+                <button type="button" className="btn-ghost epic-btn-sm" onClick={() => setEditing({ name, perms: [...perms], isNew: false })} disabled={busy} aria-label={`Edit ${name}'s extra rights`}>Edit</button>
+                <button type="button" className="btn-ghost epic-btn-sm" aria-label={`Remove ${name}'s extra rights`} onClick={() => { if (confirm(`Remove ${name}'s extra rights in ${scopeName}?`)) save(name, []) }} disabled={busy}>Remove</button>
               </div>
             </li>
           ))}

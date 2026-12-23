@@ -241,7 +241,7 @@ export default function Guide({ currentUser }) {
                 <li><strong>Moving a story to Done closes its open sub-tasks.</strong> Moving it anywhere else leaves sub-task statuses as they are. Finished sub-tasks are never reopened.</li>
                 <li>If a story has acceptance criteria that are not all met, moving it to Done asks you to confirm.</li>
                 <li>Every task has a <strong>Team</strong> — Frontend, Backend, Mobile, Design or QA (optional; one or more). The list is the same in every project and can't be edited.</li>
-                <li>Click a card (or a sub-task under it) to open the <strong>task card</strong> — the same card the list, sprint board, calendar and QA board open: every detail, status, sprint, acceptance criteria and checklist to tick, sub-tasks, comments and QA history. <em>Edit</em> changes the fields, <em>Activity</em> shows the history, <em>Archive</em> puts it away, and <em>Open in project ↗</em> links to it. Anyone who can open the card can comment — type <em>@name</em> to mention someone and they are notified. The 💬 on a card opens the same card. A story QA sent back shows the reason at the top.</li>
+                <li>Click a card (or a sub-task under it) to open the <strong>task card</strong> — the same card the list, sprint board, calendar and QA board open: every detail, status, sprint, acceptance criteria and checklist to tick, sub-tasks, comments and QA history. <em>Edit</em> changes the fields, the <em>⋯</em> menu holds <em>Activity log</em> (the history) and <em>Archive</em> (puts it away), and <em>Open in project ↗</em> links to it. Links in a description or comment are clickable; a long description in the edit form has <em>Expand — show all</em>, and its box can be dragged taller. Anyone who can open the card can comment — type <em>@name</em> to mention someone and they are notified. The 💬 on a card opens the same card. A story QA sent back shows the reason at the top.</li>
                 <li><em>Filters</em> narrows by status, priority, category, team, dates or person. A story shown faded is there only because one of its sub-tasks matches.</li>
               </ul>
               <h3>List</h3>
@@ -341,7 +341,7 @@ export default function Guide({ currentUser }) {
               <div className="guide-table-wrap">
                 <table className="guide-table">
                   <thead>
-                    <tr><th>Action</th><th>Dev</th><th>Designer</th><th>QA</th><th>Team lead</th><th>Design lead</th><th>Manager</th><th>Admin</th><th>Super admin</th></tr>
+                    <tr><th scope="col">Action</th><th scope="col">Dev</th><th scope="col">Designer</th><th scope="col">QA</th><th scope="col">Team lead</th><th scope="col">Design lead</th><th scope="col">Manager</th><th scope="col">Admin</th><th scope="col">Super admin</th></tr>
                   </thead>
                   <tbody>
                     <Row what="See projects, tasks, sprints, insights, the QA board" r="dgqtlmas" />
@@ -429,8 +429,9 @@ function Tip({ children }) {
 
 // r: which roles may — d dev, g designer, q QA, t team lead, l design lead, m manager, a admin, s super admin.
 function Row({ what, r }) {
-  const mark = on => <td className={on ? 'guide-yes' : 'guide-no'}>{on ? '✓' : '—'}</td>
-  return <tr><td>{what}</td>{[...'dgqtlmas'].map(k => <Fragment key={k}>{mark(r.includes(k))}</Fragment>)}</tr>
+  // The marks are drawn; screen readers hear "Yes" / "No" instead of "check mark".
+  const mark = on => <td className={on ? 'guide-yes' : 'guide-no'}><span aria-hidden="true">{on ? '✓' : '—'}</span><span className="visually-hidden">{on ? 'Yes' : 'No'}</span></td>
+  return <tr><th scope="row">{what}</th>{[...'dgqtlmas'].map(k => <Fragment key={k}>{mark(r.includes(k))}</Fragment>)}</tr>
 }
 
 function Faq({ q, children }) {

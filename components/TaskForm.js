@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useId } from 'react'
 import PointsSelect from './PointsSelect'
 import { statusBlockedFor } from '../lib/roles'
 import { needsPoints, hasPoints, POINTS_NEEDED, POINTS_KEEP } from '../lib/story-points'
@@ -41,6 +41,9 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
   // must not send them: a stale acceptance list would undo a tick someone made since.
   const [storyAtOpen] = useState(() => JSON.stringify([initial?.userStory || null, initial?.acceptance || []]))
   const [newAc, setNewAc] = useState('')
+  const descId = useId()
+  const [descExpanded, setDescExpanded] = useState(false)
+  const [descOverflow, setDescOverflow] = useState(false)
   const [expanded, setExpanded] = useState(!quickAdd)
   const [addAnother, setAddAnother] = useState(false)
   const titleRef = useRef(null)
@@ -62,7 +65,7 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
   }
 
   const labelPicker = labels.length > 0 ? (
-    <div className="task-form-labels">
+    <div className="task-form-labels" role="group" aria-label="Team">
       <span className="task-form-labels-title">
         Team <span className="task-form-optional">(optional)</span>
       </span>
@@ -73,6 +76,7 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
             <button
               key={l.id}
               type="button"
+              aria-pressed={on}
               className="kanban-label-chip kanban-label-chip--toggle"
               style={{ background: on ? l.color : 'transparent', color: on ? '#fff' : l.color, borderColor: l.color }}
               onClick={() => toggleLabel(l.id)}
@@ -192,7 +196,7 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
                   aria-label="Acceptance criterion"
                   title={item.done ? `Met${item.doneBy ? ` by ${item.doneBy}` : ''}` : undefined}
                 />
-                <button type="button" className="task-check-remove" onClick={() => removeAc(item.id)} title="Remove criterion">✕</button>
+                <button type="button" className="task-check-remove" onClick={() => removeAc(item.id)} title="Remove criterion" aria-label="Remove criterion">✕</button>
               </li>
             ))}
           </ol>
@@ -200,7 +204,8 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
         <div className="task-check-add">
           <input
             className="form-input"
-            placeholder={acItems.length ? 'Add another criterion…' : 'Given… when… then… — one condition per line'}
+            placeholder={acItems.length ? 'Add another criterion — Enter to add' : 'Given… when… then… — Enter to add, one condition each'}
+            aria-label="New acceptance criterion"
             value={newAc}
             maxLength={MAX_ACCEPTANCE_TEXT}
             onChange={e => setNewAc(e.target.value)}
@@ -217,63 +222,78 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
     </div>
   )
 
+  // Every field carries a visible label (the same small caps as Description), so a
+  // select showing "Medium" or a blank date still says what it is.
+  const statusChoices = statusOptions(columns, isSubtask ? { parentId: true, status: arrivedStatus } : { status: initial?.status }, statusBlockedFor(currentUser))
   const advanced = (
     <>
-      {quickAdd && (
-        <input className="form-input task-num-input" placeholder="# override (e.g. 1.2.3)" value={form.numberOverride} onChange={f('numberOverride')} title="Custom number (leave blank for auto)" />
-      )}
-      <label className="task-form-desc">
-        <span className="task-form-labels-title">Description</span>
+      <div className="task-form-desc">
+        <div className="task-form-desc-head">
+          <span className="task-form-labels-title" id={descId}>Description</span>
+          {(descOverflow || descExpanded) && (
+            <button type="button" className="task-form-desc-toggle" onClick={() => setDescExpanded(v => !v)} aria-expanded={descExpanded}>
+              {descExpanded ? 'Collapse' : 'Expand — show all'}
+            </button>
+          )}
+        </div>
         <AutoTextarea
           className="form-input task-desc-input"
+          aria-labelledby={descId}
           placeholder="What needs doing and why — context, steps, links (optional)"
           value={form.description}
           onChange={f('description')}
           onKeyDown={onDescKeyDown}
           minRows={4}
-          maxHeight={480}
+          maxHeight={0.55}
+          expanded={descExpanded}
+          onOverflow={setDescOverflow}
         />
-        <span className="task-form-desc-hint">Links become clickable on the card · ⌘/Ctrl+Enter to save</span>
-      </label>
-      {!isSubtask && storyFields}
-      <div className="task-form-row">
-        <select className="form-input" value={form.status} onChange={f('status')}>
-          {statusOptions(columns, isSubtask ? { parentId: true, status: arrivedStatus } : { status: initial?.status }, statusBlockedFor(currentUser)).map(c => <option key={c.status} value={c.status}>{c.label}</option>)}
-        </select>
-        <select className="form-input" value={form.priority} onChange={f('priority')}>
-          <option value="low">Low priority</option>
-          <option value="medium">Medium priority</option>
-          <option value="high">High priority</option>
-          <option value="critical">Critical priority</option>
-        </select>
+        <span className="task-form-desc-hint">Drag the corner to resize · links become clickable on the card · ⌘/Ctrl+Enter to save</span>
+      </div>
+      <div className="task-form-grid">
+        <label className="task-form-date">
+          <span className="task-form-date-label">Status</span>
+          <select className="form-input" value={form.status} onChange={e => { setPointsError(''); f('status')(e) }}>
+            {statusChoices.map(c => <option key={c.status} value={c.status}>{c.label}</option>)}
+          </select>
+        </label>
+        <label className="task-form-date">
+          <span className="task-form-date-label">Priority</span>
+          <select className="form-input" value={form.priority} onChange={f('priority')}>
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+            <option value="critical">Critical</option>
+          </select>
+        </label>
         {/* Optional. Left blank the task counts as 1 in velocity and burndown, so a
             team that does not estimate loses nothing by ignoring this. */}
-        <PointsSelect
-          className="form-input task-points-input"
-          placeholder="Pts"
-          title="Story points, Fibonacci scale — needed before a story moves past To do"
-          value={form.points}
-          onChange={f('points')}
-        />
+        <label className="task-form-date">
+          <span className="task-form-date-label">Points</span>
+          <PointsSelect
+            className="form-input"
+            title="Story points, Fibonacci scale — needed before a story moves past To do"
+            value={form.points}
+            onChange={e => { setPointsError(''); f('points')(e) }}
+            aria-invalid={pointsError ? true : undefined}
+          />
+        </label>
         {categories.length > 0 && (
           // Blank is not "no category" but "inherit from the nearest ancestor" —
           // spelling that out here is cheaper than explaining it after the fact.
-          <select className="form-input" value={form.category || ''} onChange={f('category')} title="Category">
-            <option value="">
-              {inheritedCategory
-                ? `Inherit — ${categories.find(c => c.id === inheritedCategory)?.name || inheritedCategory}`
-                : 'No category'}
-            </option>
-            {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
+          <label className="task-form-date">
+            <span className="task-form-date-label">Category</span>
+            <select className="form-input" value={form.category || ''} onChange={f('category')}>
+              <option value="">
+                {inheritedCategory
+                  ? `Inherit — ${categories.find(c => c.id === inheritedCategory)?.name || inheritedCategory}`
+                  : 'No category'}
+              </option>
+              {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </label>
         )}
       </div>
-      {labelPicker}
-      {/* Stories only — a sub-task is in its story's epics, so the caller passes
-          showEpic just for a root create/edit. A story may be in several epics. */}
-      {showEpic && epics.length > 0 && (
-        <EpicPicker epics={epics} value={form.epicIds} onChange={next => setForm(p => ({ ...p, epicIds: next }))} />
-      )}
       <AssigneeInput
         value={form.assignees}
         options={assignees}
@@ -283,37 +303,60 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
       {showCreator && (
         form.assignedBy
           ? <div className="task-form-hint">Assigned by <strong>{form.assignedBy}</strong></div>
-          : <input className="form-input" placeholder="Your name (added by)" value={form.assignedBy || ''} onChange={f('assignedBy')} />
+          : <input className="form-input" placeholder="Your name (added by)" aria-label="Added by" value={form.assignedBy || ''} onChange={f('assignedBy')} />
       )}
-      <div className="task-form-row">
+      <div className="task-form-grid">
         <label className="task-form-date">
           <span className="task-form-date-label">Start</span>
-          <input className="form-input" type="date" title="Start date" value={form.startDate} onChange={f('startDate')} />
+          <input className="form-input" type="date" value={form.startDate} onChange={f('startDate')} />
         </label>
         <label className="task-form-date">
-          <span className="task-form-date-label">End</span>
-          <input className="form-input" type="date" title="End date" value={form.dueDate} onChange={f('dueDate')} />
+          <span className="task-form-date-label">Due</span>
+          <input className="form-input" type="date" value={form.dueDate} onChange={f('dueDate')} />
         </label>
-        {!quickAdd && (
-          <div style={{ display: 'flex', gap: 6, marginLeft: 'auto', alignItems: 'center' }}>
-            {pointsError && <span className="task-form-error" role="alert">{pointsError}</span>}
-            {addAnotherBox}
-            <button className="btn-ghost" type="button" onClick={onCancel} style={{ fontSize: 12 }}>Cancel</button>
-            <SubmitButton className="btn-primary" onClick={submit} style={{ fontSize: 12 }} disabled={!form.title.trim()}>
-              {label || 'Save'}
-            </SubmitButton>
-          </div>
+        {/* Quick add has no title row, so the number sits with the dates. */}
+        {quickAdd && (
+          <label className="task-form-date task-form-num">
+            <span className="task-form-date-label">Number <span className="task-form-optional">(optional)</span></span>
+            <input className="form-input task-num-input" placeholder="Auto, e.g. 1.2.3" value={form.numberOverride} onChange={f('numberOverride')} title="Custom number (leave blank for auto)" />
+          </label>
         )}
       </div>
+      {labelPicker}
+      {/* Stories only — a sub-task is in its story's epics, so the caller passes
+          showEpic just for a root create/edit. A story may be in several epics. */}
+      {showEpic && epics.length > 0 && (
+        <EpicPicker epics={epics} value={form.epicIds} onChange={next => setForm(p => ({ ...p, epicIds: next }))} />
+      )}
+      {!isSubtask && storyFields}
+      {!quickAdd && (
+        <div className="task-form-actions">
+          {pointsError && <span className="task-form-error" role="alert">{pointsError}</span>}
+          {addAnotherBox}
+          <button className="btn-ghost" type="button" onClick={onCancel}>Cancel</button>
+          <SubmitButton className="btn-primary" onClick={submit} disabled={!form.title.trim()} title={form.title.trim() ? undefined : 'Add a title first'}>
+            {label || 'Save'}
+          </SubmitButton>
+        </div>
+      )}
     </>
   )
+
+  // The title's placeholder says what to type; the label says it is required.
+  const titleHint = (titlePlaceholder || 'Task title').replace(/\s*\*\s*$/, '')
 
   if (!quickAdd) {
     return (
       <div className="task-form" onKeyDown={onFormKeyDown}>
-        <div className="task-form-row">
-          <input ref={titleRef} className="form-input" placeholder={titlePlaceholder || 'Task title *'} value={form.title} onChange={f('title')} onKeyDown={onTitleKeyDown} autoFocus required />
-          <input className="form-input task-num-input" placeholder="# override (e.g. 1.2.3)" value={form.numberOverride} onChange={f('numberOverride')} title="Custom number (leave blank for auto)" />
+        <div className="task-form-title-row">
+          <label className="task-form-date">
+            <span className="task-form-date-label">Title <span className="task-form-req" aria-hidden="true">*</span></span>
+            <input ref={titleRef} className="form-input" placeholder={titleHint} value={form.title} onChange={f('title')} onKeyDown={onTitleKeyDown} autoFocus required aria-required="true" />
+          </label>
+          <label className="task-form-date task-form-num">
+            <span className="task-form-date-label">Number <span className="task-form-optional">(optional)</span></span>
+            <input className="form-input task-num-input" placeholder="Auto, e.g. 1.2.3" value={form.numberOverride} onChange={f('numberOverride')} title="Custom number (leave blank for auto)" />
+          </label>
         </div>
         {advanced}
       </div>
@@ -328,6 +371,7 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
           ref={titleRef}
           className="form-input task-quick-input"
           placeholder={titlePlaceholder || 'Sub-task title…'}
+          aria-label="Title"
           value={form.title}
           onChange={f('title')}
           onKeyDown={onTitleKeyDown}

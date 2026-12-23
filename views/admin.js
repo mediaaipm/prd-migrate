@@ -280,7 +280,7 @@ function AdminPermissionEditor({ admin, onSaved }) {
   }
 
   return (
-    <div style={{ padding: '10px 16px 14px', background: 'var(--sidebar-bg)', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <div style={{ padding: '10px 16px 14px', background: 'var(--surface-2)', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 12 }}>
       <PermissionGrid selected={perms} onToggle={toggle} />
 
       {projects.length > 0 && (
@@ -329,7 +329,7 @@ function AdminPasswordEditor({ adminName, onSaved }) {
   }
 
   return (
-    <div style={{ padding: '10px 16px 14px', background: 'var(--sidebar-bg)', borderTop: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 8 }}>
+    <div style={{ padding: '10px 16px 14px', background: 'var(--surface-2)', borderTop: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 8 }}>
       <div style={{ position: 'relative', flex: 1, maxWidth: 280 }}>
         <input
           className="form-input"
@@ -498,12 +498,8 @@ function AdminsTab() {
                 key={perm}
                 type="button"
                 onClick={() => setNewPerms(prev => active ? prev.filter(p => p !== perm) : [...prev, perm])}
-                style={{
-                  fontSize: 11, padding: '3px 8px', borderRadius: 4, cursor: 'pointer', border: '1px solid',
-                  borderColor: active ? 'var(--accent, #818cf8)' : 'var(--border)',
-                  background: active ? 'rgba(129,140,248,0.12)' : 'transparent',
-                  color: active ? 'var(--accent, #818cf8)' : 'var(--muted)',
-                }}
+                aria-pressed={active}
+                className={`perm-chip perm-chip--sm${active ? ' is-on' : ''}`}
               >
                 {active ? '✓ ' : ''}{PERMISSION_LABELS[perm]}
               </button>
@@ -1094,7 +1090,7 @@ function Snapshots() {
                 </div>
               </div>
               {expanded === s.id && (
-                <div style={{ padding: '8px 16px 14px', background: 'var(--sidebar-bg)', fontSize: 13 }}>
+                <div style={{ padding: '8px 16px 14px', background: 'var(--surface-2)', fontSize: 13 }}>
                   {!detail[s.id] ? (
                     <span style={{ color: 'var(--muted)' }}>Loading…</span>
                   ) : (

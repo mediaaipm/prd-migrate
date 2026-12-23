@@ -16,6 +16,21 @@ export default function TaskContextMenu({ x, y, items, onClose }) {
     setPos({ left, top })
   }, [x, y])
 
+  // Keyboard: focus the first item; ↑/↓ move, Home/End jump (Esc closes, below).
+  useEffect(() => { ref.current?.querySelector('[role="menuitem"]')?.focus({ preventScroll: true }) }, [])
+  function onMenuKey(e) {
+    const list = [...(ref.current?.querySelectorAll('[role="menuitem"]') || [])]
+    if (!list.length) return
+    const i = list.indexOf(document.activeElement)
+    let next = null
+    if (e.key === 'ArrowDown') next = list[(i + 1) % list.length]
+    else if (e.key === 'ArrowUp') next = list[(i - 1 + list.length) % list.length]
+    else if (e.key === 'Home') next = list[0]
+    else if (e.key === 'End') next = list[list.length - 1]
+    else if (e.key === 'Tab') { e.preventDefault(); onClose(); return }
+    if (next) { e.preventDefault(); next.focus() }
+  }
+
   useEffect(() => {
     const close = () => onClose()
     const onKey = e => { if (e.key === 'Escape') onClose() }
@@ -35,17 +50,21 @@ export default function TaskContextMenu({ x, y, items, onClose }) {
     <div
       ref={ref}
       className="ctx-menu"
+      role="menu"
       style={{ left: pos.left, top: pos.top }}
+      onKeyDown={onMenuKey}
       onClick={e => e.stopPropagation()}
       onContextMenu={e => { e.preventDefault(); e.stopPropagation() }}
     >
       {items.map((it, i) => (
         <button
           key={i}
+          type="button"
+          role="menuitem"
           className={`ctx-menu-item${it.danger ? ' ctx-menu-item--danger' : ''}`}
           onClick={() => { onClose(); it.onClick?.() }}
         >
-          {it.icon && <span className="ctx-menu-icon">{it.icon}</span>}
+          {it.icon && <span className="ctx-menu-icon" aria-hidden="true">{it.icon}</span>}
           {it.label}
         </button>
       ))}

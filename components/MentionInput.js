@@ -1,4 +1,6 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useId, useEffect, useLayoutEffect } from 'react'
+
+const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
 // Text input with @mention autocomplete. Type "@" then a name → dropdown of
 // people; picking one inserts a token that parseMentions (KanbanBoard) resolves,
@@ -19,8 +21,13 @@ function activeMention(value, caret) {
   return { query: m[1].toLowerCase(), start: caret - m[0].length }
 }
 
-export default function MentionInput({ value, onChange, onSubmit, people = [], className = 'form-input', style, placeholder, autoFocus }) {
+// `multiline`: a textarea that grows with the text (up to ~8 lines); Enter still
+// submits, Shift+Enter adds a line.
+const MAX_MULTILINE_PX = 180
+
+export default function MentionInput({ value, onChange, onSubmit, people = [], className = 'form-input', style, placeholder, autoFocus, multiline = false, 'aria-label': ariaLabel }) {
   const inputRef = useRef(null)
+  const listId = useId()
   const [caret, setCaret] = useState(0)
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
@@ -34,6 +41,16 @@ export default function MentionInput({ value, onChange, onSubmit, people = [], c
       }).slice(0, 8)
     : []
   const showList = !!mention && matches.length > 0
+
+  // Grow the textarea with its content; back to one line once posted.
+  useIsoLayoutEffect(() => {
+    const el = inputRef.current
+    if (!multiline || !el) return
+    el.style.height = 'auto'
+    const h = Math.min(el.scrollHeight + (el.offsetHeight - el.clientHeight), MAX_MULTILINE_PX)
+    el.style.height = h + 'px'
+    el.style.overflowY = el.scrollHeight > h ? 'auto' : 'hidden'
+  }, [value, multiline])
 
   function sync(e) {
     onChange(e.target.value)
@@ -63,18 +80,26 @@ export default function MentionInput({ value, onChange, onSubmit, people = [], c
       if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); pick(matches[active] || matches[0]); return }
       if (e.key === 'Escape') { e.preventDefault(); setOpen(false); return }
     }
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); onSubmit?.() }
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent?.isComposing) { e.preventDefault(); onSubmit?.() }
   }
 
+  const Field = multiline ? 'textarea' : 'input'
   return (
     <div className="mention-input-wrap">
-      <input
+      <Field
         ref={inputRef}
-        className={className}
+        className={multiline ? `${className} mention-input--multi` : className}
         style={style}
         placeholder={placeholder}
         value={value}
         autoFocus={autoFocus}
+        rows={multiline ? 1 : undefined}
+        aria-label={ariaLabel}
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={showList}
+        aria-controls={showList ? listId : undefined}
+        aria-activedescendant={showList ? `${listId}-${active}` : undefined}
         onChange={sync}
         onKeyUp={e => setCaret(e.target.selectionStart || 0)}
         onClick={e => setCaret(e.target.selectionStart || 0)}
@@ -82,10 +107,13 @@ export default function MentionInput({ value, onChange, onSubmit, people = [], c
         onBlur={() => setTimeout(() => setOpen(false), 120)}
       />
       {showList && (
-        <div className="assignee-suggest mention-suggest">
+        <div className="assignee-suggest mention-suggest" role="listbox" id={listId} aria-label="People to mention">
           {matches.map((p, i) => (
             <div
               key={p.name}
+              id={`${listId}-${i}`}
+              role="option"
+              aria-selected={i === active}
               className={`assignee-suggest-item ${i === active ? 'active' : ''}`}
               onMouseDown={e => { e.preventDefault(); pick(p) }}
               onMouseEnter={() => setActive(i)}

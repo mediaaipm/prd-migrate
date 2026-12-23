@@ -25,6 +25,12 @@ const KanbanBoard = dynamic(() => import('../../../components/KanbanBoard'), { l
 const CalendarView = dynamic(() => import('../../../components/CalendarView'), { loading: viewLoading })
 
 
+const VIEW_MODES = [
+  { id: 'list', label: 'List', title: 'List view' },
+  { id: 'kanban', label: 'Board', title: 'Kanban board' },
+  { id: 'calendar', label: 'Calendar', title: 'Calendar view (by due date)' },
+]
+
 const STATUS_COUNT_COLUMNS = [
   { status: 'backlog',     label: 'Backlog',     color: '#94a3b8' },
   { status: 'todo',        label: 'To Do',       color: '#3b82f6' },
@@ -49,15 +55,16 @@ function countStatuses(tasks, into = {}) {
 function StatusCounts({ tasks, offPage }) {
   const counts = countStatuses(tasks, { ...offPage })
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+    <div className="status-count-row" role="list" aria-label="Tasks by status">
       {/* The hue is data; the wash, border and dark-mode ink lift live in CSS,
           which is the only place that can tell which theme is on. */}
       {/* Only statuses that hold work — a row of zeros is noise. */}
       {STATUS_COUNT_COLUMNS.filter(c => counts[c.status]).map(c => (
-        <span key={c.status} className="status-count-chip" style={{ '--status-color': c.color }}>
-          <span className="status-count-dot" />
+        <span key={c.status} role="listitem" className="status-count-chip" style={{ '--status-color': c.color }}
+          title={`${counts[c.status]} task${counts[c.status] === 1 ? '' : 's'} in ${c.label} (stories and sub-tasks)`}>
+          <span className="status-count-dot" aria-hidden="true" />
           {c.label}
-          <span style={{ fontWeight: 800 }}>{counts[c.status] || 0}</span>
+          <span className="status-count-num">{counts[c.status] || 0}</span>
         </span>
       ))}
     </div>
@@ -376,8 +383,8 @@ export default function TasksPage({ currentUser }) {
   // Another version list starts with old closed work hidden again.
   useEffect(() => { setShowAllClosed(false) }, [apiBase])
 
+  // Export used to call a leftover setShowExportMenu() and threw before downloading.
   async function handleExport(format) {
-    setShowExportMenu(false)
     const params = new URLSearchParams({ format })
     if (version) params.set('version', version)
     const res = await apiFetch(`/api/projects/${slug}/export?${params}`)
@@ -485,22 +492,17 @@ export default function TasksPage({ currentUser }) {
           title="Tasks"
           subtitle={null}
           actions={<>
-            <div className="kanban-view-toggle">
-              <button
-                className={`kanban-view-btn${viewMode === 'list' ? ' active' : ''}`}
-                onClick={() => { if (viewMode !== 'list') { setFilters(null); setViewMode('list') } }}
-                title="List view"
-              >List</button>
-              <button
-                className={`kanban-view-btn${viewMode === 'kanban' ? ' active' : ''}`}
-                onClick={() => { if (viewMode !== 'kanban') { setFilters(null); setViewMode('kanban') } }}
-                title="Kanban board"
-              >Board</button>
-              <button
-                className={`kanban-view-btn${viewMode === 'calendar' ? ' active' : ''}`}
-                onClick={() => { if (viewMode !== 'calendar') { setFilters(null); setViewMode('calendar') } }}
-                title="Calendar view"
-              >Calendar</button>
+            <div className="kanban-view-toggle" role="group" aria-label="View">
+              {VIEW_MODES.map(m => (
+                <button
+                  key={m.id}
+                  type="button"
+                  className={`kanban-view-btn${viewMode === m.id ? ' active' : ''}`}
+                  aria-pressed={viewMode === m.id}
+                  onClick={() => { if (viewMode !== m.id) { setFilters(null); setViewMode(m.id) } }}
+                  title={m.title}
+                >{m.label}</button>
+              ))}
             </div>
             <MoreMenu
               label="More task actions"
@@ -555,7 +557,7 @@ export default function TasksPage({ currentUser }) {
 
         {!loading && viewMode !== 'calendar' && pageInfo.nextCursor && (
           <div className="task-load-more">
-            <button type="button" className="btn-secondary" onClick={loadMore} disabled={loadingMore}>
+            <button type="button" className="btn-ghost" onClick={loadMore} disabled={loadingMore}>
               {loadingMore ? 'Loading…' : `Show ${Math.min(PAGE, pageInfo.total - rootCount.current)} more stories`}
             </button>
             <span className="muted">{rootCount.current} of {pageInfo.total} stories loaded</span>
@@ -566,21 +568,23 @@ export default function TasksPage({ currentUser }) {
           <div className="section-card" style={{ marginTop: 12 }}>
             <div className="section-card-header">
               <button
+                type="button"
+                className="archived-toggle"
                 onClick={() => setShowArchived(v => !v)}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 600, color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 6, padding: 0 }}
+                aria-expanded={showArchived}
               >
-                {showArchived ? '▾' : '▸'} Archived ({archivedTasks.length})
+                <span aria-hidden="true">{showArchived ? '▾' : '▸'}</span> Archived ({archivedTasks.length})
               </button>
             </div>
             {showArchived && (
               <div className="archived-list">
                 {archivedTasks.map(t => (
                   <div key={t.id} className="archived-row">
-                    {t.number && <span className="task-number" style={{ fontSize: 11 }}>{t.number}</span>}
+                    {t.number && <span className="task-number archived-number">{t.number}</span>}
                     <span className="archived-title">{t.title}</span>
-                    <button className="btn-ghost" style={{ fontSize: 12 }} onClick={() => restoreTask(t.id)}>Restore</button>
+                    <button type="button" className="btn-ghost archived-btn" onClick={() => restoreTask(t.id)} aria-label={`Restore ${t.title}`}>Restore</button>
                     {currentUser?.isAdmin && (
-                      <button className="btn-ghost" style={{ fontSize: 12, color: 'var(--tint-red-fg)' }} onClick={() => permaDeleteTask(t.id)}>Delete</button>
+                      <button type="button" className="btn-ghost archived-btn archived-btn--danger" onClick={() => permaDeleteTask(t.id)} aria-label={`Delete ${t.title} permanently`}>Delete</button>
                     )}
                   </div>
                 ))}
@@ -591,35 +595,40 @@ export default function TasksPage({ currentUser }) {
 
         {showIdSettings && (
           <div className="kanban-modal-overlay" onClick={e => { if (e.target === e.currentTarget) setShowIdSettings(false) }}>
-            <div className="kanban-modal" style={{ maxWidth: 420 }}>
+            <div className="kanban-modal kanban-modal--narrow" role="dialog" aria-modal="true" aria-labelledby="task-id-settings-title"
+              onKeyDown={e => { if (e.key === 'Escape') setShowIdSettings(false) }}>
               <div className="kanban-modal-header">
-                <span>Task IDs</span>
-                <button className="kanban-modal-close" onClick={() => setShowIdSettings(false)}>✕</button>
+                <span id="task-id-settings-title">Task IDs</span>
+                <button type="button" className="kanban-modal-close" onClick={() => setShowIdSettings(false)} aria-label="Close">✕</button>
               </div>
               <div className="task-form">
-                <div className="task-assignees-label" style={{ marginBottom: 6 }}>Task ID prefix</div>
+                <label className="task-assignees-label id-settings-label" htmlFor="task-id-prefix">Task ID prefix</label>
                 <input
-                  className="form-input"
+                  id="task-id-prefix"
+                  className="form-input id-settings-prefix"
                   placeholder="e.g. ENG, MED, CON, WAR"
                   value={idDraft.prefix}
                   maxLength={8}
+                  autoFocus
                   onChange={e => setIdDraft(d => ({ ...d, prefix: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '') }))}
-                  style={{ textTransform: 'uppercase' }}
+                  onKeyDown={e => { if (e.key === 'Enter') saveIdSettings() }}
                 />
-                <div className="task-assignees-label" style={{ margin: '12px 0 6px' }}>Start number</div>
+                <label className="task-assignees-label id-settings-label id-settings-label--gap" htmlFor="task-id-start">Start number</label>
                 <input
+                  id="task-id-start"
                   className="form-input"
                   type="number"
                   min={1}
                   placeholder="1"
                   value={idDraft.start}
                   onChange={e => setIdDraft(d => ({ ...d, start: e.target.value.replace(/[^0-9]/g, '') }))}
+                  onKeyDown={e => { if (e.key === 'Enter') saveIdSettings() }}
                 />
-                <p style={{ fontSize: 11, color: 'var(--muted)', margin: '8px 0 0' }}>
+                <p className="id-settings-hint">
                   Tasks show <strong>{(idDraft.prefix || 'ENG')}-{idDraft.start || '1'}</strong>. New ids count up from the largest existing one, never below the start. Existing ids never change. Leave prefix blank to hide ids.
                 </p>
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
-                  <button className="btn-ghost" onClick={() => setShowIdSettings(false)}>Cancel</button>
+                <div className="sprint-modal-actions id-settings-actions">
+                  <button type="button" className="btn-ghost" onClick={() => setShowIdSettings(false)}>Cancel</button>
                   <SubmitButton className="btn-primary" onClick={saveIdSettings}>Save</SubmitButton>
                 </div>
               </div>
@@ -628,57 +637,54 @@ export default function TasksPage({ currentUser }) {
         )}
 
         {showImport && (
-          <div
-            style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 16 }}
-            onClick={e => { if (e.target === e.currentTarget) setShowImport(false) }}
-          >
-            <div style={{ background: 'var(--surface)', borderRadius: 14, width: '100%', maxWidth: 480, boxShadow: '0 20px 60px rgba(0,0,0,.18)' }}>
-              <div style={{ padding: '18px 22px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <h2 style={{ fontSize: 16, fontWeight: 800, margin: 0 }}>Import Tasks</h2>
-                <button onClick={() => setShowImport(false)} style={{ background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', color: 'var(--muted)', lineHeight: 1 }}>×</button>
+          <div className="kanban-modal-overlay" onClick={e => { if (e.target === e.currentTarget && !importing) setShowImport(false) }}>
+            <div className="kanban-modal" role="dialog" aria-modal="true" aria-labelledby="import-tasks-title"
+              onKeyDown={e => { if (e.key === 'Escape' && !importing) setShowImport(false) }}>
+              <div className="kanban-modal-header">
+                <span id="import-tasks-title">Import tasks{version ? ` into v${version}` : ''}</span>
+                <button type="button" className="kanban-modal-close" onClick={() => setShowImport(false)} disabled={importing} aria-label="Close">✕</button>
               </div>
-              <form onSubmit={handleImport} style={{ padding: '20px 22px' }}>
-                <div style={{ marginBottom: 16 }}>
-                  <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', display: 'block', marginBottom: 8 }}>Format</label>
-                  <div style={{ display: 'flex', gap: 16 }}>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 13 }}>
-                      <input type="radio" value="csv" checked={importFormat === 'csv'} onChange={() => setImportFormat('csv')} />
+              <form onSubmit={handleImport} className="task-form import-form">
+                <fieldset className="import-field">
+                  <legend className="import-label">Format</legend>
+                  <div className="import-radios">
+                    <label className="import-radio">
+                      <input type="radio" name="import-format" value="csv" checked={importFormat === 'csv'} onChange={() => setImportFormat('csv')} autoFocus={importFormat === 'csv'} />
                       CSV
                     </label>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: 13 }}>
-                      <input type="radio" value="json" checked={importFormat === 'json'} onChange={() => setImportFormat('json')} />
+                    <label className="import-radio">
+                      <input type="radio" name="import-format" value="json" checked={importFormat === 'json'} onChange={() => setImportFormat('json')} autoFocus={importFormat === 'json'} />
                       JSON
                     </label>
                   </div>
-                </div>
-                <div style={{ marginBottom: 12 }}>
-                  <label style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', display: 'block', marginBottom: 8 }}>File</label>
+                </fieldset>
+                <div className="import-field">
+                  <label className="import-label" htmlFor="import-file">File</label>
                   <input
+                    id="import-file"
+                    className="import-file"
                     type="file"
                     accept={importFormat === 'csv' ? '.csv,text/csv' : '.json,application/json'}
                     onChange={e => { setImportFile(e.target.files?.[0] || null); setImportError(''); setImportSuccess('') }}
-                    style={{ fontSize: 13 }}
                   />
                 </div>
                 {importFormat === 'csv' && (
-                  <p style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 14, lineHeight: 1.5 }}>
-                    Required header: <code>title</code>. Optional: <code>status</code>, <code>priority</code>, <code>assignees</code> (semicolon-separated), <code>startDate</code>, <code>dueDate</code>, <code>description</code>
+                  <p className="task-form-hint import-hint">
+                    Required header: <code>title</code>. Optional: <code>status</code>, <code>priority</code>, <code>points</code>, <code>team</code>, <code>assignees</code> (semicolon-separated), <code>startDate</code>, <code>dueDate</code>, <code>description</code>
                   </p>
                 )}
                 {importFormat === 'json' && (
-                  <p style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 14, lineHeight: 1.5 }}>
+                  <p className="task-form-hint import-hint">
                     Accepts the JSON export format or a plain array of task objects.
                   </p>
                 )}
-                {importError && <p style={{ color: 'var(--tint-red-fg)', fontSize: 13, marginBottom: 12 }}>{importError}</p>}
-                {importSuccess && <p style={{ color: 'var(--tint-green-fg)', fontSize: 13, marginBottom: 12 }}>{importSuccess}</p>}
-                <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                  <button type="button" onClick={() => setShowImport(false)} className="btn-ghost" style={{ fontSize: 13, padding: '7px 16px' }}>Cancel</button>
-                  <button
-                    type="submit"
-                    disabled={!importFile || importing}
-                    style={{ fontSize: 13, padding: '7px 16px', borderRadius: 8, border: 'none', background: 'var(--tint-indigo-fg)', color: 'var(--surface)', fontWeight: 600, cursor: importFile && !importing ? 'pointer' : 'not-allowed', opacity: importFile && !importing ? 1 : 0.6 }}
-                  >
+                {importError && <p className="import-msg import-msg--error" role="alert">{importError}</p>}
+                {importSuccess && <p className="import-msg import-msg--ok" role="status">{importSuccess}</p>}
+                <div className="sprint-modal-actions">
+                  <button type="button" onClick={() => setShowImport(false)} className="btn-ghost" disabled={importing}>
+                    {importSuccess ? 'Close' : 'Cancel'}
+                  </button>
+                  <button type="submit" className="btn-primary" disabled={!importFile || importing}>
                     {importing ? 'Importing…' : 'Import'}
                   </button>
                 </div>

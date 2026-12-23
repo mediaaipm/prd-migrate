@@ -84,14 +84,14 @@ export default function ProjectSprints({ currentUser }) {
             {active && <> · <strong>{active.name}</strong> is running</>}
           </>}
           actions={canManage && <>
-            <button className="btn-ghost" onClick={() => setShowCadence(true)}>⚙ Settings</button>
+            <button className="btn-ghost" onClick={() => setShowCadence(true)} title="Sprint length, auto-close / auto-start and board columns">⚙ Settings</button>
             <button className="btn-primary" onClick={() => setCreating(true)}>+ New Sprint</button>
           </>}
         />
 
-        <div className="epic-filters" role="tablist">
+        <div className="epic-filters" role="tablist" aria-label="Sprint views">
           {TABS.map(t => (
-            <button key={t.key} role="tab" aria-selected={tab === t.key} className={`epic-filter${tab === t.key ? ' is-on' : ''}`} onClick={() => go(t.key)}>
+            <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={`epic-filter${tab === t.key ? ' is-on' : ''}`} onClick={() => go(t.key)}>
               {t.label}
               {t.key === 'all' && sprints.length > 0 && <span className="epic-filter-count">{sprints.length}</span>}
             </button>
@@ -99,7 +99,12 @@ export default function ProjectSprints({ currentUser }) {
         </div>
 
         {forbidden && <div className="section-card epic-empty">You don't have access to sprints in this project.</div>}
-        {error && <div className="kanban-col-error">{error}</div>}
+        {error && !forbidden && (
+          <div className="kanban-col-error sprint-load-error" role="alert">
+            <span>{error}</span>
+            <button type="button" className="btn-ghost epic-btn-sm" onClick={reload}>Retry</button>
+          </div>
+        )}
         {loading && !forbidden && <span className="skeleton sprint-skeleton" />}
 
         {!loading && !forbidden && tab === 'current' && (
@@ -144,7 +149,7 @@ export default function ProjectSprints({ currentUser }) {
           />
         )}
         {!forbidden && tab === 'metrics' && (
-          <div className="section-card" id="sprint-analytics">
+          <div className="section-card sprint-metrics-card" id="sprint-analytics">
             <SprintAnalytics
               slug={slug}
               currentUser={currentUser}

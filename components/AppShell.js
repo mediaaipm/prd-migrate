@@ -54,41 +54,39 @@ function LoginScreen({ onLogin }) {
   }
 
   return (
-    <div style={{
-      // No background here — body already paints --bg, and an opaque fill would
-      // hide the ambient dot lattice on the one screen with room for it.
-      minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center',
-    }}>
-      <form onSubmit={handleSubmit} style={{
-        background: 'var(--sidebar-bg)', borderRadius: 12, padding: '40px 36px',
-        display: 'flex', flexDirection: 'column', gap: 16, minWidth: 320,
-        boxShadow: '0 8px 32px rgba(0,0,0,.4)',
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-          <img src="/bird.png" alt="logo" width={36} height={36} style={{ borderRadius: 6, objectFit: 'contain' }} />
+    // No background here — body already paints --bg, and an opaque fill would hide
+    // the ambient dot lattice on the one screen with room for it.
+    <main className="login-screen">
+      <form className="login-card" onSubmit={handleSubmit} aria-labelledby="login-title">
+        <div className="login-brand">
+          <img src="/bird.png" alt="" width={36} height={36} className="login-logo" />
           <div>
-            <div style={{ fontWeight: 700, fontSize: 15, color: '#fff' }}>Sanatan Sansaar</div>
-            <div style={{ fontSize: 12, color: 'var(--muted)' }}>Task Manager</div>
+            <div className="login-brand-name">Sanatan Sansaar</div>
+            <div className="login-brand-sub">Task Manager</div>
           </div>
         </div>
         {accountOptions ? (
           <>
-            <p style={{ fontSize: 13, color: 'var(--muted)', margin: 0 }}>
-              This username has multiple accounts. Sign in as:
-            </p>
-            {accountOptions.map(opt => (
-              <button
-                key={opt.name}
-                type="button"
-                className="btn-primary"
-                disabled={loading}
-                onClick={() => attemptLogin(opt.name)}
-                style={{ textAlign: 'left' }}
-              >
-                {opt.name} · <span style={{ opacity: 0.8, textTransform: 'capitalize' }}>{opt.role || 'user'}</span>
-              </button>
-            ))}
-            {error && <p style={{ color: '#f87171', fontSize: 13, margin: 0 }}>{error}</p>}
+            <h1 id="login-title" className="login-title">Choose an account</h1>
+            <p className="login-sub">This username has more than one account. Sign in as:</p>
+            <div className="login-accounts">
+              {accountOptions.map(opt => (
+                <button
+                  key={opt.name}
+                  type="button"
+                  className="login-account"
+                  disabled={loading}
+                  onClick={() => attemptLogin(opt.name)}
+                >
+                  <span className="login-account-avatar" aria-hidden="true">{String(opt.name || '?').charAt(0).toUpperCase()}</span>
+                  <span className="login-account-text">
+                    <strong>{opt.name}</strong>
+                    <span>{opt.role || 'user'}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+            {error && <p className="login-error" role="alert">{error}</p>}
             <button
               type="button"
               className="btn-ghost"
@@ -100,32 +98,43 @@ function LoginScreen({ onLogin }) {
           </>
         ) : (
           <>
-        <input
-          className="form-input"
-          placeholder="Username"
-          autoComplete="username"
-          value={form.username}
-          onChange={e => setForm(f => ({ ...f, username: e.target.value }))}
-          autoFocus
-          required
-        />
-        <input
-          className="form-input"
-          type="password"
-          placeholder="Password"
-          autoComplete="current-password"
-          value={form.password}
-          onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
-          required
-        />
-        {error && <p style={{ color: '#f87171', fontSize: 13, margin: 0 }}>{error}</p>}
-        <button className="btn-primary" type="submit" disabled={loading} style={{ marginTop: 4 }}>
-          {loading ? 'Signing in…' : 'Sign in'}
-        </button>
+            <h1 id="login-title" className="login-title">Sign in</h1>
+            <label className="login-field">
+              <span>Username</span>
+              <input
+                className="form-input"
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={form.username}
+                onChange={e => setForm(f => ({ ...f, username: e.target.value }))}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? 'login-error' : undefined}
+                autoFocus
+                required
+              />
+            </label>
+            <label className="login-field">
+              <span>Password</span>
+              <input
+                className="form-input"
+                type="password"
+                autoComplete="current-password"
+                value={form.password}
+                onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? 'login-error' : undefined}
+                required
+              />
+            </label>
+            {error && <p id="login-error" className="login-error" role="alert">{error}</p>}
+            <button className="btn-primary login-submit" type="submit" disabled={loading}>
+              {loading ? 'Signing in…' : 'Sign in'}
+            </button>
           </>
         )}
       </form>
-    </div>
+    </main>
   )
 }
 

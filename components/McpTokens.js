@@ -13,12 +13,14 @@ function when(iso) {
   return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
-function Copy({ text, label = 'Copy' }) {
+function Copy({ text, label = 'Copy', what }) {
   const [done, setDone] = useState(false)
   return (
     <button
       type="button"
       className="btn-ghost btn-sm"
+      aria-label={what && !done ? `${label} ${what}` : undefined}
+      aria-live="polite"
       onClick={() => { navigator.clipboard?.writeText(text).then(() => { setDone(true); setTimeout(() => setDone(false), 1500) }).catch(() => {}) }}
     >{done ? 'Copied' : label}</button>
   )
@@ -69,7 +71,8 @@ export default function McpTokens() {
   return (
     <>
 
-        {error && <div className="kanban-col-error">{error}</div>}
+        {error && <div className="kanban-col-error" role="alert">{error}</div>}
+        {!data && !error && <div className="section-card tok-loading" role="status">Loading your tokens…</div>}
         {data?.unavailable && <div className="section-card epic-empty">{data.unavailable}</div>}
 
         {fresh && (
@@ -77,21 +80,27 @@ export default function McpTokens() {
             <div className="tok-fresh-head"><strong>New token “{fresh.info.label}”</strong> — copy it now. It is not shown again.</div>
             <div className="tok-fresh-row">
               <code className="tok-code">{fresh.token}</code>
-              <Copy text={fresh.token} />
+              <Copy text={fresh.token} what="the new token" />
             </div>
           </section>
         )}
 
         {data && !data.unavailable && (
-          <section className="section-card tok-card">
+          <section className="section-card tok-card" aria-labelledby="tok-list-h">
+            <div className="tok-section-head">
+              <h2 id="tok-list-h" className="tok-h">Your tokens and connected apps</h2>
+              <span className="tok-count">{data.tokens.length} of {data.max}</span>
+            </div>
             <form className="tok-form" onSubmit={create}>
               <input className="form-input" placeholder="Name, e.g. Claude Code on my laptop" maxLength={60} value={label} onChange={e => setLabel(e.target.value)} aria-label="Token name" />
               <select className="form-input" value={days} onChange={e => setDays(Number(e.target.value))} aria-label="Expires after">
                 {(data.expiryDays || []).map(d => <option key={d} value={d}>Expires in {d} days</option>)}
               </select>
-              <button className="btn-primary" disabled={busy || data.tokens.length >= data.max}>{busy ? 'Creating…' : 'Create token'}</button>
+              <button type="submit" className="btn-primary" disabled={busy || data.tokens.length >= data.max}>{busy ? 'Creating…' : 'Create token'}</button>
             </form>
-            {data.tokens.length === 0 ? <p className="tok-empty">No tokens yet.</p> : (
+            {data.tokens.length >= data.max && <p className="tok-note">You have reached the limit of {data.max}. Revoke one to create another.</p>}
+            {data.tokens.length === 0 ? <p className="tok-empty">No tokens or connected apps yet. Create a token above, or connect with sign-in below.</p> : (
+              <div className="tok-table-wrap">
               <table className="tok-table">
                 <thead><tr><th>Name</th><th>Created</th><th>Expires</th><th>Last used</th><th /></tr></thead>
                 <tbody>
@@ -101,11 +110,12 @@ export default function McpTokens() {
                       <td>{when(t.createdAt)}</td>
                       <td>{t.expired ? 'Expired' : when(t.expiresAt)}</td>
                       <td>{t.lastUsedAt ? when(t.lastUsedAt) : 'Never'}</td>
-                      <td className="tok-actions"><button className="btn-ghost btn-sm" onClick={() => revoke(t)}>Revoke</button></td>
+                      <td className="tok-actions"><button type="button" className="btn-ghost btn-sm" onClick={() => revoke(t)} aria-label={`Revoke ${t.label}`}>Revoke</button></td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+              </div>
             )}
             <p className="tok-note">Up to {data.max} tokens and connected apps. A token stops working when it expires, when you revoke it, or when your password changes. Treat it like a password.</p>
           </section>
@@ -128,7 +138,7 @@ export default function McpTokens() {
           <p className="tok-note">Server URL: <code>{url}</code> · Streamable HTTP · header <code>Authorization: Bearer &lt;token&gt;</code>{fresh ? '' : ' — create a token above and these fill in with it'}.</p>
           {snippets.map(s => (
             <div key={s.name} className="tok-snippet">
-              <div className="tok-snippet-head"><span>{s.name}</span><Copy text={s.text} /></div>
+              <div className="tok-snippet-head"><span>{s.name}</span><Copy text={s.text} what={`${s.name} setup`} /></div>
               <pre className="tok-pre">{s.text}</pre>
             </div>
           ))}

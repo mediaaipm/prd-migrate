@@ -16,8 +16,19 @@ export default function CategoryManager({ slug, categories, tasks = [], currentU
   const [error, setError] = useState('')
   const [newName, setNewName] = useState('')
   const [newColor, setNewColor] = useState(CAT_COLORS[0])
+  // Names being typed, by id. Saved on blur / Enter — saving on every keystroke
+  // sent one PUT per letter and repainted the board's rails mid-word.
+  const [names, setNames] = useState({})
 
   useEffect(() => { setDraft(categories) }, [categories])
+
+  // Esc closes, like every other dialog. An Esc inside a name being typed puts
+  // the old name back instead (handled on the input).
+  useEffect(() => {
+    const onKey = e => { if (e.key === 'Escape' && !e.defaultPrevented) onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
 
   // Tasks that name a category id that is no longer defined. They stay visible on
   // the board via categoriesWithTaskValues(); this is where they get cleaned up.
@@ -59,6 +70,15 @@ export default function CategoryManager({ slug, categories, tasks = [], currentU
     commit(draft.map(c => (c.id === id ? { ...c, name } : c)))
   }
 
+  // Commit a typed name. Blank or unchanged → nothing saved, old name shown again.
+  function finishRename(id) {
+    if (!(id in names)) return
+    const next = names[id].trim()
+    setNames(({ [id]: _, ...rest }) => rest)
+    const cur = draft.find(c => c.id === id)
+    if (next && cur && next !== cur.name) rename(id, next)
+  }
+
   function recolor(id, color) {
     commit(draft.map(c => (c.id === id ? { ...c, color } : c)))
   }
@@ -95,10 +115,10 @@ export default function CategoryManager({ slug, categories, tasks = [], currentU
 
   return (
     <div className="kanban-modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="kanban-modal" style={{ maxWidth: 480 }}>
+      <div className="kanban-modal" style={{ maxWidth: 480 }} role="dialog" aria-modal="true" aria-label="Categories">
         <div className="kanban-modal-header">
           <span>Categories</span>
-          <button className="kanban-modal-close" onClick={onClose}>✕</button>
+          <button type="button" className="kanban-modal-close" onClick={onClose} aria-label="Close">✕</button>
         </div>
         <div className="task-form">
           <div className="task-form-hint">
@@ -120,28 +140,40 @@ export default function CategoryManager({ slug, categories, tasks = [], currentU
                 {canEdit ? (
                   <>
                     <span className="cat-mgr-order">
-                      <button className="task-action-btn task-action-btn--move" onClick={() => move(c.id, -1)} disabled={i === 0} title="Move up">↑</button>
-                      <button className="task-action-btn task-action-btn--move" onClick={() => move(c.id, 1)} disabled={i === draft.length - 1} title="Move down">↓</button>
+                      <button type="button" className="task-action-btn task-action-btn--move" onClick={() => move(c.id, -1)} disabled={i === 0} title="Move up" aria-label={`Move ${c.name} up`}>↑</button>
+                      <button type="button" className="task-action-btn task-action-btn--move" onClick={() => move(c.id, 1)} disabled={i === draft.length - 1} title="Move down" aria-label={`Move ${c.name} down`}>↓</button>
                     </span>
                     <input
                       className="form-input cat-mgr-name"
-                      value={c.name}
-                      onChange={e => rename(c.id, e.target.value)}
-                      title={`id: ${c.id} (never changes)`}
+                      value={c.id in names ? names[c.id] : c.name}
+                      onChange={e => setNames(n => ({ ...n, [c.id]: e.target.value }))}
+                      onBlur={() => finishRename(c.id)}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter') e.currentTarget.blur()
+                        if (e.key === 'Escape' && c.id in names) {
+                          e.preventDefault()
+                          setNames(({ [c.id]: _, ...rest }) => rest)
+                        }
+                      }}
+                      title={`id: ${c.id} (never changes) — Enter to save`}
+                      aria-label={`Name of category ${c.name}`}
                     />
-                    <div className="kanban-col-color-picker" style={{ flex: 1 }}>
+                    <div className="kanban-col-color-picker cat-mgr-colors" role="group" aria-label={`Colour of ${c.name}`}>
                       {CAT_COLORS.map(col => (
                         <button
                           key={col}
+                          type="button"
                           className={`kanban-col-color-swatch${c.color === col ? ' active' : ''}`}
                           style={{ background: col }}
                           onClick={() => recolor(c.id, col)}
                           title={col}
+                          aria-label={`Colour ${col}`}
+                          aria-pressed={c.color === col}
                         />
                       ))}
                     </div>
                     <span className="cat-mgr-count" title="Tasks with this category set directly">{countFor(c.id)}</span>
-                    <button className="btn-ghost" style={{ fontSize: 12 }} onClick={() => remove(c.id)} title="Delete category">✕</button>
+                    <button type="button" className="btn-ghost cat-mgr-del" onClick={() => remove(c.id)} title="Delete category" aria-label={`Delete category ${c.name}`}>✕</button>
                   </>
                 ) : (
                   <>
@@ -161,7 +193,7 @@ export default function CategoryManager({ slug, categories, tasks = [], currentU
                   <span className="task-cat-chip task-cat-chip--orphan">{o.id}</span>
                   <span className="cat-mgr-count">{countFor(o.id)} task(s)</span>
                   {canEdit && (
-                    <button className="btn-ghost" style={{ fontSize: 12, marginLeft: 'auto' }} onClick={() => clearOrphan(o.id)}>
+                    <button type="button" className="btn-ghost" style={{ fontSize: 12, marginLeft: 'auto' }} onClick={() => clearOrphan(o.id)}>
                       Re-add
                     </button>
                   )}
@@ -171,31 +203,35 @@ export default function CategoryManager({ slug, categories, tasks = [], currentU
           )}
 
           {canEdit && (
-            <div style={{ borderTop: '1px solid var(--border)', paddingTop: 10, marginTop: 4 }}>
+            <div className="cat-mgr-new">
               <input
-                className="form-input"
-                placeholder="New category name"
+                className="form-input cat-mgr-new-name"
+                placeholder="New category name — Enter to add"
+                aria-label="New category name"
                 value={newName}
                 onChange={e => setNewName(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter') addCategory() }}
               />
-              <div className="kanban-col-color-picker" style={{ marginTop: 8 }}>
+              <div className="kanban-col-color-picker" role="group" aria-label="Colour of the new category">
                 {CAT_COLORS.map(col => (
                   <button
                     key={col}
+                    type="button"
                     className={`kanban-col-color-swatch${newColor === col ? ' active' : ''}`}
                     style={{ background: col }}
                     onClick={() => setNewColor(col)}
                     title={col}
+                    aria-label={`Colour ${col}`}
+                    aria-pressed={newColor === col}
                   />
                 ))}
               </div>
-              <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-                <button className="btn-primary" style={{ fontSize: 12 }} onClick={addCategory} disabled={!newName.trim()}>
+              <div className="cat-mgr-new-actions">
+                <button type="button" className="btn-primary" onClick={addCategory} disabled={!newName.trim()}>
                   + Add category
                 </button>
                 {draft.length === 0 && (
-                  <button className="btn-ghost" style={{ fontSize: 12 }} onClick={addStarterSet} title="Frontend, Backend, UI/UX, QA, Data Entry">
+                  <button type="button" className="btn-ghost" onClick={addStarterSet} title="Frontend, Backend, UI/UX, QA, Data Entry">
                     Use the common set
                   </button>
                 )}

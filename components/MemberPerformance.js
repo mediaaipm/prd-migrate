@@ -40,15 +40,15 @@ export default function MemberPerformance({ members, trend = false, linkQuery = 
       <table className="team-table team-perf">
         <thead>
           <tr>
-            <th>Person</th>
+            <th scope="col">Person</th>
             {PERF_COLS.map(c => (
-              <th key={c.key} aria-sort={sort.key === c.key ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}>
-                <button type="button" className={`team-sort${sort.key === c.key ? ' is-on' : ''}`} onClick={() => pick(c)}>
+              <th key={c.key} scope="col" aria-sort={sort.key === c.key ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}>
+                <button type="button" className={`team-sort${sort.key === c.key ? ' is-on' : ''}`} onClick={() => pick(c)} title={`Sort by ${c.label.toLowerCase()}`}>
                   {c.label}{sort.key === c.key ? (sort.dir > 0 ? ' ↑' : ' ↓') : ''}
                 </button>
               </th>
             ))}
-            {trend && <th>Trend</th>}
+            {trend && <th scope="col">Trend</th>}
           </tr>
         </thead>
         <tbody>
@@ -56,7 +56,7 @@ export default function MemberPerformance({ members, trend = false, linkQuery = 
             <tr key={m.name}>
               <td>
                 <span className="team-cell-name">
-                  <PersonLink name={m.name} query={linkQuery} className="my-person-avatar">{m.name.charAt(0).toUpperCase()}</PersonLink>
+                  <PersonLink name={m.name} query={linkQuery} className="my-person-avatar" decorative>{m.name.charAt(0).toUpperCase()}</PersonLink>
                   <span>
                     <PersonLink name={m.name} query={linkQuery} className="team-person-name" />
                     <span className="team-cell-sub">{m.isLead ? 'Lead' : roleLabel(m.role)}</span>
@@ -65,7 +65,8 @@ export default function MemberPerformance({ members, trend = false, linkQuery = 
               </td>
               {PERF_COLS.map(c => {
                 const v = c.get(m.stats)
-                const tone = c.late && v ? 'team-num--late' : c.warn && v ? 'team-num--warn' : ''
+                // Plain counts at 0 fade back; a 0% rate is a signal, so it keeps its ink.
+                const tone = v === 0 && !c.fmt ? 'team-num--zero' : c.late && v ? 'team-num--late' : c.warn && v ? 'team-num--warn' : ''
                 return <td key={c.key} className={tone}>{c.fmt ? c.fmt(v) : v}</td>
               })}
               {trend && <td><Sparkline values={m.stats.weekly} label={`Done per week, ${m.name}`} /></td>}

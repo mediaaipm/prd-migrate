@@ -4,11 +4,11 @@ import { PERMISSION_GROUPS, PERMISSION_LABELS } from '../lib/permissions'
 // the per-user access editor so all three stay in step with PERMISSION_GROUPS.
 export default function PermissionGrid({ selected, onToggle, disabled = false, ceiling = null }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, opacity: disabled ? 0.5 : 1 }}>
+    <div className={`perm-grid${disabled ? ' is-disabled' : ''}`}>
       {PERMISSION_GROUPS.map(group => (
-        <div key={group.label}>
-          <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 6 }}>{group.label}</div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        <div key={group.label} role="group" aria-label={group.label}>
+          <div className="perm-group-label" aria-hidden="true">{group.label}</div>
+          <div className="perm-chips">
             {group.perms.map(perm => {
               const active = selected.includes(perm)
               // A perm outside the role-policy ceiling can be selected but will not
@@ -19,18 +19,13 @@ export default function PermissionGrid({ selected, onToggle, disabled = false, c
                   key={perm}
                   type="button"
                   disabled={disabled}
+                  aria-pressed={active}
                   onClick={() => !disabled && onToggle(perm)}
                   title={capped ? 'Not granted to this role by the access-control policy — has no effect until you add it there.' : perm}
-                  style={{
-                    fontSize: 12, padding: '4px 10px', borderRadius: 5, cursor: disabled ? 'default' : 'pointer', border: '1px solid',
-                    borderColor: active ? (capped ? '#f59e0b' : 'var(--accent, #818cf8)') : 'var(--border)',
-                    background: active ? (capped ? 'rgba(245,158,11,0.12)' : 'rgba(129,140,248,0.12)') : 'transparent',
-                    color: active ? (capped ? '#f59e0b' : 'var(--accent, #818cf8)') : 'var(--muted)',
-                    fontWeight: active ? 500 : 400,
-                    textDecoration: capped && active ? 'line-through' : 'none',
-                  }}
+                  className={`perm-chip${active ? ' is-on' : ''}${capped && active ? ' is-capped' : ''}`}
                 >
                   {active ? '✓ ' : ''}{PERMISSION_LABELS[perm]}
+                  {capped && active && <span className="visually-hidden"> (no effect: not in the role policy)</span>}
                 </button>
               )
             })}
@@ -47,26 +42,20 @@ export function ProjectPicker({ projects, value, onChange, disabled = false }) {
   const all = projects.map(p => p.slug)
   const effective = value === null ? all : (value || [])
   return (
-    <div style={{ opacity: disabled ? 0.5 : 1 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-        <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-          Project access
-        </div>
+    <div className={`perm-grid${disabled ? ' is-disabled' : ''}`} role="group" aria-label="Project access">
+      <div className="perm-picker-head">
+        <div className="perm-group-label" aria-hidden="true">Project access</div>
         <button
           type="button"
           disabled={disabled}
+          aria-pressed={value === null}
           onClick={() => onChange(null)}
-          style={{
-            fontSize: 11, padding: '2px 7px', borderRadius: 4, cursor: disabled ? 'default' : 'pointer', border: '1px solid',
-            borderColor: value === null ? 'var(--accent, #818cf8)' : 'var(--border)',
-            background: value === null ? 'rgba(129,140,248,0.12)' : 'transparent',
-            color: value === null ? 'var(--accent, #818cf8)' : 'var(--muted)',
-          }}
+          className={`perm-chip perm-chip--sm${value === null ? ' is-on' : ''}`}
         >
           All projects
         </button>
       </div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+      <div className="perm-chips">
         {projects.map(p => {
           const active = effective.includes(p.slug)
           return (
@@ -74,19 +63,14 @@ export function ProjectPicker({ projects, value, onChange, disabled = false }) {
               key={p.slug}
               type="button"
               disabled={disabled}
+              aria-pressed={active}
               onClick={() => {
                 if (disabled) return
                 // Un-ticking one project while on "all" pins the rest as an explicit list.
                 const base = value === null ? all : effective
                 onChange(active ? base.filter(s => s !== p.slug) : [...base, p.slug])
               }}
-              style={{
-                fontSize: 12, padding: '4px 10px', borderRadius: 5, cursor: disabled ? 'default' : 'pointer', border: '1px solid',
-                borderColor: active ? 'var(--accent, #818cf8)' : 'var(--border)',
-                background: active ? 'rgba(129,140,248,0.12)' : 'transparent',
-                color: active ? 'var(--accent, #818cf8)' : 'var(--muted)',
-                fontWeight: active ? 500 : 400,
-              }}
+              className={`perm-chip${active ? ' is-on' : ''}`}
             >
               {active ? '✓ ' : ''}{p.name}
             </button>

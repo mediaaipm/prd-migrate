@@ -21,6 +21,7 @@ import MentionInput from './MentionInput'
 import { parseMentions } from '../lib/task-comments'
 import { useCurrentUser } from './AppShell'
 import LinkText from './LinkText'
+import MoreMenu from './MoreMenu'
 
 // A task opened as a card, in place — My tasks, people pages, Insights, epics, backlog,
 // Sprints → Plan and the Tasks list. Clicking a task never leaves the page; "Open in
@@ -69,7 +70,13 @@ function ago(iso) {
   return `${Math.round(h / 24)}d ago`
 }
 
-const PRIORITY_LABEL = { low: 'Low', medium: 'Medium', high: 'High' }
+// Full date + time, for the tooltip on a relative "3m ago".
+function fmtStamp(iso) {
+  const d = new Date(iso || '')
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+}
+
+const PRIORITY_LABEL = { low: 'Low', medium: 'Medium', high: 'High', critical: 'Critical' }
 
 export default function TaskPeekModal({ slug, version = null, id, prefix = '', onClose, onChanged, footer = null, notice = '' }) {
   const me = useCurrentUser()
@@ -128,6 +135,8 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
       if (e.target?.closest?.('[data-esc-own]')) return
       // An open @mention list closes first (MentionInput handles that Esc).
       if (panelRef.current?.querySelector('.mention-suggest')) return
+      // So does an open ⋯ menu (Radix handles that Esc; it renders in a portal).
+      if (document.querySelector('[role="menu"][data-state="open"]')) return
       e.preventDefault(); e.stopImmediatePropagation()
       if (showHistory) setShowHistory(false)
       else if (editing) setEditing(false)
@@ -204,6 +213,7 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
   // Archived, not deleted: it leaves every list and can be restored from the Tasks
   // page's Archived section.
   async function archive() {
+    if (saving) return // another save is still on its way
     if (!window.confirm(`Archive “${task.title}”?`)) return
     if (await put({ archived: true, archivedAt: new Date().toISOString() })) onClose()
   }
@@ -290,6 +300,7 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
                 </div>
               )}
 
+              {/* Most-used first: what state it is in and how big, then when, then who. */}
               <dl className="peek-facts">
                 <div>
                   <dt>Status</dt>
@@ -306,6 +317,8 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
                     </select>
                   </dd>
                 </div>
+                <div><dt>Priority</dt><dd>{PRIORITY_LABEL[task.priority] || task.priority || '—'}</dd></div>
+                <div><dt>Points</dt><dd>{task.points != null && task.points !== '' ? task.points : <span className="peek-muted">Unestimated</span>}</dd></div>
                 <div>
                   <dt>Sprint</dt>
                   <dd>
@@ -315,13 +328,11 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
                       : '—'}
                   </dd>
                 </div>
-                <div><dt>Type</dt><dd>{task.parentId ? 'Sub-task' : 'Story'}</dd></div>
-                <div><dt>Version</dt><dd>{version ? `v${version}` : '—'}</dd></div>
-                <div><dt>Priority</dt><dd>{PRIORITY_LABEL[task.priority] || task.priority || '—'}</dd></div>
-                <div><dt>Points</dt><dd>{task.points != null && task.points !== '' ? task.points : '—'}</dd></div>
                 <div><dt>Start</dt><dd>{fmtDate(task.startDate)}</dd></div>
                 <div><dt>Due</dt><dd>{fmtDate(task.dueDate)}</dd></div>
-                {categories.length > 0 && <div><dt>Category</dt><dd>{cat ? cat.name : '—'}{cat && !task.category ? ' (inherited)' : ''}</dd></div>}
+                <div><dt>Type</dt><dd>{task.parentId ? 'Sub-task' : 'Story'}</dd></div>
+                <div><dt>Version</dt><dd>{version ? `v${version}` : '—'}</dd></div>
+                {categories.length > 0 && <div><dt>Category</dt><dd>{cat ? cat.name : '—'}{cat && !task.category ? <span className="peek-muted"> (inherited)</span> : ''}</dd></div>}
                 {(task.carryOver || 0) > 0 && <div><dt>Carried over</dt><dd>↻ {task.carryOver}×</dd></div>}
                 {task.qa?.state && (
                   <div className="peek-facts-wide">
@@ -333,28 +344,27 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
                     </dd>
                   </div>
                 )}
-                <div className="peek-facts-wide">
+                <div className="peek-facts-half">
                   <dt>Assignees</dt>
-                  <dd>{assigned.length ? assigned.map((n, i) => <span key={n}>{i > 0 && ', '}<PersonLink name={n} /></span>) : 'Unassigned'}</dd>
+                  <dd>{assigned.length ? assigned.map((n, i) => <span key={n}>{i > 0 && ', '}<PersonLink name={n} /></span>) : <span className="peek-muted">Unassigned</span>}</dd>
                 </div>
-                <div className="peek-facts-wide">
-                  <dt>Team</dt>
-                  <dd>{taskLabels.length ? taskLabels.map(l => <span key={l.id} className="peek-chip" style={{ '--status-color': l.color || '#94a3b8' }}>{l.name}</span>) : '—'}</dd>
-                </div>
-                {!task.parentId && (
-                  <div className="peek-facts-wide">
-                    <dt>Epics</dt>
-                    <dd>{storyEpics.length ? storyEpics.map(e => <span key={e.id} className="peek-chip" style={{ '--status-color': e.color || '#6366f1' }}>{e.name}</span>) : '—'}</dd>
-                  </div>
-                )}
                 <div>
                   <dt>Assigned by</dt>
                   <dd>{task.assignedBy ? <PersonLink name={task.assignedBy} /> : '—'}</dd>
                 </div>
-                <div>
-                  <dt>Created</dt>
-                  <dd>{fmtDate(task.createdAt)}{task.updatedAt ? <span className="peek-muted"> · updated {ago(task.updatedAt)}</span> : null}{task.completedAt ? <span className="peek-muted"> · done {fmtDate(task.completedAt)}</span> : null}</dd>
+                <div><dt>Created</dt><dd title={fmtStamp(task.createdAt)}>{fmtDate(task.createdAt)}</dd></div>
+                <div className="peek-facts-half">
+                  <dt>Team</dt>
+                  <dd>{taskLabels.length ? taskLabels.map(l => <span key={l.id} className="peek-chip" style={{ '--status-color': l.color || '#94a3b8' }}>{l.name}</span>) : '—'}</dd>
                 </div>
+                {!task.parentId && (
+                  <div className="peek-facts-half">
+                    <dt>Epics</dt>
+                    <dd>{storyEpics.length ? storyEpics.map(e => <span key={e.id} className="peek-chip" style={{ '--status-color': e.color || '#6366f1' }}>{e.name}</span>) : '—'}</dd>
+                  </div>
+                )}
+                {task.updatedAt && <div><dt>Updated</dt><dd title={fmtStamp(task.updatedAt)}>{ago(task.updatedAt) || fmtDate(task.updatedAt)}</dd></div>}
+                {task.completedAt && <div><dt>Done</dt><dd>{fmtDate(task.completedAt)}</dd></div>}
               </dl>
 
               {!task.parentId && us && USER_STORY_PARTS.some(p => us[p.key]) && (
@@ -428,9 +438,10 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
                       <li key={i}>
                         <div className="qa-modal-log-head">
                           <span className={`qa-modal-verdict qa-modal-verdict--${l.verdict}`}>{l.verdict === 'pass' ? 'Passed' : l.verdict === 'dev-pass' ? 'Passed on dev' : 'Sent back'}</span>
-                          {' '}by <strong>{l.by ? <PersonLink name={l.by} /> : 'Someone'}</strong> · {ago(l.at)}
+                          {' '}by <strong>{l.by ? <PersonLink name={l.by} /> : 'Someone'}</strong>
+                          {ago(l.at) && <span title={fmtStamp(l.at)}> · {ago(l.at)}</span>}
                         </div>
-                        {l.note && <div className="qa-modal-log-text">{l.note}</div>}
+                        {l.note && <div className="qa-modal-log-text"><LinkText text={l.note} /></div>}
                       </li>
                     ))}
                   </ul>
@@ -441,10 +452,13 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
                 <h3>Comments <span className="qa-modal-count">{comments.length}</span></h3>
                 {comments.length > 0 ? (
                   <ul className="qa-modal-log">
-                    {comments.map(c => (
-                      <li key={c.id}>
-                        <div className="qa-modal-log-head"><strong>{c.author ? <PersonLink name={c.author} /> : 'Someone'}</strong> · {ago(c.createdAt)}</div>
-                        <div className="qa-modal-log-text">{c.text}</div>
+                    {comments.map((c, i) => (
+                      <li key={c.id || i}>
+                        <div className="qa-modal-log-head">
+                          <strong>{c.author ? <PersonLink name={c.author} /> : 'Someone'}</strong>
+                          {ago(c.createdAt) && <span title={fmtStamp(c.createdAt)}> · {ago(c.createdAt)}</span>}
+                        </div>
+                        <div className="qa-modal-log-text"><LinkText text={c.text} /></div>
                       </li>
                     ))}
                   </ul>
@@ -452,17 +466,22 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
                 {/* The thread is a shared surface: anyone who can open the card may add to
                     it (the task PUT's sharedOnly rule) — not just task editors. */}
                 {access && (
-                  <div className="peek-comment">
-                    <MentionInput
-                      className="form-input"
-                      placeholder="Write a comment… use @name to mention"
-                      value={comment}
-                      people={people}
-                      onChange={setComment}
-                      onSubmit={postComment}
-                    />
-                    <button className="btn-primary" onClick={postComment} disabled={saving || !comment.trim()}>Comment</button>
-                  </div>
+                  <>
+                    <div className="peek-comment">
+                      <MentionInput
+                        multiline
+                        className="form-input"
+                        placeholder="Write a comment… use @name to mention"
+                        aria-label="Write a comment"
+                        value={comment}
+                        people={people}
+                        onChange={setComment}
+                        onSubmit={postComment}
+                      />
+                      <button className="btn-primary" onClick={postComment} disabled={saving || !comment.trim()}>{saving && comment.trim() ? 'Posting…' : 'Comment'}</button>
+                    </div>
+                    <span className="peek-comment-hint">Enter to post · Shift+Enter for a new line · @ to mention</span>
+                  </>
                 )}
               </section>
             </>
@@ -473,15 +492,21 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
         {!editing && (
           <div className="qa-modal-foot">
             <Link prefetch={false} href={taskPageHref(slug, version, currentId)} className="sprint-edit-full">Open in project ↗</Link>
-            {task && <button className="btn-ghost" onClick={() => setShowHistory(true)}>Activity</button>}
-            {task && canEdit && !task.archived && <button className="btn-ghost" onClick={archive} disabled={saving}>Archive</button>}
+            {/* Secondary actions live in ⋯ so the footer stays one row on a phone. */}
+            <MoreMenu
+              label="More task actions"
+              items={[
+                { label: 'Activity log', onClick: () => setShowHistory(true), hidden: !task },
+                { label: 'Archive task…', onClick: archive, danger: true, hidden: !(task && canEdit && !task.archived) },
+              ]}
+            />
             {task && canEdit && <button className={footer && currentId === id ? 'btn-ghost' : 'btn-primary'} onClick={() => setEditing(true)}>Edit</button>}
             {footer && currentId === id ? footer : <button className="btn-ghost peek-close" onClick={onClose}>Close</button>}
           </div>
         )}
       </div>
       {showHistory && task && (
-        <TaskHistoryModal apiBase={taskUrl(slug, version)} task={task} label={idLabel} onClose={() => setShowHistory(false)} />
+        <TaskHistoryModal apiBase={taskUrl(slug, version)} task={task} label={idLabel} columns={columns} onClose={() => setShowHistory(false)} />
       )}
     </div>
   )

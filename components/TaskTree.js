@@ -28,7 +28,7 @@ import { useSprintIndex } from '../lib/sprints'
 
 // Tree-wide actions for every row: open the full task card, the sprint index (which
 // open sprint holds each story), and the "Add to sprint" picker.
-const TreeCtx = createContext({ openTask: () => {}, sprintIdx: { byStory: {}, canManage: false, canPlan: false }, openSprint: () => {} })
+const TreeCtx = createContext({ openTask: () => {}, sprintIdx: { byStory: {}, canManage: false, canPlan: false }, openSprint: () => {}, openHistory: () => {} })
 
 // Opens "Move to version…" for a story row; null when the tree has no versions to offer.
 const MoveVersionCtx = createContext(null)
@@ -433,23 +433,29 @@ function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignee
         onDragEnd={dnd ? dnd.onDragEnd : undefined}
       >
         <div className="tl-cell tl-cell-id">
-          {!node.parentId && node.seq != null && (
-            <span
-              className={`tl-id${canEdit ? ' tl-id--editable' : ''}`}
-              title={canEdit ? 'Click to edit task ID' : 'Task ID'}
-              onClick={canEdit ? handleEditId : undefined}
-            >{taskPrefix ? `${taskPrefix}-${node.seq}` : `#${node.seq}`}</span>
-          )}
+          {!node.parentId && node.seq != null && (canEdit ? (
+            <button
+              type="button"
+              className="tl-id tl-id--editable"
+              title="Click to edit task ID"
+              aria-label={`Task ID ${taskPrefix ? `${taskPrefix}-${node.seq}` : `#${node.seq}`} — edit`}
+              onClick={handleEditId}
+            >{taskPrefix ? `${taskPrefix}-${node.seq}` : `#${node.seq}`}</button>
+          ) : (
+            <span className="tl-id" title="Task ID">{taskPrefix ? `${taskPrefix}-${node.seq}` : `#${node.seq}`}</span>
+          ))}
         </div>
         {/* Title cell: tree controls, number, title and its context on one line. */}
         <div className="task-row-left tl-cell-title">
-          {dnd && <span className="task-drag-handle" title="Drag to reorder or nest">⠿</span>}
+          {dnd && <span className="task-drag-handle" title="Drag to reorder or nest" aria-hidden="true">⠿</span>}
           <button
             className="task-expand-btn"
             onClick={() => setExpanded(v => !v)}
             style={{ visibility: hasChildren ? 'visible' : 'hidden' }}
-            title={expanded ? 'Collapse' : 'Expand'}
-            aria-label={expanded ? 'Collapse' : 'Expand'}
+            title={expanded ? 'Collapse sub-tasks' : 'Expand sub-tasks'}
+            aria-label={`${expanded ? 'Collapse' : 'Expand'} sub-tasks of ${node.title}`}
+            aria-expanded={hasChildren ? expanded : undefined}
+            tabIndex={hasChildren ? undefined : -1}
           >
             {expanded ? '▾' : '▸'}
           </button>
@@ -494,7 +500,7 @@ function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignee
                   </span>
                 )}
                 {commentCount(node) > 0 && (
-                  <button type="button" className="tl-meta-item tl-meta-btn" title={`${commentCount(node)} comment(s) — open`} onClick={() => tree.openTask(node)}>💬 {commentCount(node)}</button>
+                  <button type="button" className="tl-meta-item tl-meta-btn" title={`${commentCount(node)} comment${commentCount(node) === 1 ? '' : 's'} — open`} aria-label={`${commentCount(node)} comment${commentCount(node) === 1 ? '' : 's'} — open ${node.title}`} onClick={() => tree.openTask(node)}><span aria-hidden="true">💬</span> {commentCount(node)}</button>
                 )}
                 {Number(node.carryOver) > 0 && (
                   <span className="tl-meta-item tl-meta-item--warn" title="Sprints this story was carried through">↻ {node.carryOver}</span>
@@ -582,6 +588,7 @@ function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignee
               { label: showBoard ? 'Hide story board' : 'Show story board', onClick: () => setShowBoard(v => !v), hidden: !hasChildren },
               // Comments live in the task card (TaskPeekModal) — anyone who can open it may comment.
               { label: 'Comments', onClick: () => tree.openTask(node) },
+              { label: 'Activity / history', onClick: () => tree.openHistory(node) },
               { label: 'Move up', onClick: () => handleMove('up'), hidden: !(canEdit && dnd) },
               { label: 'Move down', onClick: () => handleMove('down'), hidden: !(canEdit && dnd) },
               // Stories only (sub-tasks ride along); leads only — server/api/projects/[slug]/move-story.js.
@@ -706,17 +713,19 @@ export default function TaskTree({ tasks, apiBase, slug, onRefresh, currentUser,
   const sprintIdx = useSprintIndex(slug)
   const [peek, openPeek] = useTaskPeek(onRefresh)
   const [sprintTask, setSprintTask] = useState(null)
+  const [historyTask, setHistoryTask] = useState(null)
   const treeCtx = useMemo(() => ({
     openTask: n => openPeek({ slug, version, id: n.id, prefix: taskPrefix }),
     sprintIdx,
     openSprint: setSprintTask,
+    // Activity was reachable only by right-click; the row ⋯ menu offers it too.
+    openHistory: setHistoryTask,
   }), [slug, version, taskPrefix, sprintIdx, openPeek])
   const canMoveVersion = versions.some(v => v.version !== version) ? setMoveTask : null
   const [addingRoot, setAddingRoot] = useState(false)
   const [expandSignal, setExpandSignal] = useState(null)  // { n, value } broadcast to every TaskNode
   const [copiedAll, setCopiedAll] = useState(0)  // count of links in the last copy, 0 = idle
   const [ctxMenu, setCtxMenu] = useState(null)   // { x, y, task }
-  const [historyTask, setHistoryTask] = useState(null)
   function handleContextMenu(e, task) {
     // Activity/history is viewable by anyone with project access.
     e.preventDefault()
@@ -973,6 +982,9 @@ export default function TaskTree({ tasks, apiBase, slug, onRefresh, currentUser,
   const liveIds = new Set(liveTasks.map(t => t.id))
   const hasSubTasks = liveTasks.some(t => t.parentId && liveIds.has(t.parentId))
 
+  // A story (root task) — needs task:create and the story right (lib/task-nesting.js).
+  const canAddStory = hasPerm(currentUser, 'task:create') && canAddUnder(currentUser, null)
+
   function handleAddRoot(form) {
     const draft = taskDraft({ ...form, parentId: null, numberOverride: form.numberOverride || null })
     enqueue({
@@ -991,64 +1003,66 @@ export default function TaskTree({ tasks, apiBase, slug, onRefresh, currentUser,
     <div className="task-tree">
       <div className="task-tree-toolbar">
         {/* A story. Admin and superadmin only: a regular user adds children only. */}
-        {hasPerm(currentUser, 'task:create') && canAddUnder(currentUser, null) && (
-          <button className="btn-add-task" style={{ fontSize: 12, padding: '5px 12px' }} onClick={() => setAddingRoot(v => !v)}>
+        {canAddStory && (
+          <button type="button" className="btn-add-task tt-toolbar-btn" onClick={() => setAddingRoot(v => !v)} aria-expanded={addingRoot}>
             {addingRoot ? 'Cancel' : '+ Add Task'}
           </button>
         )}
         {canReorder && (
           <button
-            className="btn-ghost"
+            type="button"
+            className="btn-ghost tt-toolbar-btn tt-undo"
             onClick={handleUndo}
             disabled={undoStack.length === 0}
-            style={{ fontSize: 12, padding: '5px 10px' }}
-            title="Undo last drag move (Ctrl+Z)"
+            title={undoStack.length ? 'Undo last drag move (Ctrl+Z)' : 'Nothing to undo — drag a row to reorder or nest it'}
           >
-            ↶ Undo{undoStack.length ? ` (${undoStack.length})` : ''}
+            <span aria-hidden="true">↶</span> Undo{undoStack.length ? ` (${undoStack.length})` : ''}
           </button>
         )}
         {hasSubTasks && (
-          <div className="tt-expand-group">
+          <div className="tt-expand-group" role="group" aria-label="Sub-tasks">
             <button
-              className="btn-ghost"
+              type="button"
+              className="btn-ghost tt-toolbar-btn"
               onClick={() => broadcastExpand(true)}
-              style={{ fontSize: 12, padding: '5px 10px', whiteSpace: 'nowrap' }}
               title="Expand all sub-tasks"
             >
-              ⊞ Expand all
+              <span aria-hidden="true">⊞</span> Expand all
             </button>
             <button
-              className="btn-ghost"
+              type="button"
+              className="btn-ghost tt-toolbar-btn"
               onClick={() => broadcastExpand(false)}
-              style={{ fontSize: 12, padding: '5px 10px', whiteSpace: 'nowrap' }}
               title="Collapse all sub-tasks"
             >
-              ⊟ Collapse all
+              <span aria-hidden="true">⊟</span> Collapse all
             </button>
           </div>
         )}
-        <div className="search-bar" style={{ marginBottom: 0, flex: 1, minWidth: 160 }}>
+        <div className="search-bar tt-search">
           <input
             className="form-input search-input"
             list="tt-assignee-list"
             placeholder="Search tasks or people…"
+            aria-label="Search tasks or people"
             value={search}
             onChange={e => setSearch(e.target.value)}
-            style={{ fontSize: 12, padding: '5px 28px 5px 10px' }}
+            onKeyDown={e => { if (e.key === 'Escape' && search) { e.preventDefault(); setSearch('') } }}
           />
           {search && (
-            <button className="btn-ghost search-clear" onClick={() => setSearch('')} title="Clear">&#x2715;</button>
+            <button type="button" className="btn-ghost search-clear" onClick={() => setSearch('')} title="Clear search" aria-label="Clear search">&#x2715;</button>
           )}
           <datalist id="tt-assignee-list">
             {assignees.map(a => <option key={a.name} value={a.name} />)}
           </datalist>
         </div>
-        {liveTasks.length > 0 && (
+        {/* Kept while a search/filter matches nothing, so the toolbar doesn't jump. */}
+        {(liveTasks.length > 0 || isFiltering) && (
           <select
-            className="form-input filter-select"
+            className="form-input filter-select tt-sort"
             value={sortBy}
             onChange={e => setSortBy(e.target.value)}
-            style={{ fontSize: 12, padding: '5px 8px' }}
+            aria-label="Sort tasks"
             title={canReorder && sortBy !== 'order' ? 'Switch to Manual order to drag tasks' : 'Sort tasks'}
           >
             <option value="order">Manual order</option>
@@ -1057,18 +1071,21 @@ export default function TaskTree({ tasks, apiBase, slug, onRefresh, currentUser,
           </select>
         )}
         <button
-          className={`btn-ghost tt-filters-btn${activeFilterCount ? ' active' : ''}`}
+          type="button"
+          className={`btn-ghost tt-toolbar-btn tt-filters-btn${activeFilterCount ? ' active' : ''}`}
           onClick={() => setShowFilters(true)}
-          style={{ fontSize: 12, padding: '5px 10px', whiteSpace: 'nowrap' }}
-          title="Search, filters, dates, categories and link export"
+          aria-haspopup="dialog"
+          aria-expanded={showFilters}
+          aria-label={activeFilterCount ? `Filters, ${activeFilterCount} active` : 'Filters'}
+          title="Status, priority, category and date filters, plus link export"
         >
-          ☰ Filters{activeFilterCount ? <span className="tt-filters-count">{activeFilterCount}</span> : null}
+          <span aria-hidden="true">☰</span> Filters{activeFilterCount ? <span className="tt-filters-count" aria-hidden="true">{activeFilterCount}</span> : null}
         </button>
         {isFiltering && (
-          <button className="btn-ghost" onClick={clearFilters} style={{ fontSize: 12, padding: '5px 10px' }} title="Clear all filters">Clear</button>
+          <button type="button" className="btn-ghost tt-toolbar-btn" onClick={clearFilters} title="Clear search and all filters">Clear</button>
         )}
         {liveTasks.length > 0 && (
-          <span className="task-count-label">
+          <span className="task-count-label" aria-live="polite">
             {filtered ? `${filtered.length} of ${liveTasks.length}` : `${liveTasks.length} task${liveTasks.length !== 1 ? 's' : ''}`}
           </span>
         )}
@@ -1084,7 +1101,7 @@ export default function TaskTree({ tasks, apiBase, slug, onRefresh, currentUser,
             <span className="task-count-label">
               {filtered ? `${filtered.length} of ${liveTasks.length} shown` : `${liveTasks.length} task${liveTasks.length !== 1 ? 's' : ''}`}
             </span>
-            <button className="btn-add-task" style={{ fontSize: 12, padding: '5px 12px' }} onClick={() => setShowFilters(false)}>Done</button>
+            <button type="button" className="btn-add-task tt-toolbar-btn" onClick={() => setShowFilters(false)}>Done</button>
           </>
         }
       >
@@ -1122,9 +1139,9 @@ export default function TaskTree({ tasks, apiBase, slug, onRefresh, currentUser,
         {liveTasks.length > 0 && (
           <SidebarSection label="Start date" count={startFrom || startTo ? 1 : 0} onClear={() => { setStartFrom(''); setStartTo('') }}>
             <div className="filter-sidebar-range">
-              <input type="date" className="form-input tt-date-input" value={startFrom} onChange={e => setStartFrom(e.target.value)} title="Start date from" />
+              <input type="date" className="form-input tt-date-input" value={startFrom} onChange={e => setStartFrom(e.target.value)} title="Start date from" aria-label="Start date from" />
               <span className="tt-date-filter-sep">–</span>
-              <input type="date" className="form-input tt-date-input" value={startTo} onChange={e => setStartTo(e.target.value)} title="Start date to" />
+              <input type="date" className="form-input tt-date-input" value={startTo} min={startFrom || undefined} onChange={e => setStartTo(e.target.value)} title="Start date to" aria-label="Start date to" />
             </div>
           </SidebarSection>
         )}
@@ -1132,9 +1149,9 @@ export default function TaskTree({ tasks, apiBase, slug, onRefresh, currentUser,
         {liveTasks.length > 0 && (
           <SidebarSection label="Due date" count={dueFrom || dueTo ? 1 : 0} onClear={() => { setDueFrom(''); setDueTo('') }}>
             <div className="filter-sidebar-range">
-              <input type="date" className="form-input tt-date-input" value={dueFrom} onChange={e => setDueFrom(e.target.value)} title="Due date from" />
+              <input type="date" className="form-input tt-date-input" value={dueFrom} onChange={e => setDueFrom(e.target.value)} title="Due date from" aria-label="Due date from" />
               <span className="tt-date-filter-sep">–</span>
-              <input type="date" className="form-input tt-date-input" value={dueTo} onChange={e => setDueTo(e.target.value)} title="Due date to" />
+              <input type="date" className="form-input tt-date-input" value={dueTo} min={dueFrom || undefined} onChange={e => setDueTo(e.target.value)} title="Due date to" aria-label="Due date to" />
             </div>
           </SidebarSection>
         )}
@@ -1154,9 +1171,9 @@ export default function TaskTree({ tasks, apiBase, slug, onRefresh, currentUser,
           <div className="filter-sidebar-actions">
             {liveTasks.length > 0 && (
               <button
-                className="btn-ghost"
+                type="button"
+                className="btn-ghost tt-toolbar-btn"
                 onClick={copyAllLinks}
-                style={{ fontSize: 12, padding: '6px 10px' }}
                 title="Copy a shareable link for every task shown"
               >
                 {copiedAll ? `✓ Copied ${copiedAll}` : '🔗 Copy links'}
@@ -1164,9 +1181,9 @@ export default function TaskTree({ tasks, apiBase, slug, onRefresh, currentUser,
             )}
             {slug && (
               <button
-                className="btn-ghost"
+                type="button"
+                className="btn-ghost tt-toolbar-btn"
                 onClick={() => { setShowFilters(false); setShowCatMgr(true) }}
-                style={{ fontSize: 12, padding: '6px 10px' }}
                 title="Categories group work within a story (Frontend, Backend, UI/UX…)"
               >
                 🗂 Categories{categories.length ? ` (${categories.length})` : ''}
@@ -1177,14 +1194,18 @@ export default function TaskTree({ tasks, apiBase, slug, onRefresh, currentUser,
       </FilterSidebar>
 
       {addingRoot && (
-        <div className="task-inline-form" style={{ marginTop: 8 }}>
+        <div className="task-inline-form tt-add-root">
           <TaskForm initial={newStoryForm} onSave={handleAddRoot} onCancel={() => setAddingRoot(false)} label="Add Story" assignees={assignees} showCreator currentUser={currentUser} columns={columns} categories={categories} labels={labels} epics={epics} showEpic />
         </div>
       )}
 
       {filtered ? (
         filtered.length === 0 ? (
-          <div className="empty-state-sm" style={{ padding: '24px 16px' }}>No tasks match the current filters.</div>
+          <div className="empty-state-sm tt-empty" role="status">
+            <p className="tt-empty-title">{q && !activeFilterCount ? <>No tasks match “{search.trim()}”</> : 'No tasks match the current search and filters'}</p>
+            {versions.length > 1 && <p className="tt-empty-hint">Only this version's list is searched — switch versions above to look elsewhere.</p>}
+            <button type="button" className="btn-ghost tt-toolbar-btn" onClick={clearFilters}>Clear {activeFilterCount ? (q ? 'search and filters' : 'filters') : 'search'}</button>
+          </div>
         ) : (
           <div className="task-list">
             <ListHead />
@@ -1194,7 +1215,12 @@ export default function TaskTree({ tasks, apiBase, slug, onRefresh, currentUser,
           </div>
         )
       ) : tree.length === 0 && !addingRoot ? (
-        <div className="empty-state-sm" style={{ padding: '24px 16px' }}>No tasks yet. Click "+ Add Task" to get started.</div>
+        <div className="empty-state-sm tt-empty" role="status">
+          <p className="tt-empty-title">No tasks in this list yet</p>
+          <p className="tt-empty-hint">
+            {canAddStory ? 'Use “+ Add Task” above to add the first story — its sub-tasks go under it.' : 'Stories added by your leads will show up here.'}
+          </p>
+        </div>
       ) : (
         <div className="task-list">
           <ListHead />
@@ -1243,7 +1269,7 @@ export default function TaskTree({ tasks, apiBase, slug, onRefresh, currentUser,
       {peek}
       {sprintTask && (
         <div className="kanban-modal-overlay" onClick={e => { if (e.target === e.currentTarget) setSprintTask(null) }}>
-          <div className="kanban-modal" role="dialog" aria-label="Sprint">
+          <div className="kanban-modal" role="dialog" aria-modal="true" aria-label="Sprint" onKeyDown={e => { if (e.key === 'Escape') setSprintTask(null) }}>
             <div className="kanban-modal-header">
               <span>Sprint</span>
               <button className="kanban-modal-close" onClick={() => setSprintTask(null)} aria-label="Close">✕</button>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useColumns } from '../lib/kanban-columns'
 import AutoTextarea from './AutoTextarea'
 import {
@@ -7,13 +7,84 @@ import {
 } from '../lib/sprints'
 import { markSprintComplete, sprintComplete } from '../lib/sprint-complete'
 
-function Modal({ title, onClose, wide, children }) {
+const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
+
+// A sprint's goal / description as read-only text: clamped to a few lines with a
+// "Show more" toggle when it runs longer, so a long description is never cut off
+// for good (and never scrolls inside a tiny box).
+export function ExpandableText({ text, className = 'sprint-desc' }) {
+  const ref = useRef(null)
+  const [open, setOpen] = useState(false)
+  const [overflows, setOverflows] = useState(false)
+  useIsoLayoutEffect(() => {
+    const el = ref.current
+    if (!el || open) return undefined
+    const check = () => setOverflows(el.scrollHeight > el.clientHeight + 1)
+    check()
+    window.addEventListener('resize', check)
+    return () => window.removeEventListener('resize', check)
+  }, [text, open])
+  if (!text) return null
+  return (
+    <div className="sprint-desc-wrap">
+      <div ref={ref} className={`${className}${open ? '' : ' is-clamped'}${overflows && !open ? ' is-fading' : ''}`}>{text}</div>
+      {(overflows || open) && (
+        <button type="button" className="sprint-desc-toggle" aria-expanded={open} onClick={e => { e.stopPropagation(); setOpen(o => !o) }}>
+          {open ? 'Show less' : 'Show more'}
+        </button>
+      )}
+    </div>
+  )
+}
+
+// The board's own column names ("QA Review", "Rework"), not raw status keys.
+function useStatusName(slug) {
+  const columns = useColumns(slug)
+  return useMemo(() => {
+    const m = Object.fromEntries(columns.map(c => [c.status, c.label]))
+    return st => m[st || 'todo'] || String(st || 'todo').replace(/-/g, ' ')
+  }, [columns])
+}
+
+// Shared dialog shell. Esc closes it from anywhere on the page (not only while focus
+// is inside), unless something on top already handled that Esc (an open menu, or the
+// task card, which stops the event itself). Focus moves into the dialog on open and
+// back to whatever opened it on close. Cmd/Ctrl+Enter runs `onSubmit` when given.
+function Modal({ title, onClose, onSubmit, wide, children }) {
+  const panelRef = useRef(null)
+  const titleId = useId()
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
+  // Read during the first render — before a field's autoFocus moves focus inside.
+  const [opener] = useState(() => (typeof document !== 'undefined' ? document.activeElement : null))
+  useEffect(() => {
+    const panel = panelRef.current
+    if (panel && !panel.contains(document.activeElement)) panel.focus()
+    const onKey = e => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      e.preventDefault()
+      closeRef.current()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      if (opener && typeof opener.focus === 'function' && document.contains(opener)) opener.focus()
+    }
+  }, [opener])
   return (
     <div className="kanban-modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose() }}>
-      <div className={`kanban-modal${wide ? ' sprint-modal--wide' : ''}`} onKeyDown={e => { if (e.key === 'Escape') onClose() }}>
+      <div
+        ref={panelRef}
+        className={`kanban-modal sprint-modal${wide ? ' sprint-modal--wide' : ''}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        onKeyDown={e => { if (onSubmit && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); onSubmit() } }}
+      >
         <div className="kanban-modal-header">
-          <span>{title}</span>
-          <button className="kanban-modal-close" onClick={onClose}>✕</button>
+          <span id={titleId}>{title}</span>
+          <button type="button" className="kanban-modal-close" onClick={onClose} aria-label="Close">✕</button>
         </div>
         <div className="task-form">{children}</div>
       </div>
@@ -50,9 +121,11 @@ export function SprintFormModal({ slug, sprint, defaults, onClose, onSaved }) {
     const body = { ...form, capacityPoints: form.capacityPoints === '' ? null : Number(form.capacityPoints) }
     return editing ? updateSprint(slug, sprint.id, body) : createSprint(slug, body)
   }, r => { onSaved?.(r); onClose() })
+  // A hint only — the server judges the dates.
+  const datesBackwards = !!(form.startDate && form.endDate && form.endDate < form.startDate)
 
   return (
-    <Modal title={editing ? `Edit ${sprint.name}` : 'New sprint'} onClose={onClose}>
+    <Modal title={editing ? `Edit ${sprint.name}` : 'New sprint'} onClose={onClose} onSubmit={busy ? undefined : () => run()}>
       {error && <div className="kanban-col-error">{error}</div>}
       <label className="sprint-field">
         <span className="task-form-date-label">Name</span>
@@ -60,11 +133,11 @@ export function SprintFormModal({ slug, sprint, defaults, onClose, onSaved }) {
       </label>
       <label className="sprint-field">
         <span className="task-form-date-label">Goal</span>
-        <textarea className="form-input sprint-textarea" placeholder="The one outcome this sprint must deliver (optional)" value={form.goal} onChange={set('goal')} rows={2} maxLength={500} />
+        <AutoTextarea className="form-input sprint-textarea" placeholder="The one outcome this sprint must deliver (optional)" value={form.goal} onChange={set('goal')} minRows={2} maxHeight={200} maxLength={500} />
       </label>
       <label className="sprint-field">
         <span className="task-form-date-label">Description</span>
-        <AutoTextarea className="form-input sprint-textarea" placeholder="Scope, focus areas, notes for the team (optional)" value={form.description} onChange={set('description')} minRows={4} maxHeight={480} maxLength={4000} />
+        <AutoTextarea className="form-input sprint-textarea" placeholder="Scope, focus areas, notes for the team (optional)" value={form.description} onChange={set('description')} minRows={4} maxHeight={0.5} maxLength={4000} />
       </label>
       <div className="task-form-row">
         <label className="task-form-date">
@@ -76,10 +149,11 @@ export function SprintFormModal({ slug, sprint, defaults, onClose, onSaved }) {
           <input className="form-input" type="date" value={form.endDate} onChange={set('endDate')} disabled={sprint?.status === 'completed'} />
         </label>
         <label className="task-form-date">
-          <span className="task-form-date-label">Capacity</span>
-          <input className="form-input" type="number" min="0" step="0.5" placeholder="pts" value={form.capacityPoints} onChange={set('capacityPoints')} title="Points the team can take on (optional)" />
+          <span className="task-form-date-label">Capacity (points)</span>
+          <input className="form-input" type="number" min="0" step="0.5" placeholder="optional" value={form.capacityPoints} onChange={set('capacityPoints')} title="Points the team can take on (optional)" />
         </label>
       </div>
+      {datesBackwards && <div className="task-form-hint sprint-form-warn" role="alert">The end date is before the start date.</div>}
       {!editing && <div className="task-form-hint">Leave the dates blank to take the next slot on the project's cadence. New sprints start as <strong>Planned</strong>.</div>}
       <div className="sprint-modal-actions">
         <button className="btn-ghost" onClick={onClose} disabled={busy}>Cancel</button>
@@ -95,6 +169,7 @@ export function SprintFormModal({ slug, sprint, defaults, onClose, onSaved }) {
 // it goes. The review notes are optional and can be edited later from the sprint list.
 export function CompleteSprintModal({ slug, sprint, nextSprint, onClose, onDone }) {
   const p = sprintProgress(sprint)
+  const statusName = useStatusName(slug)
   // A story in QA review counts as finished and is not carried (lib/sprint-complete.js).
   const unfinished = markSprintComplete(sprint.stories || []).filter(t => !sprintComplete(t))
   const [review, setReview] = useState({ wentWell: '', toImprove: '' })
@@ -112,27 +187,27 @@ export function CompleteSprintModal({ slug, sprint, nextSprint, onClose, onDone 
       {unfinished.length > 0 ? (
         <div className="sprint-carry-box">
           <div className="sprint-carry-head">
-            Unfinished stories move to <strong>{nextSprint ? nextSprint.name : 'a new sprint on your cadence'}</strong>
+            {unfinished.length} unfinished {unfinished.length === 1 ? 'story moves' : 'stories move'} to <strong>{nextSprint ? nextSprint.name : 'a new sprint on your cadence'}</strong>
             {nextSprint && <span className="epic-muted"> ({dateRange(nextSprint)})</span>}
           </div>
           {unfinished.map(t => (
             <div key={t.id} className="sprint-carry-row">
               <span className="task-number">{t.number}</span>
               <span className="sprint-carry-title">{t.title}</span>
-              <span className="epic-task-status">{(t.status || 'todo').replace(/-/g, ' ')}</span>
-              {Number(t.carryOver) > 0 && <span className="carry-badge carry-badge--hot">↻ {Number(t.carryOver) + 1}</span>}
+              <span className="epic-task-status">{statusName(t.status)}</span>
+              {Number(t.carryOver) > 0 && <span className="carry-badge carry-badge--hot" title={`Will have been carried over ${Number(t.carryOver) + 1}×`}>↻ {Number(t.carryOver) + 1}</span>}
             </div>
           ))}
         </div>
       ) : (
-        <div className="task-form-hint">Every story is done — nothing to carry over.</div>
+        <div className="task-form-hint">Every story is done or in QA review — nothing to carry over.</div>
       )}
       <label className="sprint-field">
-        <span className="task-form-date-label">What went well</span>
+        <span className="task-form-date-label">What went well <span className="sprint-field-opt">(optional)</span></span>
         <textarea className="form-input sprint-textarea" rows={3} value={review.wentWell} onChange={e => setReview(r => ({ ...r, wentWell: e.target.value }))} />
       </label>
       <label className="sprint-field">
-        <span className="task-form-date-label">What to improve</span>
+        <span className="task-form-date-label">What to improve <span className="sprint-field-opt">(optional)</span></span>
         <textarea className="form-input sprint-textarea" rows={3} value={review.toImprove} onChange={e => setReview(r => ({ ...r, toImprove: e.target.value }))} />
       </label>
       <div className="sprint-modal-actions">
@@ -152,14 +227,14 @@ export function SprintReviewModal({ slug, sprint, canEdit, onClose }) {
   const scope = (sum.committedStories || 0) + (sum.addedStories || 0)
 
   return (
-    <Modal title={`${sprint.name} — review`} onClose={onClose} wide>
+    <Modal title={`${sprint.name} — review`} onClose={onClose} onSubmit={canEdit && !busy ? () => run() : undefined} wide>
       {error && <div className="kanban-col-error">{error}</div>}
       <div className="epic-muted">
         {dateRange(sprint)} · {sprint.autoCompleted ? 'closed automatically at its end date' : `completed${sprint.completedBy ? ` by ${sprint.completedBy}` : ''}`}
         {sprint.completedAt && ` on ${fmtDay(sprint.completedAt.slice(0, 10), true)}`}
       </div>
       {sprint.goal && <div className="sprint-goal">🎯 {sprint.goal}</div>}
-      {sprint.description && <div className="sprint-desc">{sprint.description}</div>}
+      <ExpandableText text={sprint.description} />
       {sprint.summary ? (
         <div className="sprint-summary-grid">
           <div><strong>{sum.completedStories}/{scope}</strong><span>stories done</span></div>
@@ -224,7 +299,7 @@ export function CadenceModal({ slug, onClose }) {
   })
 
   return (
-    <Modal title="Sprint settings" onClose={onClose}>
+    <Modal title="Sprint settings" onClose={onClose} onSubmit={config && !busy ? () => run() : undefined}>
       {(error || loadError) && <div className="kanban-col-error">{error || loadError}</div>}
       {!config ? <div className="epic-muted">Loading…</div> : (
         <>

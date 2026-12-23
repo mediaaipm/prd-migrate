@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTaskSearch } from '../lib/use-task-search'
 import TaskForm, { blankForm } from './TaskForm'
 import { apiFetch } from '../lib/api-fetch'
@@ -37,6 +37,8 @@ export default function AddTaskModal({ currentUser, defaultProject = '', onClose
   const [labels, setLabels] = useState([])
   const [assignees, setAssignees] = useState([])
   const [error, setError] = useState('')
+  const errorRef = useRef(null)
+  const listId = useId()
   const columns = useColumns(slug)
   const categories = useCategories(slug)
   const { epics } = useEpics(slug)
@@ -81,6 +83,7 @@ export default function AddTaskModal({ currentUser, defaultProject = '', onClose
   const canStory = canCreate && !isNestingCapped(scoped)
 
   const prefix = (projects || []).find(p => p.slug === slug)?.taskPrefix || ''
+  const latestVersion = (projects || []).find(p => p.slug === slug)?.latestVersion || ''
   // What a story is called on the board: ENG-1390, else #1390, else its tree number.
   const storyId = useCallback(t => (t.seq != null ? (prefix ? `${prefix}-${t.seq}` : `#${t.seq}`) : (t.number ? `#${t.number}` : '')), [prefix])
 
@@ -88,6 +91,8 @@ export default function AddTaskModal({ currentUser, defaultProject = '', onClose
   const [hi, setHi] = useState(0) // highlighted result, for the arrow keys
   useEffect(() => { setHi(0) }, [storyQuery, slug])
   useEffect(() => { document.querySelector('.addtask-result.is-hi')?.scrollIntoView({ block: 'nearest' }) }, [hi])
+  // A refused save shows its reason next to the form's buttons — bring it into view.
+  useEffect(() => { if (error) errorRef.current?.scrollIntoView({ block: 'nearest' }) }, [error])
 
   const key = t => `${t.version || ''}:${t.id}`
   const parent = under && under !== NEW_STORY ? picked : null
@@ -119,11 +124,14 @@ export default function AddTaskModal({ currentUser, defaultProject = '', onClose
     if (!opts.keepOpen) onClose()
   }
 
+  // Assigned to the creator by default — but only someone in the people list can be
+  // assigned (the built-in admin is not), or the save would be refused.
+  const meAssignable = !!currentUser?.name && (!assignees.length || assignees.some(a => a.name === currentUser.name))
   const initial = useMemo(() => ({
     ...blankForm(),
     status: parent ? 'todo' : 'backlog',
-    assignees: currentUser?.name ? [currentUser.name] : [],
-  }), [parent, currentUser])
+    assignees: meAssignable ? [currentUser.name] : [],
+  }), [parent, currentUser, meAssignable])
 
   return (
     <div className="kanban-modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose() }}>
@@ -143,6 +151,7 @@ export default function AddTaskModal({ currentUser, defaultProject = '', onClose
             </label>
           </div>
 
+          {slug && !access && <div className="addtask-note" role="status">Checking what you can add here…</div>}
           {slug && access && !canCreate && (
             <div className="qa-hint">You can't add tasks in this project.</div>
           )}
@@ -169,6 +178,11 @@ export default function AddTaskModal({ currentUser, defaultProject = '', onClose
                     value={storyQuery}
                     disabled={tasks === null}
                     onChange={e => setStoryQuery(e.target.value)}
+                    role="combobox"
+                    aria-autocomplete="list"
+                    aria-expanded={tasks !== null}
+                    aria-controls={listId}
+                    aria-activedescendant={stories.length ? `${listId}-${Math.min(hi, stories.length - 1)}` : undefined}
                     onKeyDown={e => {
                       const n = Math.min(stories.length, SHOW)
                       if (e.key === 'ArrowDown') { e.preventDefault(); setHi(i => Math.min(i + 1, n - 1)) }
@@ -178,7 +192,7 @@ export default function AddTaskModal({ currentUser, defaultProject = '', onClose
                     aria-label="Search stories"
                   />
                   {tasks !== null && (
-                    <ul className="addtask-results" role="listbox">
+                    <ul className="addtask-results" role="listbox" id={listId} aria-label="Stories">
                       {canStory && (
                         <li><button type="button" className="addtask-result addtask-result--new" onClick={() => setUnder(NEW_STORY)}>+ New story (no parent)</button></li>
                       )}
@@ -186,6 +200,7 @@ export default function AddTaskModal({ currentUser, defaultProject = '', onClose
                         <li key={key(t)}>
                           <button
                             type="button"
+                            id={`${listId}-${i}`}
                             role="option"
                             aria-selected={i === hi}
                             className={`addtask-result${i === hi ? ' is-hi' : ''}`}
@@ -204,7 +219,7 @@ export default function AddTaskModal({ currentUser, defaultProject = '', onClose
                   {search.total > SHOW && <small className="addtask-note">Showing {SHOW} of {search.total} — keep typing to narrow it down.</small>}
                 </div>
               )}
-              {!canStory && <small className="addtask-note">You add sub-tasks to a story — stories are added by team leads, managers and admins.</small>}
+              {!canStory && <small className="addtask-note">You can add a sub-task to an existing story. Adding stories needs the “Add user stories” right in this project.</small>}
               {parent && <small className="addtask-note">Goes into {parent.version ? `the v${parent.version} list` : 'the default list'}, with its story.</small>}
             </div>
           )}
@@ -213,13 +228,12 @@ export default function AddTaskModal({ currentUser, defaultProject = '', onClose
             <label className="addtask-field">
               <span>Task list</span>
               <select className="form-input" value={version} onChange={e => setVersion(e.target.value)}>
-                <option value="">All tasks (default list)</option>
-                {versions.map(v => <option key={v} value={v}>v{v}</option>)}
+                {/* Blank = the root list, which writes to the latest version once there is one. */}
+                {(!versions.length || !version) && <option value="">{versions.length ? 'Latest version' : 'Default list'}</option>}
+                {versions.map(v => <option key={v} value={v}>v{v}{v === latestVersion ? ' (latest)' : ''}</option>)}
               </select>
             </label>
           )}
-
-          {error && <div className="kanban-col-error">{error}</div>}
 
           {ready && (
             <TaskForm
@@ -242,6 +256,8 @@ export default function AddTaskModal({ currentUser, defaultProject = '', onClose
               isNew
             />
           )}
+
+          {error && <div className="kanban-col-error" role="alert" ref={errorRef}>{error}</div>}
         </div>
       </div>
     </div>

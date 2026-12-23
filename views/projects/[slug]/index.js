@@ -118,7 +118,12 @@ export default function ProjectPage({ currentUser }) {
       </main>
     </>
   )
-  if (!project) return <><Nav /><main className="page"><div className="empty-state">Project not found.</div></main></>
+  if (!project) return (
+    <><Nav /><main className="page"><div className="empty-state">
+      <p>This project doesn’t exist, or you don’t have access to it.</p>
+      <Link prefetch={false} href="/" className="btn-ghost project-empty-cta">Back to projects</Link>
+    </div></main></>
+  )
 
   const versions = project.versions || []
   // What each bump would produce from the latest version — shown on the choice itself.
@@ -133,7 +138,7 @@ export default function ProjectPage({ currentUser }) {
           title="Project Version"
           subtitle={project.description || 'Every version of this project. Open one to read or edit it.'}
           actions={can('proposal:promote') && (
-            <button className="btn-primary" onClick={() => { setCreateError(''); setNewVersion(v => (v ? null : { bump: 'minor' })) }}>
+            <button type="button" className="btn-primary" aria-expanded={!!newVersion} onClick={() => { setCreateError(''); setNewVersion(v => (v ? null : { bump: 'minor' })) }}>
               {newVersion ? 'Cancel' : '+ New Version'}
             </button>
           )}
@@ -158,7 +163,7 @@ export default function ProjectPage({ currentUser }) {
                 {submitting ? 'Creating…' : `Create v${nextFor[newVersion.bump]}`}
               </button>
             </div>
-            {createError && <div className="kanban-col-error">{createError}</div>}
+            {createError && <div className="kanban-col-error" role="alert">{createError}</div>}
           </form>
         )}
 
@@ -171,18 +176,20 @@ export default function ProjectPage({ currentUser }) {
               <span className="badge">{versions.length}</span>
             </div>
             {versions.length === 0 ? (
-              <div className="empty-state-sm">No versions yet.</div>
+              <div className="empty-state-sm">No versions yet.{can('proposal:promote') ? ' Use + New Version to write the first one.' : ''}</div>
             ) : (
               <div className="version-list">
                 {versions.map((v, i) => (
                   <div key={v.version} className="version-row">
                     <div className="version-info">
-                      <span className="version-tag">v{v.version}</span>
+                      <Link prefetch={false} href={`/editor?slug=${slug}&version=${v.version}`} className="version-tag version-tag-link">v{v.version}</Link>
                       {i === 0 && <span className="latest-tag">latest</span>}
-                      <span className="version-date">{new Date(v.createdAt).toLocaleDateString()}</span>
+                      <time className="version-date" dateTime={v.createdAt} title={new Date(v.createdAt).toLocaleString()}>
+                        {new Date(v.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
+                      </time>
                     </div>
                     <div className="version-actions">
-                      <Link prefetch={false} href={`/editor?slug=${slug}&version=${v.version}`} className="btn-ghost btn-sm">
+                      <Link prefetch={false} href={`/editor?slug=${slug}&version=${v.version}`} className="btn-ghost btn-sm" aria-label={`Open v${v.version}`}>
                         Open
                       </Link>
                       <MoreMenu

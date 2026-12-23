@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useRouter } from '../../../lib/router-compat'
 import Link from 'next/link'
 import Nav from '../../../components/Nav'
@@ -116,16 +116,29 @@ export default function ProjectInsights() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [tab, setTab] = useState('overdue')
-  const [peek, openTask] = useTaskPeek()
+  // A change made in the card (status, owner, due date…) refreshes the numbers in place —
+  // no skeleton, the page keeps showing the old figures until the new ones arrive.
+  const [reloads, setReloads] = useState(0)
+  const [peek, openTask] = useTaskPeek(() => setReloads(n => n + 1))
 
   useEffect(() => {
     if (!slug) return
     setLoading(true)
+    setError(null)
     apiFetch(`/api/projects/${slug}/dashboard`)
       .then(r => (r.ok ? r.json() : Promise.reject(r.status)))
       .then(d => { setData(d); setLoading(false) })
       .catch(e => { setError(String(e)); setLoading(false) })
   }, [slug])
+  useEffect(() => {
+    if (!slug || !reloads) return
+    let live = true
+    apiFetch(`/api/projects/${slug}/dashboard`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => { if (live && d) setData(d) })
+      .catch(() => {})
+    return () => { live = false }
+  }, [slug, reloads])
 
   if (loading) return (
     <>
@@ -186,7 +199,11 @@ export default function ProjectInsights() {
               label="Sprint"
               value={sprint ? `${sprint.pct}%` : '—'}
               tone={health?.tone}
-              sub={sprint ? <>{health?.label || sprint.name} · {sprint.startsIn > 0 ? `starts in ${sprint.startsIn}d` : daysLeftText(sprint.daysLeft)}</> : 'No sprint running'}
+              sub={sprint
+                ? (sprint.startsIn > 0
+                  ? <>{sprint.name} · starts in {sprint.startsIn}d</>
+                  : <>{health?.label || sprint.name}{sprint.daysLeft != null && <> · {daysLeftText(sprint.daysLeft)}</>}</>)
+                : 'No sprint running'}
               href={`/projects/${slug}/sprints`}
             />
           )}
@@ -234,7 +251,7 @@ export default function ProjectInsights() {
                       {health && <span className={`ins-pill ins-pill--${health.tone}`}>{health.label}</span>}
                       <span className="ins-sprint-dates">
                         {fmtDate(sprint.startDate)}{sprint.startDate && sprint.endDate && ' – '}{fmtDate(sprint.endDate)}
-                        {sprint.daysLeft != null && <> · {daysLeftText(sprint.daysLeft)}</>}
+                        {sprint.daysLeft != null && !(sprint.startsIn > 0) && <> · {daysLeftText(sprint.daysLeft)}</>}
                       </span>
                     </div>
                     {sprint.goal && <div className="ins-sprint-goal">{sprint.goal}</div>}
@@ -305,7 +322,7 @@ export default function ProjectInsights() {
 
             {/* 6 — Needs attention */}
             <Card title="Needs attention" count={overdue.length + slipping.length} tone="red">
-              <div className="ins-tabs" role="tablist">
+              <div className="ins-tabs" role="tablist" aria-label="Needs attention">
                 {[['overdue', 'Overdue', overdue.length], ['upcoming', 'Due in 7 days', upcoming.length], ['slipping', 'Keeps slipping', slipping.length]].map(([k, l, n]) => (
                   <button key={k} type="button" role="tab" aria-selected={tab === k} className={`ins-tab${tab === k ? ' is-on' : ''}`} onClick={() => setTab(k)}>
                     {l}<span className="ins-tab-n">{n}</span>
@@ -466,14 +483,25 @@ const PEOPLE_DAYS = [7, 30, 90]
 function PeopleCard({ slug, initial }) {
   const [people, setPeople] = useState(initial)
   const [busy, setBusy] = useState(false)
-  useEffect(() => { setPeople(initial) }, [initial])
+  const [failed, setFailed] = useState(false)
+  // A page refresh (card edit) brings the 30-day block. Same window → take it; the
+  // viewer picked another one → reload that window so it isn't left stale.
+  const daysRef = useRef(initial.days)
+  daysRef.current = people.days
+  useEffect(() => {
+    if (daysRef.current === initial.days) setPeople(initial)
+    else load(daysRef.current)
+  }, [initial]) // eslint-disable-line react-hooks/exhaustive-deps
   function pick(days) {
     if (days === people.days || busy) return
-    setBusy(true)
+    load(days)
+  }
+  function load(days) {
+    setBusy(true); setFailed(false)
     apiFetch(`/api/projects/${slug}/dashboard?days=${days}`)
       .then(r => (r.ok ? r.json() : null))
-      .then(d => { if (d?.people) setPeople(d.people) })
-      .catch(() => {})
+      .then(d => { if (d?.people) setPeople(d.people); else setFailed(true) })
+      .catch(() => setFailed(true))
       .finally(() => setBusy(false))
   }
   const switcher = (
@@ -485,10 +513,11 @@ function PeopleCard({ slug, initial }) {
   )
   return (
     <Card className="ins-span-12" title="People" sub={`work done and efficiency · last ${people.days} days · open work as of now`} count={people.rows.length} action={switcher}>
+      {failed && <div className="kanban-col-error" role="alert">Could not load that window — still showing the last {people.days} days.</div>}
       {people.rows.length === 0 ? (
         <div className="empty-state-sm">Nobody you can see has work in this project.</div>
       ) : (
-        <>
+        <div className={busy ? 'ins-people-busy' : undefined} aria-busy={busy || undefined}>
           <MemberPerformance members={people.rows} trend linkQuery={`?project=${encodeURIComponent(slug)}${people.days !== 30 ? `&days=${people.days}` : ''}`} />
           <p className="ins-people-note">
             <strong>Done / Points</strong> — tasks finished in the window and their points (a task with two people counts in full for each).{' '}
@@ -496,7 +525,7 @@ function PeopleCard({ slug, initial }) {
             <strong>Sent back</strong> — rework verdicts. <strong>Typical time</strong> — median days from start (or creation) to done. <strong>Trend</strong> — done per week, last {people.weeks} weeks.
             {' '}Click a header to sort, a name for that person's page (this project, same window).
           </p>
-        </>
+        </div>
       )}
     </Card>
   )

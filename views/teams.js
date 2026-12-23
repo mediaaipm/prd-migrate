@@ -63,13 +63,14 @@ function Overview({ teams, open }) {
             const s = t.stats
             const fp = pct(s.firstPass30, s.passed30)
             return (
-              <tr key={t.lead} onClick={() => open(t.lead)} tabIndex={0} onKeyDown={e => { if (e.key === 'Enter') open(t.lead) }}>
+              <tr key={t.lead} onClick={() => open(t.lead)} tabIndex={0} title={`Open ${teamName(t.lead)}`}
+                onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(t.lead) } }}>
                 <td>
                   <span className="team-cell-name">
                     <PersonLink name={t.lead} className="my-person-avatar">{t.lead.charAt(0).toUpperCase()}</PersonLink>
                     <span>
                       <strong>{teamName(t.lead)}</strong>
-                      <span className="team-cell-sub">{roleLabel(t.leadRole)}{t.leadOf ? ` · reports to ${t.leadOf}` : ''}</span>
+                      <span className="team-cell-sub">{roleLabel(t.leadRole)}{t.leadOf ? <> · reports to <PersonLink name={t.leadOf} /></> : ''}</span>
                     </span>
                   </span>
                 </td>
@@ -230,7 +231,7 @@ export default function Teams({ currentUser }) {
         />
 
         {teams.length > 1 && (
-          <div className="epic-filters" role="tablist">
+          <div className="epic-filters" role="tablist" aria-label="Teams">
             <button role="tab" aria-selected={!team} className={`epic-filter${!team ? ' is-on' : ''}`} onClick={() => open('')}>Overview</button>
             {teams.map(t => (
               <button key={t.lead} role="tab" aria-selected={team?.lead === t.lead} className={`epic-filter${team?.lead === t.lead ? ' is-on' : ''}`} onClick={() => open(t.lead)}>

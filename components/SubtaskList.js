@@ -16,6 +16,7 @@ import { SUBTASK_STATUSES, subtaskStatus } from '../lib/subtask-status'
 export default function SubtaskList({ items, onOpen, onSetStatus, canSet, label, statusAllowed, open, onToggle, onAdd, note }) {
   const bodyId = useId()
   const ref = useRef(null)
+  const toggleRef = useRef(null)
   const wasOpen = useRef(open)
 
   // Opening a drawer near the bottom of a column would hide what was just asked for.
@@ -65,17 +66,26 @@ export default function SubtaskList({ items, onOpen, onSetStatus, canSet, label,
       className={`subtask-list${drawer ? ' subtask-list--drawer' : ''}${open ? ' is-open' : ''}`}
       onClick={e => e.stopPropagation()}
       onMouseDown={e => e.stopPropagation()}
+      // Esc folds an open drawer and hands focus back to its head. A <select> that
+      // is open eats its own Esc, so this only fires once the picker is closed.
+      onKeyDown={drawer && open ? e => {
+        if (e.key !== 'Escape' || e.defaultPrevented) return
+        e.stopPropagation()
+        onToggle?.()
+        toggleRef.current?.focus()
+      } : undefined}
       draggable={false}
       onDragStart={e => { e.preventDefault(); e.stopPropagation() }}
     >
       {drawer ? (
         <button
+          ref={toggleRef}
           type="button"
           className="subtask-list-toggle"
           aria-expanded={open}
           aria-controls={bodyId}
           onClick={onToggle}
-          title={open ? 'Hide sub-tasks' : 'Show sub-tasks'}
+          title={open ? 'Hide sub-tasks (Esc)' : 'Show sub-tasks'}
         >
           <svg className="subtask-chevron" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
             <path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />

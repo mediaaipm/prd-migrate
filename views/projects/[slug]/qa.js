@@ -109,6 +109,7 @@ function QaCard({ item, slug, tab, prefix, canReview, currentUser, onDone, onCha
     </div>
   ) : (canVerdict || !open) && (
     <div className="qa-card-actions">
+      {canVerdict && blockedOwn && <span className="qa-card-own">You're on this story — someone else passes it.</span>}
       {!open && <button className="btn-ghost" onClick={() => setOpen(true)}>Open card</button>}
       {canVerdict && <button className="btn-ghost" onClick={() => setMode('rework')} disabled={busy}>Send back…</button>}
       {canVerdict && !devPassed && (
@@ -277,10 +278,10 @@ export default function ProjectQa({ currentUser }) {
       <main className="page page--full">
         <PageHeader
           title="QA Review"
-          subtitle="Stories devs moved to QA Review. Dev pass marks one passed on the dev environment; Pass QA moves it to Done; Send back lands it in the Rework column of the current sprint."
+          subtitle="Stories handed to QA. Dev pass = passed on the dev environment · Pass QA = Done · Send back = Rework in the current sprint."
         />
 
-        <div className="epic-filters" role="tablist">
+        <div className="epic-filters" role="tablist" aria-label="QA queue">
           {TABS.map(t => (
             <button key={t.key} role="tab" aria-selected={tab === t.key} className={`epic-filter${tab === t.key ? ' is-on' : ''}`} onClick={() => go(t.key)}>
               {t.label}
@@ -310,7 +311,7 @@ export default function ProjectQa({ currentUser }) {
           <>
             {(tabCount > 0) && (
               <div className="qa-toolbar">
-                <input className="form-input" placeholder="Search stories…" value={query} onChange={e => setQuery(e.target.value)} />
+                <input className="form-input" type="search" placeholder="Search stories…" value={query} onChange={e => setQuery(e.target.value)} aria-label="Search stories" />
                 {people.length > 0 && (
                   <select className="form-input" value={person} onChange={e => setPerson(e.target.value)} aria-label="Filter by person">
                     <option value="">Everyone</option>

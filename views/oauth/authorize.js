@@ -39,13 +39,14 @@ export default function OAuthAuthorize({ currentUser }) {
   return (
     <main className="oauth-wrap">
       <section className="section-card oauth-card">
-        {error ? (
-          <>
+        {error && !info ? (
+          <div role="alert">
             <h1>Can’t connect</h1>
-            <p>{error}</p>
-          </>
+            <p className="oauth-error">{error}</p>
+            <p className="oauth-hint">Go back to the app you were connecting from and start again. If it keeps failing, the link may have expired or been used already.</p>
+          </div>
         ) : !info ? (
-          <p>Checking the request…</p>
+          <p className="oauth-loading" role="status"><span className="btn-spinner" aria-hidden="true" />Checking the request…</p>
         ) : (
           <>
             <h1>Connect “{info.client.name}” to the task manager?</h1>
@@ -56,9 +57,10 @@ export default function OAuthAuthorize({ currentUser }) {
               <li>It cannot delete anything or change admin settings</li>
             </ul>
             <p>You will be sent back to <strong>{info.redirectHost}</strong>. Only allow this if you just started connecting from there. Not you? Sign out first. You can disconnect any time from your account menu → API tokens (MCP).</p>
+            {error && <p className="oauth-error" role="alert">{error}</p>}
             <div className="oauth-actions">
-              <button className="btn-ghost" disabled={busy} onClick={() => decide(false)}>Deny</button>
-              <button className="btn-primary" disabled={busy} onClick={() => decide(true)}>{busy ? 'Connecting…' : 'Allow'}</button>
+              <button type="button" className="btn-ghost" disabled={busy} onClick={() => decide(false)}>Deny</button>
+              <button type="button" className="btn-primary" disabled={busy} onClick={() => decide(true)}>{busy ? 'Connecting…' : 'Allow'}</button>
             </div>
           </>
         )}

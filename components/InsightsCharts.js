@@ -19,12 +19,13 @@ function useWidth() {
   return [ref, w]
 }
 
-// Clean axis ticks: 0 … a round top at or above max.
+// Clean axis ticks: 0 … a round top at or above max. Every chart here counts whole
+// things (tasks, stories, points), so a step is never below 1 — no "0.5 tasks" line.
 function ticks(max, n = 4) {
   if (max <= 0) return [0, 1]
   const raw = max / n
   const mag = 10 ** Math.floor(Math.log10(raw))
-  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw) || raw
+  const step = Math.max(1, [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw) || raw)
   const out = []
   for (let v = 0; v <= max + step * 0.001; v += step) out.push(Math.round(v * 100) / 100)
   if (out[out.length - 1] < max) out.push(Math.round((out[out.length - 1] + step) * 100) / 100)
@@ -245,10 +246,13 @@ export function WeeklyBars({ values, label }) {
     title: weekLabel(hover),
     rows: [{ key: 'blue', value: values[hover], label: 'done' }],
   }
+  // Nothing finished in the whole window: say so instead of an empty grid.
+  const empty = values.length > 0 && values.every(v => !v)
   return (
     <div className="chart" ref={ref}>
+      {empty && <div className="chart-empty">Nothing finished in these {n} weeks yet.</div>}
       {w > 0 && (
-        <svg width={w} height={H} role="img" aria-label={label}>
+        <svg width={w} height={H} role="img" aria-label={empty ? `${label}: nothing finished in these ${n} weeks` : label}>
           {top.map(t => (
             <g key={t}>
               <line x1={pad.l} x2={w - pad.r} y1={y(t)} y2={y(t)} className="chart-grid" />

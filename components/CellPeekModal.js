@@ -36,9 +36,16 @@ export default function CellPeekModal({
   useEffect(() => {
     const onKey = e => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
-    panelRef.current?.focus()
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
+
+  // Focus moves into the dialog on open and back to the "+N more" chip that
+  // opened it on close, so a keyboard user is not dropped at the top of the page.
+  useEffect(() => {
+    const opener = typeof document !== 'undefined' ? document.activeElement : null
+    panelRef.current?.focus()
+    return () => { if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus() }
+  }, [])
 
   const readOnly = typeof onSetStatus !== 'function'
 
@@ -68,7 +75,7 @@ export default function CellPeekModal({
               <span>{tasks.length} task{tasks.length === 1 ? '' : 's'}</span>
             </div>
           </div>
-          <button className="kanban-modal-close" onClick={onClose} aria-label="Close">✕</button>
+          <button type="button" className="kanban-modal-close" onClick={onClose} aria-label="Close">✕</button>
         </div>
 
         <div className="cell-peek-list">
@@ -95,7 +102,7 @@ export default function CellPeekModal({
                         {t.number || (taskPrefix ? `${taskPrefix}-${t.seq}` : `#${t.seq}`)}
                       </span>
                     )}
-                    <button className="cell-peek-title" onClick={() => onOpen?.(t)} title="Open task">
+                    <button type="button" className="cell-peek-title" onClick={() => onOpen?.(t)} title="Open task">
                       {t.title}
                     </button>
                   </div>
@@ -129,14 +136,19 @@ export default function CellPeekModal({
                     )}
                   </div>
                 </div>
-                {readOnly ? (
-                  <span className="cell-peek-readonly">{statusLabel}</span>
+                {/* A status this viewer can't change reads as a label, not as a
+                    greyed-out picker. */}
+                {!editable ? (
+                  <span
+                    className="cell-peek-readonly"
+                    title={readOnly ? undefined : 'You cannot change this task’s status'}
+                  >{statusLabel}</span>
                 ) : (
                   <select
                     className="cell-peek-status-select"
                     value={t.status || 'todo'}
-                    disabled={!editable}
-                    title={editable ? 'Move to another column' : 'You cannot change this task’s status'}
+                    title="Move to another column"
+                    aria-label={`Status of “${t.title}”`}
                     onChange={e => onSetStatus(t, e.target.value)}
                   >
                     {columns.filter(c => c.status === t.status || !statusAllowed || statusAllowed(c.status, t)).map(c => (

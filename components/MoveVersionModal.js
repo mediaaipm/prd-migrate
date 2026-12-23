@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { apiFetch } from '../lib/api-fetch'
 
 // "Move to version…" from a story's ⋯ menu: the story and all its sub-tasks move to
@@ -10,6 +10,13 @@ export default function MoveVersionModal({ slug, task, label, version, versions,
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const subCount = countDescendants(task)
+
+  // Esc closes even when focus isn't inside the dialog (no target version = nothing focused).
+  useEffect(() => {
+    function onKey(e) { if (e.key === 'Escape' && !busy) onClose() }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [busy, onClose])
 
   async function submit() {
     setBusy(true); setError('')
@@ -28,13 +35,13 @@ export default function MoveVersionModal({ slug, task, label, version, versions,
 
   return (
     <div className="kanban-modal-overlay" onClick={e => { if (e.target === e.currentTarget && !busy) onClose() }}>
-      <div className="kanban-modal" role="dialog" aria-label="Move to version" onKeyDown={e => { if (e.key === 'Escape' && !busy) onClose() }}>
+      <div className="kanban-modal" role="dialog" aria-modal="true" aria-label="Move to version">
         <div className="kanban-modal-header">
           <span>Move to version</span>
           <button className="kanban-modal-close" onClick={onClose} disabled={busy} aria-label="Close">✕</button>
         </div>
         <div className="task-form">
-          {error && <div className="kanban-col-error">{error}</div>}
+          {error && <div className="kanban-col-error" role="alert">{error}</div>}
           <div className="move-version-story">{label ? <strong>{label}</strong> : null} {task.title}</div>
           {targets.length === 0 ? (
             <div className="task-form-hint">This project has no other version to move it to.</div>
@@ -51,8 +58,8 @@ export default function MoveVersionModal({ slug, task, label, version, versions,
             The ID, sprint, epics, comments and history stay the same.
           </div>
           <div className="sprint-modal-actions">
-            <button className="btn-ghost" onClick={onClose} disabled={busy}>Cancel</button>
-            <button className="btn-primary" onClick={submit} disabled={busy || targets.length === 0}>{busy ? 'Moving…' : 'Move'}</button>
+            <button type="button" className="btn-ghost" onClick={onClose} disabled={busy}>Cancel</button>
+            <button type="button" className="btn-primary" onClick={submit} disabled={busy || targets.length === 0}>{busy ? 'Moving…' : `Move${to ? ` to v${to}` : ''}`}</button>
           </div>
         </div>
       </div>

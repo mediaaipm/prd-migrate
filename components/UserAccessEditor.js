@@ -72,35 +72,31 @@ export default function UserAccessEditor({ userName, onSaved }) {
   }
 
   if (!data) {
-    return <div style={{ padding: '12px 16px', background: 'var(--sidebar-bg)', color: 'var(--muted)', fontSize: 13 }}>Loading access…</div>
+    return <div className="access-panel access-panel--loading" role="status">Loading access…</div>
   }
 
   const modeBtn = (active, label, onClick) => (
     <button
       type="button"
       onClick={onClick}
-      style={{
-        fontSize: 11, padding: '3px 9px', borderRadius: 4, cursor: 'pointer', border: '1px solid',
-        borderColor: active ? 'var(--accent, #818cf8)' : 'var(--border)',
-        background: active ? 'rgba(129,140,248,0.12)' : 'transparent',
-        color: active ? 'var(--accent, #818cf8)' : 'var(--muted)',
-      }}
+      aria-pressed={active}
+      className={`perm-chip perm-chip--sm${active ? ' is-on' : ''}`}
     >{label}</button>
   )
 
   return (
-    <div style={{ padding: '12px 16px 16px', background: 'var(--sidebar-bg)', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div className="access-panel">
       <div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--fg)' }}>Permissions</span>
+          <span className="access-panel-h">Permissions</span>
           {modeBtn(permMode === 'inherit', 'Inherit role + groups', () => setPermMode('inherit'))}
           {modeBtn(permMode === 'custom', 'Custom for this user', () => { setPermMode('custom'); if (!perms.length) setPerms(data.effective.permissions || []) })}
         </div>
         <PermissionGrid selected={permMode === 'inherit' ? (data.effective.permissions || []) : perms} onToggle={toggle} disabled={permMode === 'inherit'} ceiling={data.ceiling} />
         {permMode === 'custom' && (
           <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-            <button className="btn-ghost" style={{ fontSize: 11, padding: '3px 9px' }} onClick={() => setPerms([...(data.ceiling || [])])}>Select all allowed</button>
-            <button className="btn-ghost" style={{ fontSize: 11, padding: '3px 9px' }} onClick={() => setPerms([])}>Clear all</button>
+            <button type="button" className="btn-ghost btn-sm" onClick={() => setPerms([...(data.ceiling || [])])}>Select all allowed</button>
+            <button type="button" className="btn-ghost btn-sm" onClick={() => setPerms([])}>Clear all</button>
           </div>
         )}
         <p style={{ margin: '8px 0 0', fontSize: 11, color: 'var(--muted)' }}>
@@ -110,7 +106,7 @@ export default function UserAccessEditor({ userName, onSaved }) {
 
       <div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--fg)' }}>Visible projects</span>
+          <span className="access-panel-h">Visible projects</span>
           {modeBtn(projMode === 'inherit', 'Inherit from groups', () => setProjMode('inherit'))}
           {modeBtn(projMode === 'all', 'All projects', () => setProjMode('all'))}
           {modeBtn(projMode === 'custom', 'Only selected', () => setProjMode('custom'))}
@@ -129,7 +125,7 @@ export default function UserAccessEditor({ userName, onSaved }) {
       </div>
 
       <div>
-        <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--fg)', marginBottom: 8 }}>Groups</div>
+        <div className="access-panel-h access-panel-h--block">Groups</div>
         {allGroups.length === 0 ? (
           <p style={{ margin: 0, fontSize: 12, color: 'var(--muted)' }}>No groups yet — create one in the Groups tab.</p>
         ) : (
@@ -142,13 +138,8 @@ export default function UserAccessEditor({ userName, onSaved }) {
                   type="button"
                   onClick={() => setGroups(prev => active ? prev.filter(x => x !== g.id) : [...prev, g.id])}
                   title={g.description || g.name}
-                  style={{
-                    fontSize: 12, padding: '4px 10px', borderRadius: 5, cursor: 'pointer', border: '1px solid',
-                    borderColor: active ? 'var(--accent, #818cf8)' : 'var(--border)',
-                    background: active ? 'rgba(129,140,248,0.12)' : 'transparent',
-                    color: active ? 'var(--accent, #818cf8)' : 'var(--muted)',
-                    fontWeight: active ? 500 : 400,
-                  }}
+                  aria-pressed={active}
+                  className={`perm-chip${active ? ' is-on' : ''}`}
                 >
                   {active ? '✓ ' : ''}{g.name}
                 </button>
@@ -160,7 +151,7 @@ export default function UserAccessEditor({ userName, onSaved }) {
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <SubmitButton className="btn-primary" style={{ fontSize: 12, padding: '4px 14px' }} onClick={handleSave}>Save access</SubmitButton>
-        {msg && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{msg}</span>}
+        {msg && <span className="access-panel-msg" role="status">{msg}</span>}
       </div>
     </div>
   )
