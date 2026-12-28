@@ -4,6 +4,7 @@ import { useTaskPeek } from './TaskPeekModal'
 import { commentCount, mentionedNames } from '../lib/task-comments'
 import { isLeadUser, statusBlockedFor, subtaskDoneOpen } from '../lib/roles'
 import { needsPoints, POINTS_NEEDED } from '../lib/story-points'
+import { needsHours, askHours, hoursBlockers, hoursMissingMessage, hoursProblem } from '../lib/subtask-hours'
 import { reviewBlockers, subtasksOpenMessage } from '../lib/review-gate'
 import { enqueue, onSync } from '../lib/submit-queue'
 import { taskDraft, taskCreateBody } from '../lib/task-draft'
@@ -649,6 +650,19 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
   function saveNew(form, opts = {}) {
     if (!form?.title.trim()) return
     const status = form.status
+    // Every nested row needs hours too — checked before anything is queued.
+    const rowProblem = rows => {
+      for (const c of rows || []) {
+        if (!c.title.trim()) continue
+        const problem = hoursProblem(c.hours)
+        if (problem) return `“${c.title.trim()}”: ${problem}`
+        const nested = rowProblem(c.children)
+        if (nested) return nested
+      }
+      return ''
+    }
+    const problem = rowProblem(addForm?.children)
+    if (problem) { alert(problem); return }
 
     const root = enqueueCreate({
       ...form,
@@ -670,6 +684,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
         const draft = enqueueCreate({
           title: child.title,
           priority: child.priority,
+          hours: child.hours,
           status,
           labelIds: form.labelIds || [],
           parentId,
@@ -780,6 +795,15 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
             onChange={e => setAddForm(f => updateAtPath(f, [...path, idx], n => ({ ...n, title: e.target.value })))}
             onKeyDown={e => { if (e.key === 'Escape') setAddingFor(null) }}
           />
+          <input
+            className="form-input kanban-add-subtask-hours"
+            type="number" inputMode="decimal" min="0" step="any"
+            placeholder="Hrs *"
+            aria-label="Hours"
+            title="Hours — required on every sub-task"
+            value={child.hours}
+            onChange={e => setAddForm(f => updateAtPath(f, [...path, idx], n => ({ ...n, hours: e.target.value })))}
+          />
           <select
             className="form-input kanban-add-subtask-priority"
             value={child.priority}
@@ -799,7 +823,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
         {renderSubFormChildren(child.children, [...path, idx])}
         <button
           className="kanban-add-subtask-btn kanban-add-subtask-btn--nested"
-          onClick={() => setAddForm(f => updateAtPath(f, [...path, idx], n => ({ ...n, children: [...(n.children || []), { _lid: Date.now() + Math.random(), title: '', priority: 'medium', children: [] }] })))}
+          onClick={() => setAddForm(f => updateAtPath(f, [...path, idx], n => ({ ...n, children: [...(n.children || []), { _lid: Date.now() + Math.random(), title: '', hours: '', priority: 'medium', children: [] }] })))}
         >+ Add sub-task</button>
       </div>
     ))
@@ -853,7 +877,17 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
   function dropOk(status) {
     const t = draggingId && taskById[draggingId]
     if (!t || t.status === status) return false
-    return canChangeStatus(t) && statusAllowedForUser(status, t) && !needsPoints(status, t) && !reviewBlockers(status, t, boardTasks).length
+    return canChangeStatus(t) && statusAllowedForUser(status, t) && !needsPoints(status, t) && !reviewBlockers(status, t, boardTasks).length && !hoursBlockers(status, t, boardTasks).length
+  }
+
+  // The body of a status move, with the hours a sub-task still needs (lib/subtask-hours.js).
+  // null = don't move: cancelled, or it would close sub-tasks that have none.
+  function hoursPatch(status, task) {
+    const missing = hoursBlockers(status, task, boardTasks)
+    if (missing.length) { alert(hoursMissingMessage(missing)); return null }
+    if (!needsHours(status, task)) return { status }
+    const hours = askHours(task)
+    return hours === null ? null : { status, hours }
   }
 
   async function updateStatus(taskId, newStatus) {
@@ -866,10 +900,12 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
     }
     if (needsPoints(newStatus, task)) { alert(POINTS_NEEDED); return }
     { const open = reviewBlockers(newStatus, task, boardTasks); if (open.length) { alert(subtasksOpenMessage(open)); return } }
+    const patch = hoursPatch(newStatus, task)
+    if (!patch) return
     if (newStatus === 'done' && !confirmAcceptance(task)) return
     // The wait here is the card's leave animation, not the database.
     setAnimatingOut(prev => new Set([...prev, taskId]))
-    enqueueUpdate(taskId, { status: newStatus }, `Move “${task.title}” to ${newStatus}`)
+    enqueueUpdate(taskId, patch, `Move “${task.title}” to ${newStatus}`)
     await new Promise(r => setTimeout(r, 180))
     setAnimatingOut(prev => { const s = new Set(prev); s.delete(taskId); return s })
   }
@@ -1225,6 +1261,17 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
       const railName = railId ? (catById[railId]?.name || railId) : 'Uncategorised'
       if (!confirm(`Move “${dragged.title}” to ${laneName} › ${railName}?`)) return
     }
+    // Closing sub-tasks without hours, or a started card landing under a story with none.
+    if ('status' in patch) {
+      const missing = hoursBlockers(patch.status, dragged, boardTasks)
+      if (missing.length) { alert(hoursMissingMessage(missing)); return }
+    }
+    const landing = { ...dragged, ...patch }
+    if (('status' in patch || patch.parentId) && needsHours(landing.status, landing)) {
+      const hours = askHours(dragged)
+      if (hours === null) return
+      patch.hours = hours
+    }
     enqueueUpdate(id, patch, `Move “${dragged.title}”`)
   }
 
@@ -1419,8 +1466,10 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
           if (!statusAllowedForUser(next, t)) { alert('You are not allowed to set this status.'); return }
           if (needsPoints(next, t)) { alert(POINTS_NEEDED); return }
           { const open = reviewBlockers(next, t, boardTasks); if (open.length) { alert(subtasksOpenMessage(open)); return } }
+          const patch = hoursPatch(next, t)
+          if (!patch) return
           if (next === 'done' && !confirmAcceptance(t)) return
-          enqueueUpdate(t.id, { status: next }, `Move “${t.title}”`)
+          enqueueUpdate(t.id, patch, `Move “${t.title}”`)
         }}
         onOpen={t => { setCellPeek(null); openEdit(t) }}
         onClose={() => setCellPeek(null)}
@@ -2467,7 +2516,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
                     {renderSubFormChildren(addForm.children || [], [])}
                     <button
                       className="kanban-add-subtask-btn"
-                      onClick={() => setAddForm(f => ({ ...f, children: [...(f.children || []), { _lid: Date.now() + Math.random(), title: '', priority: 'medium', children: [] }] }))}
+                      onClick={() => setAddForm(f => ({ ...f, children: [...(f.children || []), { _lid: Date.now() + Math.random(), title: '', hours: '', priority: 'medium', children: [] }] }))}
                     >+ Add subtask</button>
                   </div>
                 )}

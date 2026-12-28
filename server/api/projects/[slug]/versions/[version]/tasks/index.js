@@ -13,6 +13,7 @@ const { requestedEpicIds, epicIdsOf } = require('../../../../../../../lib/epic-i
 const { epicLinkError } = require('../../../../../../../lib/epic-store');
 const { unknownAssigneeError } = require('../../../../../../../lib/assignee-check');
 const { needsPoints, POINTS_NEEDED } = require('../../../../../../../lib/story-points');
+const { hoursProblem } = require('../../../../../../../lib/subtask-hours');
 const { withCpuLog } = require('../../../../../../../lib/cpu-log');
 
 async function handler(req, res) {
@@ -46,13 +47,18 @@ async function handler(req, res) {
     if (!await requirePermission('task:create', slug)(req, res)) return;
     // A typo'd version would otherwise start a task list no page ever shows.
     if (!await versionExists(slug, version)) return res.status(404).json({ error: `Version ${version} does not exist.` });
-    const { id, title, description, status, priority, assignee, assignees, startDate, dueDate, parentId, numberOverride, labelIds, category, points, acceptance, userStory } = req.body || {};
+    const { id, title, description, status, priority, assignee, assignees, startDate, dueDate, parentId, numberOverride, labelIds, category, points, acceptance, userStory, hours } = req.body || {};
     if (!title) return res.status(400).json({ error: 'title is required' });
     // Only people added in the task manager (lib/assignee-check.js).
     const assigneeError = await unknownAssigneeError(req.body);
     if (assigneeError) return res.status(400).json({ error: assigneeError });
     // A story can't start past To do unestimated (lib/story-points.js).
     if (needsPoints(status, { parentId, points })) return res.status(400).json({ error: POINTS_NEEDED });
+    // A sub-task can't be added without hours (lib/subtask-hours.js).
+    if (parentId) {
+      const problem = hoursProblem(hours);
+      if (problem) return res.status(400).json({ error: problem });
+    }
     const epicIds = requestedEpicIds(req.body) || [];
     const epicError = await epicLinkError(slug, epicIds, parentId);
     if (epicError) return res.status(400).json({ error: epicError });
@@ -69,7 +75,7 @@ async function handler(req, res) {
     const acceptanceList = stampAcceptance(sanitizeAcceptance(acceptance), [], getAuditUser(req)?.name || null);
     let task;
     try {
-      task = await createTask(slug, version, { id, title, description, status: initialStatus, priority, assignee, assignees, assignedBy, startDate, dueDate, parentId, numberOverride, labelIds, category, points, epicIds, acceptance: acceptanceList, userStory });
+      task = await createTask(slug, version, { id, title, description, status: initialStatus, priority, assignee, assignees, assignedBy, startDate, dueDate, parentId, numberOverride, labelIds, category, points, epicIds, acceptance: acceptanceList, userStory, hours });
     } catch (e) {
       if (e && e.code === 'TASK_LIST_SIZE') return res.status(507).json({ error: e.message });
       if (e && e.code === 'TASK_LOCK') return res.status(503).json({ error: e.message });

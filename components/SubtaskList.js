@@ -42,6 +42,9 @@ export default function SubtaskList({ items, onOpen, onSetStatus, canSet, label,
           {id && <span className="subtask-row-id">{id}</span>}
           <span className="subtask-row-text">{task.title}</span>
         </button>
+        {(task.hours || (state !== 'done' && state !== 'obsolete')) && (
+          <span className={`subtask-row-hours${task.hours ? '' : ' is-missing'}`} title={task.hours ? 'Hours' : 'No hours yet — needed before it can start or finish'}>{task.hours ? `${task.hours}h` : '– h'}</span>
+        )}
         {editable ? (
           <select
             className={`subtask-status subtask-status--${state}`}

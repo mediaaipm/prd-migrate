@@ -6,6 +6,7 @@ import { getSessionUser } from '../../../../lib/session'
 import { isLeadUser } from '../../../../lib/roles'
 import { knownPeople, namesOf } from '../../../../lib/assignee-check'
 import { needsPoints, snapToFibonacci } from '../../../../lib/story-points'
+import { needsHours, normalizeHours } from '../../../../lib/subtask-hours'
 import { REVIEW_STATUS, openSubtasks } from '../../../../lib/review-gate'
 
 // Only people added in the task manager can be assigned (lib/assignee-check.js). An
@@ -162,14 +163,22 @@ export default async function handler(req, res) {
     .filter(t => t && t.id && !t.parentId && t.status === REVIEW_STATUS && openSubtasks(t.id, tasksToImport).length)
     .map(t => t.id))
 
+  // An unfinished sub-task without hours comes in as Not started, where it stays until
+  // someone adds them (lib/subtask-hours.js). Finished ones keep their status: history.
+  let withoutHours = 0
+
   for (const { t, labelIds } of resolved) {
     const parentId = t.parentId ? (idMap[t.parentId] || null) : null
     const points = snapToFibonacci(t.points)
+    const hours = parentId ? normalizeHours(t.hours) : null
+    let status = gate(heldFromReview.has(t.id) ? 'in-progress' : (t.status || 'todo'), { parentId, points })
+    if (status !== 'done' && needsHours(status, { parentId, hours })) { status = 'todo'; withoutHours++ }
     const newTask = await createTask(slug, version || null, {
       title: t.title || 'Untitled',
       description: t.description || '',
-      status: gate(heldFromReview.has(t.id) ? 'in-progress' : (t.status || 'todo'), { parentId, points }),
+      status,
       points,
+      hours,
       priority: t.priority || 'medium',
       assignees: keep(t.assignees || (t.assignee ? [t.assignee] : [])),
       startDate: t.startDate || null,
@@ -182,5 +191,5 @@ export default async function handler(req, res) {
     created.push(newTask)
   }
 
-  return res.status(200).json({ created: created.length, tasks: created, droppedAssignees: keep.dropped(), movedToTodo: gate.moved(), heldFromReview: heldFromReview.size })
+  return res.status(200).json({ created: created.length, tasks: created, droppedAssignees: keep.dropped(), movedToTodo: gate.moved(), heldFromReview: heldFromReview.size, withoutHours })
 }

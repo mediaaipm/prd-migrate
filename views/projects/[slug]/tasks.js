@@ -431,6 +431,7 @@ export default function TasksPage({ currentUser }) {
         const notes = []
         if (result.movedToTodo) notes.push(`${result.movedToTodo} unestimated stor${result.movedToTodo === 1 ? 'y' : 'ies'} put in To Do — add story points to move ${result.movedToTodo === 1 ? 'it' : 'them'} on`)
         if (result.heldFromReview) notes.push(`${result.heldFromReview} stor${result.heldFromReview === 1 ? 'y' : 'ies'} with open sub-tasks put in In Progress instead of QA Review`)
+        if (result.withoutHours) notes.push(`${result.withoutHours} started sub-task${result.withoutHours === 1 ? '' : 's'} without hours put back to Not started — add hours to move ${result.withoutHours === 1 ? 'it' : 'them'} on`)
         if (result.droppedAssignees?.length) notes.push(`not in the task manager, left unassigned: ${result.droppedAssignees.join(', ')}`)
         setImportSuccess(`Imported ${result.created} task${result.created !== 1 ? 's' : ''}${notes.length ? ` — ${notes.join('; ')}` : ' successfully'}`)
         setImportFile(null)

@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { apiFetch } from '../lib/api-fetch'
 import { DEFAULT_COLUMNS, labelForStatus } from '../lib/kanban-columns'
 import { statusBlockedFor } from '../lib/roles'
+import { needsHours, askHours } from '../lib/subtask-hours'
 import { needsPoints, POINTS_NEEDED } from '../lib/story-points'
 import { usePeekOpen, peekClick } from './TaskPeekModal'
 import PersonLink from './PersonLink'
@@ -60,6 +61,7 @@ const Card = memo(function Card({ item, project, today, showPeople, dueOf, onDra
         <span className="my-project">{project?.name || item.project}</span>
         {item.priority && <span className={`my-priority my-priority--${item.priority}`}>{PRIORITY_LABEL[item.priority] || item.priority}</span>}
         {item.points != null && <span className="my-pts">{item.points} pt{item.points === 1 ? '' : 's'}</span>}
+        {item.hours != null && <span className="my-pts">{item.hours}h</span>}
         {item.dueDate && <span className={`my-due${tone}`}>{new Date(due).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span>}
       </div>
       {showPeople && item.assignees.length > 0 && (
@@ -97,11 +99,17 @@ export default function MyTasksBoard({ open, done, projects, today, currentUser,
     setDrag(null); setOver('')
     if (!canDrop(phase, item)) return
     if (needsPoints(phase.status, { parentId: item.isStory ? null : 'parent', points: item.points })) { setError(`“${item.title}”: ${POINTS_NEEDED}`); return }
+    const patch = { status: phase.status }
+    if (needsHours(phase.status, { ...asTask(item), hours: item.hours })) {
+      const hours = askHours(item)
+      if (hours === null) return
+      patch.hours = hours
+    }
     const k = keyOf(item)
     setError('')
     setMoved(m => ({ ...m, [k]: phase.status }))
     try {
-      const res = await apiFetch(taskUrl(item), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: phase.status }) })
+      const res = await apiFetch(taskUrl(item), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) })
       if (!res.ok) {
         const d = await res.json().catch(() => ({}))
         setError(`“${item.title}”: ${d.error || 'could not move it.'}`)

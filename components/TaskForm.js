@@ -3,6 +3,7 @@ import PointsSelect from './PointsSelect'
 import { statusBlockedFor } from '../lib/roles'
 import { needsPoints, hasPoints, POINTS_NEEDED, POINTS_KEEP } from '../lib/story-points'
 import { statusOptions, isSubtaskStatus, subtaskStatus } from '../lib/subtask-status'
+import { hoursProblem, hasHours, HOURS_KEEP, MAX_HOURS } from '../lib/subtask-hours'
 import AssigneeInput from './AssigneeInput'
 import AutoTextarea from './AutoTextarea'
 import SubmitButton from './SubmitButton'
@@ -11,7 +12,7 @@ import { USER_STORY_PARTS, MAX_USER_STORY_TEXT, blankUserStory } from '../lib/us
 import EpicPicker from './EpicPicker'
 
 export function blankForm() {
-  return { title: '', description: '', status: 'todo', priority: 'medium', category: '', epicIds: [], assignees: [], assignedBy: '', startDate: '', dueDate: '', numberOverride: '', points: '', labelIds: [], userStory: blankUserStory(), acceptance: [] }
+  return { title: '', description: '', status: 'todo', priority: 'medium', category: '', epicIds: [], assignees: [], assignedBy: '', startDate: '', dueDate: '', numberOverride: '', points: '', hours: '', labelIds: [], userStory: blankUserStory(), acceptance: [] }
 }
 
 // The one task composer/editor. The list, the board and the board's modals all
@@ -52,6 +53,8 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
   // (not state) so it's always current at save time without a blur→re-render race.
   const pendingAssignee = useRef('')
   const [pointsError, setPointsError] = useState('')
+  const [hoursError, setHoursError] = useState('')
+  const hoursRef = useRef(null)
 
   // onSave only enqueues now, so there is no response to await. SubmitButton owns the
   // busy state and the double-click guard.
@@ -99,6 +102,19 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
       return
     }
     setPointsError('')
+    // Every sub-task needs hours (lib/subtask-hours.js). One finished before the rule can
+    // still be edited without them.
+    if (isSubtask) {
+      const problem = hoursProblem(form.hours)
+      const blank = String(form.hours ?? '').trim() === ''
+      const oldClosed = blank && editing && !hasHours(initial) && form.status === initial?.status && ['done', 'obsolete'].includes(form.status)
+      if (problem && !oldClosed) {
+        setHoursError(blank && editing && hasHours(initial) ? HOURS_KEEP : problem)
+        hoursRef.current?.focus()
+        return
+      }
+    }
+    setHoursError('')
     // Typed-but-not-picked text counts only when it is exactly a person's name —
     // only people in the task manager can be assigned (lib/assignee-check.js).
     const typed = pendingAssignee.current.trim().toLowerCase()
@@ -118,7 +134,7 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
     if (!keepOpen) return
     // Keep the inherited defaults (status, priority, assignees, dates); clear what is
     // unique to the task just added.
-    setForm(p => ({ ...p, title: '', description: '', numberOverride: '', userStory: blankUserStory(), acceptance: [] }))
+    setForm(p => ({ ...p, title: '', description: '', numberOverride: '', hours: '', userStory: blankUserStory(), acceptance: [] }))
     pendingAssignee.current = ''
     requestAnimationFrame(() => titleRef.current?.focus())
   }
@@ -225,6 +241,29 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
   // Every field carries a visible label (the same small caps as Description), so a
   // select showing "Medium" or a blank date still says what it is.
   const statusChoices = statusOptions(columns, isSubtask ? { parentId: true, status: arrivedStatus } : { status: initial?.status }, statusBlockedFor(currentUser))
+  // Sub-tasks only, required. Quick add keeps it beside the title, never folded away.
+  const hoursInput = isSubtask ? (
+    <input
+      ref={hoursRef}
+      className={`form-input${quickAdd ? ' task-quick-hours' : ''}`}
+      type="number"
+      inputMode="decimal"
+      min="0"
+      max={MAX_HOURS}
+      step="any"
+      placeholder={quickAdd ? 'Hours *' : 'e.g. 2.5'}
+      aria-label="Hours"
+      title="How long this sub-task takes — required (0.5 = 30 minutes)"
+      value={form.hours ?? ''}
+      onChange={e => { setHoursError(''); f('hours')(e) }}
+      onKeyDown={onTitleKeyDown}
+      required
+      aria-required="true"
+      aria-invalid={hoursError ? true : undefined}
+    />
+  ) : null
+  const formError = pointsError || hoursError
+
   const advanced = (
     <>
       <div className="task-form-desc">
@@ -266,6 +305,12 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
             <option value="critical">Critical</option>
           </select>
         </label>
+        {isSubtask && !quickAdd && (
+          <label className="task-form-date">
+            <span className="task-form-date-label">Hours <span className="task-form-req" aria-hidden="true">*</span></span>
+            {hoursInput}
+          </label>
+        )}
         {/* Optional. Left blank the task counts as 1 in velocity and burndown, so a
             team that does not estimate loses nothing by ignoring this. */}
         <label className="task-form-date">
@@ -331,7 +376,7 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
       {!isSubtask && storyFields}
       {!quickAdd && (
         <div className="task-form-actions">
-          {pointsError && <span className="task-form-error" role="alert">{pointsError}</span>}
+          {formError && <span className="task-form-error" role="alert">{formError}</span>}
           {addAnotherBox}
           <button className="btn-ghost" type="button" onClick={onCancel}>Cancel</button>
           <SubmitButton className="btn-primary" onClick={submit} disabled={!form.title.trim()} title={form.title.trim() ? undefined : 'Add a title first'}>
@@ -378,12 +423,13 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
           autoFocus
           required
         />
+        {hoursInput}
         <SubmitButton className="btn-primary task-quick-submit" onClick={submit} disabled={!form.title.trim()}>
           {label || 'Add'}
         </SubmitButton>
         <button className="btn-ghost task-quick-close" type="button" onClick={onCancel} title="Cancel (Esc)">✕</button>
       </div>
-      {pointsError && <div className="task-form-error" role="alert">{pointsError}</div>}
+      {formError && <div className="task-form-error" role="alert">{formError}</div>}
       {expanded && <div className="task-quick-advanced">{advanced}</div>}
       <div className="task-quick-footer">
         <button className="task-quick-toggle" type="button" onClick={() => setExpanded(v => !v)} aria-expanded={expanded}>

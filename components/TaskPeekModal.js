@@ -4,6 +4,7 @@ import { apiFetch } from '../lib/api-fetch'
 import { useColumns, labelForStatus } from '../lib/kanban-columns'
 import { statusBlockedFor } from '../lib/roles'
 import { needsPoints, POINTS_NEEDED } from '../lib/story-points'
+import { needsHours, hoursProblem, normalizeHours, hoursBlockers, hoursMissingMessage, HOURS_NEEDED, HOURS_KEEP, MAX_HOURS } from '../lib/subtask-hours'
 import { reviewBlockers, subtasksOpenMessage } from '../lib/review-gate'
 import { statusOptions, subtaskStatusDisplay } from '../lib/subtask-status'
 import { USER_STORY_PARTS } from '../lib/user-story'
@@ -96,6 +97,8 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
   const { epics } = useEpics(slug)
   const sprintIdx = useSprintIndex(slug)
   const panelRef = useRef(null)
+  const hoursRef = useRef(null)
+  const hoursInFlight = useRef(null) // a value sent but not yet confirmed
 
   useEffect(() => { setCurrentId(id) }, [id])
 
@@ -178,6 +181,44 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
     }
   }
 
+  // Saved on Enter / leaving the field. Doesn't lock the card: the next click is usually
+  // the status picker, which sends the value along if this is still on its way.
+  async function saveHours(el) {
+    const raw = el.value
+    const next = normalizeHours(raw)
+    if (raw.trim() !== '' && next === task.hours) return
+    if (raw.trim() === '' && task.hours == null && !el.validity?.badInput) return
+    const problem = raw.trim() === '' && task.hours != null ? HOURS_KEEP : hoursProblem(raw)
+    if (problem) { setError(problem); if (task.hours != null) el.value = task.hours; return }
+    if (hoursInFlight.current === next) return
+    setError('')
+    hoursInFlight.current = next
+    const forId = currentId
+    try {
+      const res = await apiFetch(taskUrl(slug, version, forId), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hours: next }) })
+      const d = await res.json().catch(() => ({}))
+      if (!res.ok) { setError(d.error || 'Could not save the hours.'); return }
+      setTask(t => (t && t.id === forId ? { ...t, hours: d.hours, updatedAt: d.updatedAt } : t))
+      onChanged?.()
+    } catch {
+      setError('Could not save the hours.')
+    } finally {
+      if (hoursInFlight.current === next) hoursInFlight.current = null
+    }
+  }
+
+  function changeStatus(status) {
+    if (needsPoints(status, task)) { setError(POINTS_NEEDED); return }
+    const open = reviewBlockers(status, task, kids)
+    if (open.length) { setError(subtasksOpenMessage(open)); return }
+    const missing = hoursBlockers(status, task, kids)
+    if (missing.length) { setError(hoursMissingMessage(missing)); return }
+    // What the field says now — typed but unsaved, or still on its way — goes along.
+    const hours = normalizeHours(hoursRef.current?.value) ?? task.hours
+    if (needsHours(status, { ...task, hours })) { setError(HOURS_NEEDED); hoursRef.current?.focus(); return }
+    put(task.parentId && hours != null && hours !== task.hours ? { status, hours } : { status })
+  }
+
   function tick(field, itemId) {
     const next = (task[field] || []).map(a => (a.id === itemId ? { ...a, done: !a.done } : a))
     put({ [field]: next })
@@ -195,6 +236,7 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
       dueDate: form.dueDate || null,
       numberOverride: form.numberOverride || null,
       points: form.points === '' || form.points == null ? null : Number(form.points),
+      ...(task.parentId && form.hours !== '' && form.hours != null ? { hours: Number(form.hours) } : {}),
       labelIds: form.labelIds || [],
       ...(task.parentId ? {} : { epicIds: Array.isArray(form.epicIds) ? form.epicIds : [] }),
       ...('userStory' in form ? { userStory: form.userStory } : {}),
@@ -229,6 +271,8 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
   const checklist = Array.isArray(task?.checklist) ? task.checklist : []
   const comments = Array.isArray(task?.updates) ? task.updates : []
   const assigned = names(task?.assignees)
+  // The same people who may move a sub-task may set its hours.
+  const canSetHours = !!task?.parentId && !task.archived && (canEdit || assigned.includes(me?.name))
   const labelById = useMemo(() => Object.fromEntries(labels.map(l => [l.id, l])), [labels])
   const taskLabels = (task?.labelIds || []).map(lid => labelById[lid]).filter(Boolean)
   const epicById = useMemo(() => epicMap(epics), [epics])
@@ -266,6 +310,7 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
                 dueDate: task.dueDate || '',
                 numberOverride: task.numberOverride || '',
                 points: task.points == null ? '' : String(task.points),
+                hours: task.hours == null ? '' : String(task.hours),
                 labelIds: Array.isArray(task.labelIds) ? task.labelIds : [],
                 epicIds: epicIdsOf(task),
                 userStory: task.userStory || null,
@@ -310,7 +355,7 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
                       className="form-input peek-status"
                       value={task.status}
                       disabled={saving}
-                      onChange={e => { const s = e.target.value; const open = reviewBlockers(s, task, kids); if (needsPoints(s, task)) setError(POINTS_NEEDED); else if (open.length) setError(subtasksOpenMessage(open)); else put({ status: s }) }}
+                      onChange={e => changeStatus(e.target.value)}
                       aria-label="Status"
                     >
                       {!hasStatus && <option value={task.status}>{labelForStatus(task.status)}</option>}
@@ -320,6 +365,31 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
                 </div>
                 <div><dt>Priority</dt><dd>{PRIORITY_LABEL[task.priority] || task.priority || '—'}</dd></div>
                 <div><dt>Points</dt><dd>{task.points != null && task.points !== '' ? task.points : <span className="peek-muted">Unestimated</span>}</dd></div>
+                <div>
+                  <dt>Hours</dt>
+                  <dd>
+                    {canSetHours ? (
+                      <input
+                        key={`${task.id}:${task.hours ?? ''}`}
+                        ref={hoursRef}
+                        className="form-input peek-hours"
+                        type="number"
+                        inputMode="decimal"
+                        min="0"
+                        max={MAX_HOURS}
+                        step="any"
+                        placeholder="Required"
+                        defaultValue={task.hours ?? ''}
+                        aria-label="Hours"
+                        title="How long this sub-task takes (0.5 = 30 minutes)"
+                        onBlur={e => saveHours(e.currentTarget)}
+                        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); saveHours(e.currentTarget) } }}
+                      />
+                    ) : task.parentId
+                      ? (task.hours ? `${task.hours}h` : <span className="peek-muted">Not set</span>)
+                      : (family?.hours ? <span title="Total of its sub-tasks">{family.hours}h</span> : '—')}
+                  </dd>
+                </div>
                 <div>
                   <dt>Sprint</dt>
                   <dd>
@@ -424,6 +494,7 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
                       <li key={k.id} className={k.status === 'done' || k.status === 'obsolete' ? 'is-done' : ''}>
                         {(() => { const st = subtaskStatusDisplay(k.status, columns); return <span className={`qa-modal-sub-status qa-modal-sub-status--${st.tone}`}>{st.label}</span> })()}
                         <button type="button" className="qa-modal-sub-title peek-sub-link" onClick={() => setCurrentId(k.id)}>{k.title}</button>
+                        <span className="qa-modal-sub-who">{k.hours ? `${k.hours}h` : k.status === 'done' || k.status === 'obsolete' ? '' : 'no hours'}</span>
                         {names(k.assignees).length > 0 && <span className="qa-modal-sub-who">{names(k.assignees).join(', ')}</span>}
                       </li>
                     ))}

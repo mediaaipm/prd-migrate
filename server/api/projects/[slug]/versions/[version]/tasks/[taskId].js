@@ -21,6 +21,7 @@ const { epicLinkError } = require('../../../../../../../lib/epic-store');
 const { unknownAssigneeError } = require('../../../../../../../lib/assignee-check');
 const { needsPoints, hasPoints, POINTS_NEEDED, POINTS_KEEP } = require('../../../../../../../lib/story-points');
 const { reviewBlockers, subtasksOpenMessage } = require('../../../../../../../lib/review-gate');
+const { hoursRefusal, needsHours, HOURS_NEEDED } = require('../../../../../../../lib/subtask-hours');
 
 // Same shared surfaces as the root task route: a board opened on a version tab
 // writes here instead, and a tick box that works on one board and 403s on the
@@ -64,7 +65,8 @@ async function route(req, res) {
     if (!before) return res.status(404).json({ error: 'Not found' });
     // Regular users may change ONLY the status of tasks they're on (subject to the
     // project ACL). Full edits require task:update — held by subadmins/superadmin.
-    const statusOnly = Object.keys(updates).length > 0 && Object.keys(updates).every(k => k === 'status');
+    // On a sub-task that includes its hours: without them it can't start (lib/subtask-hours.js).
+    const statusOnly = Object.keys(updates).length > 0 && Object.keys(updates).every(k => k === 'status' || (k === 'hours' && !!before.parentId));
     const sharedOnly = Object.keys(updates).length > 0
       && Object.keys(updates).every(k => SHARED_FIELDS.has(k));
     const canEditTask = await hasPermission(req, 'task:update', slug);
@@ -74,7 +76,7 @@ async function route(req, res) {
       // Done on a sub-task is open to its assignee even when the project's assignee
       // list leaves Done out (that list guards stories); a project that turns assignee
       // status changes off entirely still wins.
-      allowed = assigneeStatusAllowed(project?.taskAcl, updates.status)
+      allowed = !('status' in updates) || assigneeStatusAllowed(project?.taskAcl, updates.status)
         || (project?.taskAcl?.assigneeCanChangeStatus !== false && subtaskDoneOpen(updates.status, before));
     }
     if (!allowed && sharedOnly) allowed = true;
@@ -162,6 +164,11 @@ async function route(req, res) {
         return res.status(400).json({ error: statusChanged || becameStory ? POINTS_NEEDED : POINTS_KEEP });
       }
     }
+    // Sub-tasks carry hours — for everyone (lib/subtask-hours.js).
+    {
+      const refused = await hoursRefusal(updates, before, () => loadTasks(slug, version));
+      if (refused) return res.status(400).json({ error: refused });
+    }
     // Only people added in the task manager; names already on the task stay (lib/assignee-check.js).
     if ('assignees' in updates || 'assignee' in updates) {
       const assigneeError = await unknownAssigneeError(updates, before);
@@ -242,6 +249,10 @@ async function route(req, res) {
         const parentId = moveParentId(list, targetId, position);
         if (moving && moving.parentId && parentId === null && needsPoints(moving.status, { parentId: null, points: moving.points })) {
           return res.status(400).json({ error: POINTS_NEEDED });
+        }
+        // … and a started story dragged under another needs hours like any sub-task.
+        if (moving && !moving.parentId && parentId && needsHours(moving.status, { parentId, hours: moving.hours })) {
+          return res.status(400).json({ error: HOURS_NEEDED });
         }
       }
       const tasks = await moveTask(slug, version, taskId, targetId, position);

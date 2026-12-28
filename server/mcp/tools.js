@@ -116,6 +116,7 @@ const S = {
   date: { type: 'string', description: 'YYYY-MM-DD' },
   teams: { type: 'array', items: { type: 'string', enum: ['frontend', 'backend', 'mobile', 'design', 'qa'] }, description: 'Team(s) doing the work (optional): frontend, backend, mobile, design, qa.' },
   points: { type: 'number', description: 'Fibonacci: 1, 2, 3, 5, 8, 13. A story needs points before it moves past To do (Backlog / To Do / Obsolete are open without).' },
+  hours: { type: 'number', description: 'Sub-tasks only, and required on every one: expected hours, above 0 up to 200 (0.5 = 30 minutes). Ask the person if you do not know it — never invent it.' },
 }
 
 const TOOLS = [
@@ -207,7 +208,7 @@ const TOOLS = [
         ...(d.nextCursor ? { nextCursor: d.nextCursor } : {}),
         tasks: d.items.map(t => ({
           key: t.key, id: t.id, version: t.version, title: t.title, kind: t.kind, status: t.status,
-          priority: t.priority, points: t.points, assignees: t.assignees, dueDate: t.dueDate,
+          priority: t.priority, points: t.points, hours: t.hours, assignees: t.assignees, dueDate: t.dueDate,
           parent: t.parent ? { key: t.parent.key, title: t.parent.title } : null, epicIds: t.epicIds, teams: t.teams,
         })),
       }
@@ -225,10 +226,10 @@ const TOOLS = [
       const rootId = (fam.ancestors || []).length ? fam.ancestors[fam.ancestors.length - 1].id : t.id
       const sp = await ctx.call(sprintH, { query: { slug: p.slug, slim: '1' } }).catch(() => null)
       const inSprint = (sp?.sprints || []).find(s => s.status !== 'completed' && (s.storyIds || []).includes(rootId))
-      const slim = x => ({ key: ctx.keyOf(p, x), id: x.id, title: x.title, status: x.status, assignees: names(x.assignees) })
+      const slim = x => ({ key: ctx.keyOf(p, x), id: x.id, title: x.title, status: x.status, ...(x.parentId ? { hours: x.hours ?? null } : {}), assignees: names(x.assignees) })
       return {
         key: ctx.keyOf(p, t), id: t.id, version, title: t.title, kind: t.parentId ? 'subtask' : 'story',
-        status: t.status, priority: t.priority, points: t.points ?? null, assignees: names(t.assignees),
+        status: t.status, priority: t.priority, points: t.points ?? null, hours: t.parentId ? (t.hours ?? null) : (fam.hours || null), assignees: names(t.assignees),
         startDate: t.startDate || null, dueDate: t.dueDate || null, epicIds: epicIdsOf(t), category: t.category || null,
         teams: teamNames(t), sprint: inSprint ? { id: inSprint.id, name: inSprint.name, status: inSprint.status } : null,
         assignedBy: t.assignedBy || null, archived: !!t.archived, description: t.description || '', userStory: t.userStory || null,
@@ -243,14 +244,14 @@ const TOOLS = [
   },
   {
     name: 'create_task',
-    description: 'Create a story, or a sub-task under `parent`. Adding a story needs the project\'s "Add user stories" permission (by default leads and QA); others add sub-tasks only. A new story starts in backlog unless a status is given.',
+    description: 'Create a story, or a sub-task under `parent` (a sub-task needs `hours`). Adding a story needs the project\'s "Add user stories" permission (by default leads and QA); others add sub-tasks only. A new story starts in backlog unless a status is given.',
     inputSchema: {
       type: 'object',
       properties: {
         project: S.project, title: { type: 'string' }, parent: { type: 'string', description: 'Story key/id — makes this a sub-task.' },
         version: { type: 'string', description: 'PRD version for a new story (default / "latest": the project\'s latest version). A sub-task always goes in its story\'s list.' },
         description: { type: 'string' }, status: S.status, priority: S.priority, assignees: S.assignees,
-        startDate: S.date, dueDate: S.date, points: S.points,
+        startDate: S.date, dueDate: S.date, points: S.points, hours: S.hours,
         teams: S.teams, category: { type: 'string', description: 'Category id.' },
         epicIds: { type: 'array', items: { type: 'string' }, description: 'Stories only: epic ids (from list_epics). A story may be in several epics.' },
         userStory: { type: 'object', properties: { role: { type: 'string' }, goal: { type: 'string' }, benefit: { type: 'string' } }, description: 'Stories only: As a <role> I want <goal> so that <benefit>.' },
@@ -266,7 +267,7 @@ const TOOLS = [
       const body = { title: String(a.title || '').trim() }
       if (!body.title) throw new ToolError('`title` is required.')
       if (parentId) body.parentId = parentId
-      for (const k of ['description', 'status', 'priority', 'startDate', 'dueDate', 'points', 'category', 'userStory']) if (a[k] != null) body[k] = a[k]
+      for (const k of ['description', 'status', 'priority', 'startDate', 'dueDate', 'points', 'hours', 'category', 'userStory']) if (a[k] != null) body[k] = a[k]
       if (Array.isArray(a.epicIds)) body.epicIds = a.epicIds
       else if (typeof a.epicId === 'string' && a.epicId) body.epicIds = [a.epicId]
       if (Array.isArray(a.assignees)) body.assignees = a.assignees
@@ -284,7 +285,7 @@ const TOOLS = [
       type: 'object',
       properties: {
         project: S.project, task: S.task, title: { type: 'string' }, description: { type: 'string' },
-        priority: S.priority, assignees: S.assignees, startDate: S.date, dueDate: S.date, points: S.points,
+        priority: S.priority, assignees: S.assignees, startDate: S.date, dueDate: S.date, points: S.points, hours: S.hours,
         teams: S.teams, category: { type: 'string' },
         epicIds: { type: 'array', items: { type: 'string' }, description: 'Stories only: the full list of epics (replaces it). To add/remove one, use link_epic.' },
         userStory: { type: 'object', properties: { role: { type: 'string' }, goal: { type: 'string' }, benefit: { type: 'string' } } },
@@ -294,7 +295,7 @@ const TOOLS = [
     run: async (a, ctx) => {
       const { p, t, version } = await ctx.resolve(a.project, a.task)
       const body = {}
-      for (const k of ['title', 'description', 'priority', 'startDate', 'dueDate', 'points', 'category', 'userStory']) if (a[k] !== undefined) body[k] = a[k]
+      for (const k of ['title', 'description', 'priority', 'startDate', 'dueDate', 'points', 'hours', 'category', 'userStory']) if (a[k] !== undefined) body[k] = a[k]
       if (Array.isArray(a.assignees)) body.assignees = a.assignees
       { const ids = teamArg(a); if (ids) body.labelIds = ids }
       if (Array.isArray(a.epicIds)) body.epicIds = a.epicIds
@@ -305,12 +306,12 @@ const TOOLS = [
   },
   {
     name: 'set_status',
-    description: 'Move a task to a status. The app\'s rules apply: moving a story to in-review hands it to QA (refused while any of its sub-tasks is not Done or Obsolete); Done/Rework on a story are usually QA verdicts (use qa_verdict); a story moved to done or obsolete closes its open sub-tasks.',
-    inputSchema: { type: 'object', properties: { project: S.project, task: S.task, status: S.status }, required: ['project', 'task', 'status'] },
-    run: async ({ project, task, status }, ctx) => {
+    description: 'Move a task to a status. The app\'s rules apply: moving a story to in-review hands it to QA (refused while any of its sub-tasks is not Done or Obsolete); Done/Rework on a story are usually QA verdicts (use qa_verdict); a story moved to done or obsolete closes its open sub-tasks (Done is refused while one of them has no hours). A sub-task without hours cannot start or finish — pass `hours` along with the status.',
+    inputSchema: { type: 'object', properties: { project: S.project, task: S.task, status: S.status, hours: S.hours }, required: ['project', 'task', 'status'] },
+    run: async ({ project, task, status, hours }, ctx) => {
       const { p, t, version } = await ctx.resolve(project, task)
       if (!status) throw new ToolError('`status` is required.')
-      await ctx.call(taskHandler(version), { method: 'PUT', query: taskQuery(p.slug, t, version), body: { status } })
+      await ctx.call(taskHandler(version), { method: 'PUT', query: taskQuery(p.slug, t, version), body: { status, ...(hours != null ? { hours } : {}) } })
       return { key: ctx.keyOf(p, t), from: t.status, to: status }
     },
   },
@@ -439,7 +440,7 @@ const TOOLS = [
         team: a.view === 'team' ? (d.team || []).map(m => ({ name: m.name, role: m.role, lead: m.lead })) : undefined,
         tasks: d.items.map(i => ({
           key: i.key, id: i.id, project: i.project, version: i.version || null,
-          title: i.title, kind: i.isStory ? 'story' : 'subtask', status: i.status, priority: i.priority || null, points: i.points ?? null,
+          title: i.title, kind: i.isStory ? 'story' : 'subtask', status: i.status, priority: i.priority || null, points: i.points ?? null, ...(i.isStory ? {} : { hours: i.hours ?? null }),
           dueDate: i.dueDate || null, assignees: i.assignees, story: i.story?.title || null, qaNote: i.qaNote || null, doneAt: i.doneAt || undefined,
         })),
       }

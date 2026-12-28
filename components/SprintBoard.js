@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { useTaskSearch } from '../lib/use-task-search'
 import { isLeadUser, statusBlockedFor, subtaskDoneOpen } from '../lib/roles'
 import { needsPoints, POINTS_NEEDED } from '../lib/story-points'
+import { needsHours, askHours, hoursBlockers, hoursMissingMessage } from '../lib/subtask-hours'
 import { reviewBlockers, subtasksOpenMessage } from '../lib/review-gate'
 import { hasPerm } from '../lib/client-permissions'
 import { enqueue } from '../lib/submit-queue'
@@ -197,16 +198,23 @@ export default function SprintBoard({ slug, tasks, currentUser, taskAcl, taskPre
     }
     if (needsPoints(status, task)) { alert(POINTS_NEEDED); return }
     { const open = reviewBlockers(status, task, tasks); if (open.length) { alert(subtasksOpenMessage(open)); return } }
+    { const missing = hoursBlockers(status, task, tasks); if (missing.length) { alert(hoursMissingMessage(missing)); return } }
+    const patch = { status }
+    if (needsHours(status, task)) {
+      const hours = askHours(task)
+      if (hours === null) return
+      patch.hours = hours
+    }
     if (status === 'done' && !confirmAcceptance(task)) return
     const base = apiBaseFor(task)
     enqueue({
       url: `${base}/${task.id}`,
       method: 'PUT',
-      body: { status },
+      body: patch,
       label: `Move “${task.title}” to ${columns.find(c => c.status === status)?.label || status}`,
       // Same scope string the Tasks page uses, so a card moved here is already moved
       // when the user walks over to the board.
-      optimistic: statusOptimistic(versionTasks(task), task, { status }, base, canEditAll),
+      optimistic: statusOptimistic(versionTasks(task), task, patch, base, canEditAll),
     })
   }
 

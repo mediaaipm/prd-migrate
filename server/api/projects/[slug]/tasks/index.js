@@ -13,6 +13,7 @@ const { requestedEpicIds, epicIdsOf } = require('../../../../../lib/epic-ids');
 const { epicLinkError } = require('../../../../../lib/epic-store');
 const { unknownAssigneeError } = require('../../../../../lib/assignee-check');
 const { needsPoints, POINTS_NEEDED } = require('../../../../../lib/story-points');
+const { hoursProblem } = require('../../../../../lib/subtask-hours');
 const { withCpuLog } = require('../../../../../lib/cpu-log');
 const { defaultVersion, foldRootList } = require('../../../../../lib/task-move-version');
 
@@ -77,13 +78,18 @@ async function handler(req, res) {
   }
   if (req.method === 'POST') {
     if (!await requirePermission('task:create', slug)(req, res)) return;
-    const { id, title, description, status, priority, assignee, assignees, startDate, dueDate, parentId, numberOverride, labelIds, category, points, acceptance, userStory } = req.body || {};
+    const { id, title, description, status, priority, assignee, assignees, startDate, dueDate, parentId, numberOverride, labelIds, category, points, acceptance, userStory, hours } = req.body || {};
     if (!title) return res.status(400).json({ error: 'title is required' });
     // Only people added in the task manager (lib/assignee-check.js).
     const assigneeError = await unknownAssigneeError(req.body);
     if (assigneeError) return res.status(400).json({ error: assigneeError });
     // A story can't start past To do unestimated (lib/story-points.js).
     if (needsPoints(status, { parentId, points })) return res.status(400).json({ error: POINTS_NEEDED });
+    // A sub-task can't be added without hours (lib/subtask-hours.js).
+    if (parentId) {
+      const problem = hoursProblem(hours);
+      if (problem) return res.status(400).json({ error: problem });
+    }
     const epicIds = requestedEpicIds(req.body) || [];
     const epicError = await epicLinkError(slug, epicIds, parentId);
     if (epicError) return res.status(400).json({ error: epicError });
@@ -100,7 +106,7 @@ async function handler(req, res) {
     const acceptanceList = stampAcceptance(sanitizeAcceptance(acceptance), [], getAuditUser(req)?.name || null);
     let task;
     try {
-      task = await createTask(slug, v, { id, title, description, status: initialStatus, priority, assignee, assignees, assignedBy, startDate, dueDate, parentId, numberOverride, labelIds, category, points, epicIds, acceptance: acceptanceList, userStory });
+      task = await createTask(slug, v, { id, title, description, status: initialStatus, priority, assignee, assignees, assignedBy, startDate, dueDate, parentId, numberOverride, labelIds, category, points, epicIds, acceptance: acceptanceList, userStory, hours });
     } catch (e) {
       // The stored list would exceed what redis accepts in one write. Report it as
       // the storage problem it is instead of an unexplained 500.

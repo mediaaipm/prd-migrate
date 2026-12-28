@@ -14,6 +14,7 @@ import { useColumns, columnsWithTaskStatuses, labelForStatus } from '../lib/kanb
 import { useTaskPeek } from './TaskPeekModal'
 import { statusBlockedFor } from '../lib/roles'
 import { statusOptions } from '../lib/subtask-status'
+import { hoursProblem } from '../lib/subtask-hours'
 import { needsPoints, POINTS_NEEDED } from '../lib/story-points'
 
 const PRIORITY_COLOR = { low: '#64748b', medium: '#f59e0b', high: '#dc2626', critical: '#9f1239' }
@@ -22,7 +23,7 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 // A day cell shows this many tasks; the rest sit behind "+N more" (opens the day).
 const CELL_MAX = 3
 function blankForm(dueDate) {
-  return { title: '', description: '', status: 'todo', priority: 'medium', assignees: [], startDate: '', dueDate: dueDate || '' }
+  return { title: '', description: '', status: 'todo', priority: 'medium', assignees: [], startDate: '', dueDate: dueDate || '', hours: '' }
 }
 
 // `parentId` = the story a sub-task goes under (null for a story); `hideStatus` = the
@@ -36,6 +37,8 @@ function DayTaskForm({ initial, onSave, onCancel, label, assignees, columns = []
   function submit() {
     if (!form.title.trim()) return
     if (needsPoints(form.status, { parentId, points: null })) { setError(POINTS_NEEDED); return }
+    const problem = parentId ? hoursProblem(form.hours) : ''
+    if (problem) { setError(problem); return }
     onSave(form)
   }
 
@@ -55,6 +58,10 @@ function DayTaskForm({ initial, onSave, onCancel, label, assignees, columns = []
           <option value="critical">Critical priority</option>
         </select>
       </div>
+      {parentId && (
+        <input className="form-input" type="number" inputMode="decimal" min="0" step="any" placeholder="Hours *" aria-label="Hours" title="How long this sub-task takes — required (0.5 = 30 minutes)"
+          value={form.hours} onChange={f('hours')} onKeyDown={e => { if (e.key === 'Enter') submit() }} required />
+      )}
       <AssigneeInput value={form.assignees} options={assignees} onChange={next => setForm(p => ({ ...p, assignees: next }))} />
       <div className="task-form-row">
         <input className="form-input" type="date" title="Start date" aria-label="Start date" value={form.startDate} onChange={f('startDate')} />

@@ -2,6 +2,7 @@ import { ChevronRight } from 'lucide-react'
 import { useState, useEffect, useRef, useMemo, useDeferredValue, createContext, useContext } from 'react'
 import { isLeadUser, statusBlockedFor, subtaskDoneOpen } from '../lib/roles'
 import { needsPoints, POINTS_NEEDED } from '../lib/story-points'
+import { needsHours, askHours, hoursBlockers, hoursMissingMessage } from '../lib/subtask-hours'
 import { reviewBlockers, subtasksOpenMessage } from '../lib/review-gate'
 import { apiFetch } from '../lib/api-fetch'
 import { enqueue } from '../lib/submit-queue'
@@ -265,8 +266,15 @@ function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignee
     if (!statusAllowed(next)) { alert('You are not allowed to set this status.'); return }
     if (needsPoints(next, node)) { alert(POINTS_NEEDED); return }
     { const open = reviewBlockers(next, node, descendantsOf(node)); if (open.length) { alert(subtasksOpenMessage(open)); return } }
+    { const missing = hoursBlockers(next, node, descendantsOf(node)); if (missing.length) { alert(hoursMissingMessage(missing)); return } }
+    const patch = { status: next }
+    if (needsHours(next, node)) {
+      const hours = askHours(node)
+      if (hours === null) return
+      patch.hours = hours
+    }
     setLocalStatus(next)
-    enqueueUpdate({ status: next }, `Set “${node.title}” to ${next}`)
+    enqueueUpdate(patch, `Set “${node.title}” to ${next}`)
   }
 
 
@@ -285,6 +293,7 @@ function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignee
       dueDate: form.dueDate || null,
       numberOverride: form.numberOverride || null,
       points: form.points === '' || form.points == null ? null : Number(form.points),
+      ...(node.parentId && form.hours !== '' && form.hours != null ? { hours: Number(form.hours) } : {}),
       labelIds: form.labelIds || [],
       // Stories only — a sub-task is in its story's epics (the server enforces it).
       ...(node.parentId ? {} : { epicIds: Array.isArray(form.epicIds) ? form.epicIds : [] }),
@@ -551,8 +560,8 @@ function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignee
           </span>
         </div>
 
-        <div className="tl-cell tl-cell-points" title="Story points">
-          {node.points != null && node.points !== '' ? <span className="tl-points">{node.points}</span> : <span className="tl-empty">—</span>}
+        <div className="tl-cell tl-cell-points" title={node.parentId && node.hours ? 'Hours' : 'Story points'}>
+          {node.parentId && node.hours ? <span className="tl-points">{node.hours}h</span> : node.points != null && node.points !== '' ? <span className="tl-points">{node.points}</span> : <span className="tl-empty">—</span>}
         </div>
 
         <div className="tl-cell tl-cell-people">
@@ -636,6 +645,7 @@ function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignee
               dueDate: node.dueDate || '',
               numberOverride: node.numberOverride || '',
               points: node.points == null ? '' : String(node.points),
+              hours: node.hours == null ? '' : String(node.hours),
               labelIds: Array.isArray(node.labelIds) ? node.labelIds : [],
               epicIds: epicIdsOf(node),
               userStory: node.userStory || null,

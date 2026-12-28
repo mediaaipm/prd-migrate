@@ -1448,6 +1448,7 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
 .task-quick-row { display: flex; align-items: center; gap: 6px; }
 .task-quick-arrow { font-size: 12px; color: var(--muted); flex-shrink: 0; }
 .task-quick-input { flex: 1; min-width: 0; font-size: 13px !important; }
+.task-quick-hours { flex: 0 0 84px; width: 84px; min-width: 0; font-size: 13px !important; }
 .task-quick-submit { font-size: 12px; padding: 6px 14px; white-space: nowrap; flex-shrink: 0; }
 .task-quick-close {
   font-size: 12px; padding: 4px 7px; line-height: 1; flex-shrink: 0; color: var(--muted);
@@ -1962,6 +1963,13 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
   font-size: 11px !important;
   padding: 3px 6px !important;
   min-width: 0;
+}
+
+.kanban-add-subtask-hours {
+  width: 54px !important;
+  flex-shrink: 0;
+  font-size: 11px !important;
+  padding: 3px 4px !important;
 }
 
 .kanban-add-subtask-priority {
@@ -5934,6 +5942,8 @@ html[data-mode="dark"] {
 .subtask-row-title { align-items: baseline; }
 .subtask-row--done .subtask-row-text { text-decoration: line-through; color: var(--muted); }
 .subtask-row-id { font-family: var(--font-geist-mono, ui-monospace), monospace; font-size: 10px; color: var(--muted); flex-shrink: 0; }
+.subtask-row-hours { flex-shrink: 0; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.subtask-row-hours.is-missing { color: var(--tint-amber-fg); }
 .subtask-status {
   flex-shrink: 0; font-size: 11px; font-weight: 500; line-height: 1.2;
   padding: 3px 6px; border-radius: 999px; border: 1px solid transparent; cursor: pointer;
@@ -7172,7 +7182,7 @@ button.qa-card-name { background: none; border: none; padding: 0; text-align: le
 @media (max-width: 640px) {
   .peek-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
 }
-.peek-facts .peek-status { width: 100%; min-width: 0; max-width: 200px; box-sizing: border-box; padding: 4px 8px; font-size: 13px; }
+.peek-facts .peek-status, .peek-facts .peek-hours { width: 100%; min-width: 0; max-width: 200px; box-sizing: border-box; padding: 4px 8px; font-size: 13px; }
 .peek-sub-link { background: none; border: 0; padding: 0; text-align: left; cursor: pointer; font: inherit; }
 .peek-sub-link:hover { color: var(--accent); text-decoration: underline; }
 .qa-modal-foot > .qa-card-actions, .qa-modal-foot > .qa-card-rework { flex: 1; margin-top: 0; }

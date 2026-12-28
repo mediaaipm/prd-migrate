@@ -28,7 +28,7 @@ export default async function handler(req, res) {
 
   if (format === 'csv') {
     const tasks = await listTasks(slug, version || null)
-    const headers = ['number', 'title', 'status', 'priority', 'assignees', 'startDate', 'dueDate', 'description']
+    const headers = ['number', 'title', 'status', 'priority', 'assignees', 'startDate', 'dueDate', 'hours', 'description']
     const rows = tasks.map(t => [
       csvEscape(t.number || t.autoNumber || ''),
       csvEscape(t.title || ''),
@@ -37,6 +37,7 @@ export default async function handler(req, res) {
       csvEscape((t.assignees || []).join(';')),
       csvEscape(t.startDate || ''),
       csvEscape(t.dueDate || ''),
+      csvEscape(t.parentId ? t.hours : ''),
       csvEscape(t.description || ''),
     ])
     const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\r\n')

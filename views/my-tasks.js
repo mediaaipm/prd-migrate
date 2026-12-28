@@ -107,7 +107,7 @@ export const Row = memo(function Row({ item, project, today, as: Tag = 'li', nes
         </div>
       </div>
       <span className={`my-priority my-priority--${item.priority || 'none'}`}>{PRIORITY_LABEL[item.priority] || ''}</span>
-      <span className="my-pts">{item.points != null ? `${item.points} pt${item.points === 1 ? '' : 's'}` : ''}</span>
+      <span className="my-pts">{item.hours != null ? `${item.hours}h` : item.points != null ? `${item.points} pt${item.points === 1 ? '' : 's'}` : ''}</span>
       <span className={`my-due${tone}`}>{shortDate(item.dueDate)}</span>
     </Tag>
   )

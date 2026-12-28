@@ -80,6 +80,7 @@ export default async function handler(req, res) {
           status: t.status,
           priority: t.priority || '',
           points: t.points ?? null,
+          hours: t.parentId ? (t.hours ?? null) : null,
           dueDate: t.dueDate || null,
           isStory: !t.parentId,
           story: t.parentId && story !== t ? { id: story.id, title: story.title, seq: story.seq ?? null } : null,
