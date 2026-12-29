@@ -4,7 +4,7 @@ import { useTaskPeek } from './TaskPeekModal'
 import { commentCount, mentionedNames } from '../lib/task-comments'
 import { isLeadUser, statusBlockedFor, subtaskDoneOpen } from '../lib/roles'
 import { needsPoints, POINTS_NEEDED } from '../lib/story-points'
-import { needsHours, askHours, hoursBlockers, hoursMissingMessage, hoursProblem } from '../lib/subtask-hours'
+import { needsHours, askHours, hoursBlockers, hoursMissingMessage, newHoursProblem, hasHours } from '../lib/subtask-hours'
 import { reviewBlockers, subtasksOpenMessage } from '../lib/review-gate'
 import { enqueue, onSync } from '../lib/submit-queue'
 import { taskDraft, taskCreateBody } from '../lib/task-draft'
@@ -23,6 +23,7 @@ import { isSuperAdmin, canAddUnder, hasPerm } from '../lib/client-permissions'
 import { withRev, bumpRev, assigneesUrl } from '../lib/config-cache'
 import { statusOptimistic } from '../lib/task-cascade'
 import SubtaskList from './SubtaskList'
+import SubtaskBoard from './SubtaskBoard'
 import { taskShareLink, copyText } from '../lib/task-link'
 import { checklistProgress } from '../lib/task-checklist'
 import { acceptanceProgress, unmetAcceptance } from '../lib/task-acceptance'
@@ -218,6 +219,10 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
   const expandKey = slug ? `kanban-lanes-expanded:${slug}` : null
   const subLaneKey = slug ? `kanban-sublane:${slug}` : null
   const [layout, setLayout] = useState('columns')
+  // What the cards are: 'stories' (sub-tasks folded under them) or 'subtasks'.
+  const cardsKey = slug ? `kanban-cards:${slug}` : null
+  const [cards, setCards] = useState('stories')
+  const subtaskView = cards === 'subtasks'
   // Sub-lane axis inside an open lane: category rails, or none — one row of
   // status cells per lane, which is the plain "story › status" board.
   const [subLane, setSubLane] = useState('category')
@@ -231,6 +236,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
     try {
       const l = layoutKey && localStorage.getItem(layoutKey)
       setLayout(l === 'swimlanes' ? 'swimlanes' : 'columns')
+      setCards(cardsKey && localStorage.getItem(cardsKey) === 'subtasks' ? 'subtasks' : 'stories')
       const s = subLaneKey && localStorage.getItem(subLaneKey)
       setSubLane(s === 'none' ? 'none' : 'category')
       const c = lanesKey && localStorage.getItem(lanesKey)
@@ -240,7 +246,14 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
       const parsedX = x && JSON.parse(x)
       setExpandedLanes(new Set(Array.isArray(parsedX) ? parsedX : []))
     } catch { /* first run, or storage disabled */ }
-  }, [layoutKey, lanesKey, expandKey, subLaneKey])
+  }, [layoutKey, cardsKey, lanesKey, expandKey, subLaneKey])
+
+  function chooseCards(next) {
+    setCards(next)
+    // A story form left open would be orphaned: this view adds no stories.
+    setSubAddFor(null); setAddingFor(null); setQuickAddFor(null)
+    try { if (cardsKey) localStorage.setItem(cardsKey, next) } catch {}
+  }
 
   function chooseLayout(next) {
     setLayout(next)
@@ -650,11 +663,11 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
   function saveNew(form, opts = {}) {
     if (!form?.title.trim()) return
     const status = form.status
-    // Every nested row needs hours too — checked before anything is queued.
+    // Hours typed on a nested row must be valid — checked before anything is queued.
     const rowProblem = rows => {
       for (const c of rows || []) {
         if (!c.title.trim()) continue
-        const problem = hoursProblem(c.hours)
+        const problem = newHoursProblem('todo', c.hours)
         if (problem) return `“${c.title.trim()}”: ${problem}`
         const nested = rowProblem(c.children)
         if (nested) return nested
@@ -685,7 +698,8 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
           title: child.title,
           priority: child.priority,
           hours: child.hours,
-          status,
+          // Without hours it can't start (lib/subtask-hours.js).
+          status: hasHours(child) ? status : 'todo',
           labelIds: form.labelIds || [],
           parentId,
         })
@@ -718,14 +732,14 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
   // disabled button with no explanation is the worst version of this rule.
 
 
-  // A sub-task starts life looking like its parent — same column, priority, owners,
+  // A sub-task starts life Not started, looking like its parent — same priority, owners,
   // deadline and labels — so the common case is title-then-Enter.
   function openSubAdd(parent) {
     setSubAddFor(parent.id)
     setSubAddCell(false)
     setSubAddForm({
       ...blankForm(),
-      status: parent.status,
+      status: 'todo',
       priority: parent.priority || 'medium',
       assignees: Array.isArray(parent.assignees) ? [...parent.assignees] : [],
       dueDate: parent.dueDate || '',
@@ -798,9 +812,9 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
           <input
             className="form-input kanban-add-subtask-hours"
             type="number" inputMode="decimal" min="0" step="any"
-            placeholder="Hrs *"
+            placeholder="Hrs"
             aria-label="Hours"
-            title="Hours — required on every sub-task"
+            title="Hours — needed before it can start"
             value={child.hours}
             onChange={e => setAddForm(f => updateAtPath(f, [...path, idx], n => ({ ...n, hours: e.target.value })))}
           />
@@ -1139,6 +1153,25 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
       }
     }
     walk(rootId, 0)
+    return out
+  }
+
+  // The Sub-tasks view: every sub-task that matches, in story order. A search on the
+  // story's title or ID finds its sub-tasks too.
+  function subtaskCards() {
+    const out = []
+    const kids = {}
+    for (const t of boardTasks) if (t.parentId) (kids[t.parentId] = kids[t.parentId] || []).push(t)
+    const walk = (id, story, seen) => {
+      for (const task of (kids[id] || []).sort((a, b) => a.order - b.order)) {
+        if (seen.has(task.id)) continue
+        seen.add(task.id)
+        const hit = visibleIds.has(task.id) || (kbSearchQ && !kbPersonQuery && matchesFilters({ ...task, title: `${task.title} ${taskLabel(story)} ${story.title}` }))
+        if (hit) out.push({ task, story, qaNote: reworkNote(task, pid => taskById[pid])?.note || '' })
+        walk(task.id, story, seen)
+      }
+    }
+    for (const story of sortBoard(boardTasks.filter(t => !t.parentId))) walk(story.id, story, new Set([story.id]))
     return out
   }
 
@@ -2015,7 +2048,8 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
   // Built once here rather than inside renderSwimBoard: the toolbar's Expand all
   // needs the same lane list the board renders, and walking every task twice a
   // render to get it is a waste on a large board.
-  const swimBoardData = layout === 'swimlanes' ? swimLanes() : null
+  const subtaskItems = subtaskView ? subtaskCards() : []
+  const swimBoardData = layout === 'swimlanes' && !subtaskView ? swimLanes() : null
   const swimLaneIdList = swimBoardData
     ? [
       ...swimBoardData.lanes.map(l => l.root.id),
@@ -2033,7 +2067,12 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
           axes and the expand/collapse pair. Everything else lives one click away in
           the Filters drawer, the same split the list view uses. */}
       <div className="kanban-filter-bar">
-        {canAddRootTask && (
+        <div className="kanban-view-toggle" role="group" aria-label="Cards on the board">
+          {[['stories', 'Stories', 'One card per story, its sub-tasks folded under it'], ['subtasks', 'Sub-tasks', 'One card per sub-task']].map(([key, text, title]) => (
+            <button key={key} type="button" className={`kanban-view-btn${cards === key ? ' active' : ''}`} aria-pressed={cards === key} title={title} onClick={() => chooseCards(key)}>{text}</button>
+          ))}
+        </div>
+        {canAddRootTask && !subtaskView && (
           <button
             className="btn-add-task"
             style={{ fontSize: 12, padding: '5px 12px', whiteSpace: 'nowrap' }}
@@ -2061,7 +2100,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
             rather than labels so the shape of the board is legible at a glance,
             and so swapping a sub-lane for Assignee or Sprint later is a new
             option rather than new chrome. */}
-        <div className="swim-axes" role="group" aria-label="Board axes">
+        {!subtaskView && <div className="swim-axes" role="group" aria-label="Board axes">
           {/* Each label wraps its select, so a pair stays together when the
               toolbar wraps on a phone (and the label names the control). */}
           <label className="swim-axis">
@@ -2094,11 +2133,11 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
               </select>
             </label>
           )}
-        </div>
+        </div>}
         {/* Two different "all"s, so they are labelled by what they act on: one
             hides the tasks under every story, the other decides whether the
             tasks that *are* shown sit behind a "+N more" chip. */}
-        {layout === 'swimlanes' && (
+        {layout === 'swimlanes' && !subtaskView && (
           <div className="swim-bulk" role="group" aria-label="Expand and collapse">
             <button
               className="btn-ghost swim-expand-all"
@@ -2139,7 +2178,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
         )}
         {boardTasks.length > 0 && (
           <span className="task-count-label">
-            {hasKbFilters ? `${visibleTasks.length} of ${boardTasks.length}` : `${boardTasks.length} task${boardTasks.length !== 1 ? 's' : ''}`}
+            {subtaskView ? `${subtaskItems.length} sub-task${subtaskItems.length === 1 ? '' : 's'}` : hasKbFilters ? `${visibleTasks.length} of ${boardTasks.length}` : `${boardTasks.length} task${boardTasks.length !== 1 ? 's' : ''}`}
           </span>
         )}
       </div>
@@ -2357,7 +2396,19 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
           <button className="btn-ghost" style={{ fontSize: 12 }} onClick={() => setAddingCol(false)}>Cancel</button>
         </div>
       )}
-      {layout === 'swimlanes' ? renderSwimBoard(swimBoardData) : (
+      {subtaskView ? (
+        <SubtaskBoard
+          items={subtaskItems}
+          columns={columns}
+          label={taskLabel}
+          filtering={hasKbFilters}
+          canSet={canChangeStatus}
+          statusAllowed={statusAllowedForUser}
+          onMove={setSubtaskStatus}
+          onOpen={openEdit}
+          onContextMenu={handleCardContextMenu}
+        />
+      ) : layout === 'swimlanes' ? renderSwimBoard(swimBoardData) : (
       <div
         ref={boardWrapperRef}
         className="kanban-board-wrapper"

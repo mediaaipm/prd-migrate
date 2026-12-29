@@ -14,7 +14,7 @@ import { useColumns, columnsWithTaskStatuses, labelForStatus } from '../lib/kanb
 import { useTaskPeek } from './TaskPeekModal'
 import { statusBlockedFor } from '../lib/roles'
 import { statusOptions } from '../lib/subtask-status'
-import { hoursProblem } from '../lib/subtask-hours'
+import { newHoursProblem } from '../lib/subtask-hours'
 import { needsPoints, POINTS_NEEDED } from '../lib/story-points'
 
 const PRIORITY_COLOR = { low: '#64748b', medium: '#f59e0b', high: '#dc2626', critical: '#9f1239' }
@@ -37,7 +37,7 @@ function DayTaskForm({ initial, onSave, onCancel, label, assignees, columns = []
   function submit() {
     if (!form.title.trim()) return
     if (needsPoints(form.status, { parentId, points: null })) { setError(POINTS_NEEDED); return }
-    const problem = parentId ? hoursProblem(form.hours) : ''
+    const problem = parentId ? newHoursProblem(form.status, form.hours) : ''
     if (problem) { setError(problem); return }
     onSave(form)
   }
@@ -59,8 +59,8 @@ function DayTaskForm({ initial, onSave, onCancel, label, assignees, columns = []
         </select>
       </div>
       {parentId && (
-        <input className="form-input" type="number" inputMode="decimal" min="0" step="any" placeholder="Hours *" aria-label="Hours" title="How long this sub-task takes — required (0.5 = 30 minutes)"
-          value={form.hours} onChange={f('hours')} onKeyDown={e => { if (e.key === 'Enter') submit() }} required />
+        <input className="form-input" type="number" inputMode="decimal" min="0" step="any" placeholder="Hours" aria-label="Hours" title="How long this sub-task takes — needed before it can start (0.5 = 30 minutes)"
+          value={form.hours} onChange={f('hours')} onKeyDown={e => { if (e.key === 'Enter') submit() }} />
       )}
       <AssigneeInput value={form.assignees} options={assignees} onChange={next => setForm(p => ({ ...p, assignees: next }))} />
       <div className="task-form-row">

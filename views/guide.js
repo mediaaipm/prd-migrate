@@ -216,14 +216,14 @@ export default function Guide({ currentUser }) {
                 </div>
                 <div className="guide-pair-card">
                   <strong>Sub-task</strong>
-                  <p>The steps that build a story. A sub-task has only these statuses — <em>{subStates}</em> — set from the sub-task's row, not by dragging. There is no <em>In review</em> on a sub-task: QA reviews the story.</p>
+                  <p>The steps that build a story. A sub-task has only these statuses — <em>{subStates}</em> — set from the sub-task's row, or by dragging it in the board's Sub-tasks view. There is no <em>In review</em> on a sub-task: QA reviews the story.</p>
                   <p><strong>Obsolete</strong> — for a story or sub-task that turned out not to be needed. It is closed but not done: it leaves My tasks, progress bars, sprint scope and carry-over, Insights, people stats and reminders, and sits in the <em>Obsolete</em> column at the end of the board so it can be reopened. A story marked Obsolete takes its open sub-tasks with it (done ones stay done). Only team leads, managers and admins can mark a <em>story</em> obsolete; anyone who can move a sub-task can mark it obsolete.</p>
                   <div className="guide-states">
                     {SUBTASK_STATUSES.map(st => <span key={st.status} className={`subtask-status subtask-status--${st.status} subtask-status--static`}>{st.label}</span>)}
                   </div>
                 </div>
               </div>
-              <p><strong>Every sub-task needs hours</strong> — how long the work is expected to take (0.5 = 30 minutes). It can't be added without them. An older sub-task without hours can't move to In progress or Done until someone fills them in: picking the status asks for the hours, or type them on its card. Its assignee can set them, as can anyone who may edit tasks. Hours can be changed but not removed, and this applies to everyone, leads and admins included. A story shows the total of its sub-tasks on its card. A story can't move to Done (or pass QA) while it has an open sub-task without hours; mark the ones no longer needed Obsolete.</p>
+              <p><strong>A sub-task needs hours before work on it starts</strong> — how long the work is expected to take (0.5 = 30 minutes). You can add one without them, but it can't move to In progress or Done until someone fills them in: picking the status asks for the hours, or type them on its card. Its assignee can set them, as can anyone who may edit tasks. Once it has started, hours can be changed but not removed. This applies to everyone, leads and admins included. A story shows the total of its sub-tasks on its card. A story can't move to Done (or pass QA) while it has an open sub-task without hours; mark the ones no longer needed Obsolete.</p>
               <p>Sub-tasks can have their own sub-tasks. Every level counts towards the story's progress (shown as <em>2/3 sub</em> on its card).</p>
               <p><strong>Assignees</strong> — a story or sub-task can only be assigned to people added in the task manager (Admin → Users). Pick them from the list; a name that isn't there can't be typed in. A name already on an older task stays until someone removes it. Imports drop names that aren't in the list (the task is still imported).</p>
               <Tip>{capped
@@ -237,8 +237,9 @@ export default function Guide({ currentUser }) {
               <p>The list and the board load <strong>50 stories at a time</strong> (each with all its sub-tasks); <em>Show more stories</em> at the bottom loads the next 50. Search, filters and sort run on the server over the whole list, so a search finds a task even in a story that isn't loaded yet. The status counts always cover the whole list. The calendar loads the month on screen, plus up to 100 unscheduled open tasks.</p>
               <h3>Board</h3>
               <ul>
-                <li><strong>Only stories are cards.</strong> Drag a story to another column to change its status.</li>
-                <li>A story's sub-tasks are folded into a strip under its card that shows how many there are and how far along they are — click it to open them. Only one story is open at a time: opening another folds the last one. Each sub-task has its own status pill — pick <em>{subStates}</em> right there — and <em>+ Add sub-task</em> sits at the bottom of the open list. While you search or filter, a story shown only because of a sub-task says how many of its sub-tasks match. Sub-tasks do not drag.</li>
+                <li>The switch at the top left picks what the cards are. <strong>Stories</strong>: one card per story, its sub-tasks folded under it. <strong>Sub-tasks</strong>: one card per sub-task in four columns ({subStates}), each naming its story; drag a card or use its status pill to move it. Search there also matches the story's title or ID. The board remembers your choice per project.</li>
+                <li>In the Stories view, drag a story to another column to change its status.</li>
+                <li>A story's sub-tasks are folded into a strip under its card that shows how many there are and how far along they are — click it to open them. Only one story is open at a time: opening another folds the last one. Each sub-task has its own status pill — pick <em>{subStates}</em> right there — and <em>+ Add sub-task</em> sits at the bottom of the open list. While you search or filter, a story shown only because of a sub-task says how many of its sub-tasks match. Sub-tasks don't drag here — switch to the Sub-tasks view for that.</li>
                 <li><strong>Moving a story to Done closes its open sub-tasks.</strong> Moving it anywhere else leaves sub-task statuses as they are. Finished sub-tasks are never reopened.</li>
                 <li>If a story has acceptance criteria that are not all met, moving it to Done asks you to confirm.</li>
                 <li>Every task has a <strong>Team</strong> — Frontend, Backend, Mobile, Design or QA (optional; one or more). The list is the same in every project and can't be edited.</li>
@@ -295,7 +296,7 @@ export default function Guide({ currentUser }) {
               <div className="guide-points">
                 {FIBONACCI_POINTS.map(p => <span key={p}>{p}</span>)}
               </div>
-              <p>The gaps grow on purpose — past a few points nobody can tell a 6 from a 7. Bigger than {FIBONACCI_POINTS[FIBONACCI_POINTS.length - 1]}? Split the story. Sub-tasks don't need points (they need hours); a story needs points as soon as work on it starts (below).</p>
+              <p>The gaps grow on purpose — past a few points nobody can tell a 6 from a 7. Bigger than {FIBONACCI_POINTS[FIBONACCI_POINTS.length - 1]}? Split the story. Sub-tasks don't need points (they need hours to start); a story needs points as soon as work on it starts (below).</p>
               <Tip>A <strong>story must have story points before it moves past To do</strong> — into In Progress, Blocked, QA Review, Rework, Done or any other column — for everyone, leads included. Only Backlog, To Do and Obsolete are open to a story without points. Moving an unestimated story on (dragging it, picking the status, saving the edit form, or passing it on the QA board) is refused with a message; add points on its card first, or set points and status together in the edit form. Points can't be removed from a story once it has started. An imported story with a started status and no points comes in as To Do. Sub-tasks don't need points; old stories already past To do without points can stay where they are until they move.</Tip>
             </Section>
 
@@ -349,7 +350,7 @@ export default function Guide({ currentUser }) {
                     <Row what="Change status of tasks assigned to you" r="dgqtlmas" />
                     <Row what="Hand a story to QA (QA Review) — once all its sub-tasks are Done or Obsolete" r="dqtlmas" />
                     <Row what="Move your own work straight to Done (design work has no QA step)" r="gtlmas" />
-                    <Row what="Add sub-tasks (hours required)" r="dgqtlmas" />
+                    <Row what="Add sub-tasks" r="dgqtlmas" />
                     <Row what="Mark your sub-tasks Done or Obsolete" r="dgqtlmas" />
                     <Row what="Mark a story Obsolete (not needed)" r="tlmas" />
                     <Row what="Pass a story or send it back for rework" r="qtlmas" />
@@ -386,7 +387,7 @@ export default function Guide({ currentUser }) {
             )}
 
             <Section s={sec('faq')} hidden={hidden}>
-              <Faq q="Why can't I drag a sub-task?">Only stories move between columns. Set a sub-task's status from the pill on its row, or open it and change it there.</Faq>
+              <Faq q="Why can't I drag a sub-task?">In the board's Stories view only stories drag. Switch the board to <em>Sub-tasks</em> to drag them, or set the status from the pill on its row or on its card. You can only move sub-tasks assigned to you, unless you may edit tasks.</Faq>
               <Faq q="Why can't I set a task to Done?">A dev's story reaches Done by passing QA: move it to <em>QA Review</em> instead. QA can move a story to Done, unless they are assigned to it. Other gated statuses are set by leads and admins.</Faq>
               <Faq q="Why can't I move my story to QA Review?">One of its sub-tasks is still Not started or In progress. Finish them (Done), or mark ones no longer needed Obsolete, then hand the story over.</Faq>
               <Faq q="Why can't I start or finish my sub-task?">It has no hours yet. Enter them when asked, or on its card, and the status will change.</Faq>

@@ -3,7 +3,7 @@ import PointsSelect from './PointsSelect'
 import { statusBlockedFor } from '../lib/roles'
 import { needsPoints, hasPoints, POINTS_NEEDED, POINTS_KEEP } from '../lib/story-points'
 import { statusOptions, isSubtaskStatus, subtaskStatus } from '../lib/subtask-status'
-import { hoursProblem, hasHours, HOURS_KEEP, MAX_HOURS } from '../lib/subtask-hours'
+import { hoursProblem, hasHours, needsHours, HOURS_NEEDED, HOURS_KEEP, MAX_HOURS } from '../lib/subtask-hours'
 import AssigneeInput from './AssigneeInput'
 import AutoTextarea from './AutoTextarea'
 import SubmitButton from './SubmitButton'
@@ -102,14 +102,16 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
       return
     }
     setPointsError('')
-    // Every sub-task needs hours (lib/subtask-hours.js). One finished before the rule can
-    // still be edited without them.
+    // A sub-task needs hours before it starts (lib/subtask-hours.js). An old started one
+    // can still be edited without them.
     if (isSubtask) {
-      const problem = hoursProblem(form.hours)
       const blank = String(form.hours ?? '').trim() === ''
-      const oldClosed = blank && editing && !hasHours(initial) && form.status === initial?.status && ['done', 'obsolete'].includes(form.status)
-      if (problem && !oldClosed) {
-        setHoursError(blank && editing && hasHours(initial) ? HOURS_KEEP : problem)
+      const moved = !editing || form.status !== initial?.status
+      const cleared = editing && hasHours(initial)
+      const problem = !blank ? hoursProblem(form.hours)
+        : (moved || cleared) && needsHours(form.status, { parentId: 'parent' }) ? (moved ? HOURS_NEEDED : HOURS_KEEP) : ''
+      if (problem) {
+        setHoursError(problem)
         hoursRef.current?.focus()
         return
       }
@@ -241,7 +243,7 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
   // Every field carries a visible label (the same small caps as Description), so a
   // select showing "Medium" or a blank date still says what it is.
   const statusChoices = statusOptions(columns, isSubtask ? { parentId: true, status: arrivedStatus } : { status: initial?.status }, statusBlockedFor(currentUser))
-  // Sub-tasks only, required. Quick add keeps it beside the title, never folded away.
+  // Sub-tasks only, required once work starts. Quick add keeps it beside the title, never folded away.
   const hoursInput = isSubtask ? (
     <input
       ref={hoursRef}
@@ -251,14 +253,12 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
       min="0"
       max={MAX_HOURS}
       step="any"
-      placeholder={quickAdd ? 'Hours *' : 'e.g. 2.5'}
+      placeholder={quickAdd ? 'Hours' : 'e.g. 2.5'}
       aria-label="Hours"
-      title="How long this sub-task takes — required (0.5 = 30 minutes)"
+      title="How long this sub-task takes — needed before it can start (0.5 = 30 minutes)"
       value={form.hours ?? ''}
       onChange={e => { setHoursError(''); f('hours')(e) }}
       onKeyDown={onTitleKeyDown}
-      required
-      aria-required="true"
       aria-invalid={hoursError ? true : undefined}
     />
   ) : null
@@ -307,7 +307,7 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
         </label>
         {isSubtask && !quickAdd && (
           <label className="task-form-date">
-            <span className="task-form-date-label">Hours <span className="task-form-req" aria-hidden="true">*</span></span>
+            <span className="task-form-date-label">Hours</span>
             {hoursInput}
           </label>
         )}

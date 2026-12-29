@@ -116,7 +116,7 @@ const S = {
   date: { type: 'string', description: 'YYYY-MM-DD' },
   teams: { type: 'array', items: { type: 'string', enum: ['frontend', 'backend', 'mobile', 'design', 'qa'] }, description: 'Team(s) doing the work (optional): frontend, backend, mobile, design, qa.' },
   points: { type: 'number', description: 'Fibonacci: 1, 2, 3, 5, 8, 13. A story needs points before it moves past To do (Backlog / To Do / Obsolete are open without).' },
-  hours: { type: 'number', description: 'Sub-tasks only, and required on every one: expected hours, above 0 up to 200 (0.5 = 30 minutes). Ask the person if you do not know it — never invent it.' },
+  hours: { type: 'number', description: 'Sub-tasks only: expected hours, above 0 up to 200 (0.5 = 30 minutes). Optional while Not started; required before the sub-task can be in-progress or done. Ask the person if you do not know it — never invent it.' },
 }
 
 const TOOLS = [
@@ -244,7 +244,7 @@ const TOOLS = [
   },
   {
     name: 'create_task',
-    description: 'Create a story, or a sub-task under `parent` (a sub-task needs `hours`). Adding a story needs the project\'s "Add user stories" permission (by default leads and QA); others add sub-tasks only. A new story starts in backlog unless a status is given.',
+    description: 'Create a story, or a sub-task under `parent` (a sub-task needs `hours` only to start or finish). Adding a story needs the project\'s "Add user stories" permission (by default leads and QA); others add sub-tasks only. A new story starts in backlog unless a status is given.',
     inputSchema: {
       type: 'object',
       properties: {

@@ -98,7 +98,7 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
   const sprintIdx = useSprintIndex(slug)
   const panelRef = useRef(null)
   const hoursRef = useRef(null)
-  const hoursInFlight = useRef(null) // a value sent but not yet confirmed
+  const hoursInFlight = useRef(undefined) // a value sent but not yet confirmed
 
   useEffect(() => { setCurrentId(id) }, [id])
 
@@ -188,7 +188,9 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
     const next = normalizeHours(raw)
     if (raw.trim() !== '' && next === task.hours) return
     if (raw.trim() === '' && task.hours == null && !el.validity?.badInput) return
-    const problem = raw.trim() === '' && task.hours != null ? HOURS_KEEP : hoursProblem(raw)
+    // Emptied: fine until it has started.
+    const emptied = raw.trim() === '' && !el.validity?.badInput
+    const problem = !emptied ? hoursProblem(raw) : needsHours(task.status, { ...task, hours: null }) ? HOURS_KEEP : ''
     if (problem) { setError(problem); if (task.hours != null) el.value = task.hours; return }
     if (hoursInFlight.current === next) return
     setError('')
@@ -203,7 +205,7 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
     } catch {
       setError('Could not save the hours.')
     } finally {
-      if (hoursInFlight.current === next) hoursInFlight.current = null
+      if (hoursInFlight.current === next) hoursInFlight.current = undefined
     }
   }
 
@@ -236,7 +238,7 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
       dueDate: form.dueDate || null,
       numberOverride: form.numberOverride || null,
       points: form.points === '' || form.points == null ? null : Number(form.points),
-      ...(task.parentId && form.hours !== '' && form.hours != null ? { hours: Number(form.hours) } : {}),
+      ...(task.parentId && 'hours' in form ? { hours: form.hours === '' || form.hours == null ? null : Number(form.hours) } : {}),
       labelIds: form.labelIds || [],
       ...(task.parentId ? {} : { epicIds: Array.isArray(form.epicIds) ? form.epicIds : [] }),
       ...('userStory' in form ? { userStory: form.userStory } : {}),
@@ -378,7 +380,7 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
                         min="0"
                         max={MAX_HOURS}
                         step="any"
-                        placeholder="Required"
+                        placeholder="To start"
                         defaultValue={task.hours ?? ''}
                         aria-label="Hours"
                         title="How long this sub-task takes (0.5 = 30 minutes)"

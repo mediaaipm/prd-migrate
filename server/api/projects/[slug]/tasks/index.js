@@ -13,7 +13,7 @@ const { requestedEpicIds, epicIdsOf } = require('../../../../../lib/epic-ids');
 const { epicLinkError } = require('../../../../../lib/epic-store');
 const { unknownAssigneeError } = require('../../../../../lib/assignee-check');
 const { needsPoints, POINTS_NEEDED } = require('../../../../../lib/story-points');
-const { hoursProblem } = require('../../../../../lib/subtask-hours');
+const { newHoursProblem } = require('../../../../../lib/subtask-hours');
 const { withCpuLog } = require('../../../../../lib/cpu-log');
 const { defaultVersion, foldRootList } = require('../../../../../lib/task-move-version');
 
@@ -85,9 +85,9 @@ async function handler(req, res) {
     if (assigneeError) return res.status(400).json({ error: assigneeError });
     // A story can't start past To do unestimated (lib/story-points.js).
     if (needsPoints(status, { parentId, points })) return res.status(400).json({ error: POINTS_NEEDED });
-    // A sub-task can't be added without hours (lib/subtask-hours.js).
+    // A sub-task can't be added already started without hours (lib/subtask-hours.js).
     if (parentId) {
-      const problem = hoursProblem(hours);
+      const problem = newHoursProblem(status, hours);
       if (problem) return res.status(400).json({ error: problem });
     }
     const epicIds = requestedEpicIds(req.body) || [];

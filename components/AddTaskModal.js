@@ -112,7 +112,7 @@ export default function AddTaskModal({ currentUser, defaultProject = '', onClose
       dueDate: form.dueDate || null,
       numberOverride: form.numberOverride || null,
       points: form.points === '' || form.points == null ? null : Number(form.points),
-      hours: parent ? Number(form.hours) : null,
+      hours: parent && form.hours !== '' && form.hours != null ? Number(form.hours) : null,
     }
     const res = await apiFetch(listUrl(slug, target), {
       method: 'POST',

@@ -293,7 +293,7 @@ function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignee
       dueDate: form.dueDate || null,
       numberOverride: form.numberOverride || null,
       points: form.points === '' || form.points == null ? null : Number(form.points),
-      ...(node.parentId && form.hours !== '' && form.hours != null ? { hours: Number(form.hours) } : {}),
+      ...(node.parentId && 'hours' in form ? { hours: form.hours === '' || form.hours == null ? null : Number(form.hours) } : {}),
       labelIds: form.labelIds || [],
       // Stories only — a sub-task is in its story's epics (the server enforces it).
       ...(node.parentId ? {} : { epicIds: Array.isArray(form.epicIds) ? form.epicIds : [] }),
@@ -364,12 +364,13 @@ function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignee
     setExpanded(true)
   }
 
-  // A sub-task starts life looking like its parent — same column, priority, owners and
+  // A sub-task starts life Not started, looking like its parent — same priority, owners and
   // deadline — so the common case is title-then-Enter.
   function childDefaults() {
     return {
       ...blankForm(),
-      status: localStatus,
+      // Not the parent's column: starting needs hours (lib/subtask-hours.js).
+      status: 'todo',
       priority: node.priority || 'medium',
       assignees: nodeAssignees.map(a => (typeof a === 'object' ? a.name : a)),
       dueDate: node.dueDate || '',
