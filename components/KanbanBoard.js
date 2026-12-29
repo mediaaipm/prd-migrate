@@ -19,11 +19,13 @@ import { useCategories, categoriesWithTaskValues, categoryMap, effectiveCategory
 import { useEpics } from '../lib/epics'
 import CategoryManager from './CategoryManager'
 import CellPeekModal from './CellPeekModal'
+import BoardColumnsModal from './BoardColumnsModal'
+import MoreMenu from './MoreMenu'
 import { isSuperAdmin, canAddUnder, hasPerm } from '../lib/client-permissions'
 import { withRev, bumpRev, assigneesUrl } from '../lib/config-cache'
 import { statusOptimistic } from '../lib/task-cascade'
 import SubtaskList from './SubtaskList'
-import SubtaskBoard from './SubtaskBoard'
+import SubtaskBoard, { CardsSwitch } from './SubtaskBoard'
 import { taskShareLink, copyText } from '../lib/task-link'
 import { checklistProgress } from '../lib/task-checklist'
 import { acceptanceProgress, unmetAcceptance } from '../lib/task-acceptance'
@@ -402,6 +404,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
 
   // Permissions (ACL) manager — admin sets which statuses assignees may set
   const [showAclMgr, setShowAclMgr] = useState(false)
+  const [showColMgr, setShowColMgr] = useState(false)
   const [aclDraft, setAclDraft] = useState(null)
 
   // Column management
@@ -1045,10 +1048,13 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
   }
 
   // Column CRUD — super admin only, and every change is global.
+  function addColumnNamed(label, color) {
+    if (!canEditColumns) return
+    commitColumns([...columns, { status: slugify(label, columns.map(c => c.status)), label, color }])
+  }
   function addColumn() {
     if (!canEditColumns || !newColForm.label.trim()) return
-    const status = slugify(newColForm.label.trim(), columns.map(c => c.status))
-    commitColumns([...columns, { status, label: newColForm.label.trim(), color: newColForm.color }])
+    addColumnNamed(newColForm.label.trim(), newColForm.color)
     setNewColForm({ label: '', color: COL_COLORS[0] })
     setAddingCol(false)
   }
@@ -2067,11 +2073,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
           axes and the expand/collapse pair. Everything else lives one click away in
           the Filters drawer, the same split the list view uses. */}
       <div className="kanban-filter-bar">
-        <div className="kanban-view-toggle" role="group" aria-label="Cards on the board">
-          {[['stories', 'Stories', 'One card per story, its sub-tasks folded under it'], ['subtasks', 'Sub-tasks', 'One card per sub-task']].map(([key, text, title]) => (
-            <button key={key} type="button" className={`kanban-view-btn${cards === key ? ' active' : ''}`} aria-pressed={cards === key} title={title} onClick={() => chooseCards(key)}>{text}</button>
-          ))}
-        </div>
+        <CardsSwitch value={cards} onChange={chooseCards} />
         {canAddRootTask && !subtaskView && (
           <button
             className="btn-add-task"
@@ -2181,6 +2183,15 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
             {subtaskView ? `${subtaskItems.length} sub-task${subtaskItems.length === 1 ? '' : 's'}` : hasKbFilters ? `${visibleTasks.length} of ${boardTasks.length}` : `${boardTasks.length} task${boardTasks.length !== 1 ? 's' : ''}`}
           </span>
         )}
+        <MoreMenu
+          text="⚙ Settings"
+          label="Board settings"
+          items={[
+            { label: 'Board columns', onClick: () => setShowColMgr(true), hidden: !canEditColumns },
+            { label: `Categories${categories.length ? ` (${categories.length})` : ''}`, onClick: () => setShowCatMgr(true), hidden: !slug },
+            { label: 'Task ID prefix and who can set statuses', onClick: openAclMgr, hidden: !canEditAll || !slug },
+          ]}
+        />
       </div>
 
       <FilterSidebar
@@ -2307,42 +2318,20 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
             >
               {copiedAll ? `✓ Copied ${copiedAll}` : '🔗 Copy links'}
             </button>
-            {slug && (
-              <button
-                className="btn-ghost"
-                onClick={() => { setShowKbFilters(false); setShowCatMgr(true) }}
-                style={{ fontSize: 12, padding: '6px 10px' }}
-                title="Categories group work within a story (Frontend, Backend, UI/UX…)"
-              >
-                🗂 Categories{categories.length ? ` (${categories.length})` : ''}
-              </button>
-            )}
-            {/* The plain board adds columns from the trailing "+ Add column" card;
-                swimlanes have no such slot — the head is a grid track shared with
-                every rail — so the entry point lives here instead. */}
-            {canEditColumns && layout === 'swimlanes' && (
-              <button
-                className="btn-ghost"
-                onClick={() => { setShowKbFilters(false); setAddingCol(true) }}
-                style={{ fontSize: 12, padding: '6px 10px' }}
-                title="Add a status column — the layout is shared by everyone"
-              >
-                ＋ Status column
-              </button>
-            )}
-            {canEditAll && slug && (
-              <button
-                className="btn-ghost"
-                onClick={() => { setShowKbFilters(false); openAclMgr() }}
-                style={{ fontSize: 12, padding: '6px 10px' }}
-                title="Task id prefix & assignee permissions"
-              >
-                ⚙ Task Settings
-              </button>
-            )}
           </div>
         </SidebarSection>
       </FilterSidebar>
+      {canEditColumns && showColMgr && (
+        <BoardColumnsModal
+          columns={columns}
+          error={colError}
+          paused={!!deletingCol}
+          onCommit={commitColumns}
+          onAdd={addColumnNamed}
+          onDelete={deleteColumn}
+          onClose={() => setShowColMgr(false)}
+        />
+      )}
       {deletingCol && (
         <div className="kanban-modal-overlay" onClick={e => { if (e.target === e.currentTarget && !deletingCol.busy) setDeletingCol(null) }}>
           <div className="kanban-modal" role="dialog" aria-modal="true" aria-label="Delete column">
@@ -2368,34 +2357,6 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
         </div>
       )}
       {colError && <div className="kanban-col-error">{colError}</div>}
-      {canEditColumns && layout === 'swimlanes' && addingCol && (
-        <div className="swim-add-col">
-          <input
-            className="form-input swim-add-col-name"
-            placeholder="Status name *"
-            value={newColForm.label}
-            autoFocus
-            onChange={e => setNewColForm(p => ({ ...p, label: e.target.value }))}
-            onKeyDown={e => {
-              if (e.key === 'Enter') addColumn()
-              if (e.key === 'Escape') setAddingCol(false)
-            }}
-          />
-          <div className="kanban-col-color-picker swim-add-col-colors">
-            {COL_COLORS.map(c => (
-              <button
-                key={c}
-                className={`kanban-col-color-swatch${newColForm.color === c ? ' active' : ''}`}
-                style={{ background: c }}
-                onClick={() => setNewColForm(p => ({ ...p, color: c }))}
-                title={c}
-              />
-            ))}
-          </div>
-          <button className="btn-primary" style={{ fontSize: 12 }} onClick={addColumn} disabled={!newColForm.label.trim()}>Add status</button>
-          <button className="btn-ghost" style={{ fontSize: 12 }} onClick={() => setAddingCol(false)}>Cancel</button>
-        </div>
-      )}
       {subtaskView ? (
         <SubtaskBoard
           items={subtaskItems}

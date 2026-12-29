@@ -3,12 +3,15 @@ import { SUBTASK_STATUSES, subtaskColumns, subtaskStatus } from '../lib/subtask-
 import { commentCount } from '../lib/task-comments'
 import PersonLink from './PersonLink'
 
-// The project board's Sub-tasks view: every sub-task is a card of its own, in the four
-// sub-task states, naming the story it belongs to. KanbanBoard owns the data, the
-// filters and the rules — a drop or a status pick goes through its updateStatus
-// (permissions, hours, …), the same as from the drawer under a story card.
+// The Sub-tasks view of the project board and the sprint board: every sub-task is a card
+// of its own, in the four sub-task states, naming the story it belongs to. The board that
+// mounts it owns the data, the filters and the rules — a drop or a status pick goes
+// through that board's own move (permissions, hours, …), the same as from the drawer
+// under a story card.
 //
 // items: [{ task, story, qaNote }] — filtered, in story order.
+// hidden: Set of statuses whose column is left off (sprint settings); a column of open
+// work still shows while something is in it.
 const PAGE = 50
 const PRIORITY_LABEL = { low: 'Low', high: 'High', critical: 'Crit' }
 
@@ -16,7 +19,18 @@ function shortDate(d) {
   return new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
 
-export default function SubtaskBoard({ items, columns, label, filtering, canSet, statusAllowed, onMove, onOpen, onContextMenu }) {
+// The switch above either board. value: 'stories' | 'subtasks'.
+export function CardsSwitch({ value, onChange }) {
+  return (
+    <div className="kanban-view-toggle" role="group" aria-label="Cards on the board">
+      {[['stories', 'Stories', 'One card per story, its sub-tasks folded under it'], ['subtasks', 'Sub-tasks', 'One card per sub-task']].map(([key, text, title]) => (
+        <button key={key} type="button" className={`kanban-view-btn${value === key ? ' active' : ''}`} aria-pressed={value === key} title={title} onClick={() => onChange(key)}>{text}</button>
+      ))}
+    </div>
+  )
+}
+
+export default function SubtaskBoard({ items, columns, label, filtering, canSet, statusAllowed, onMove, onOpen, onContextMenu, hidden }) {
   const [drag, setDrag] = useState(null)
   const [over, setOver] = useState('')
   const [limits, setLimits] = useState({})
@@ -26,6 +40,8 @@ export default function SubtaskBoard({ items, columns, label, filtering, canSet,
     for (const i of items) out[subtaskStatus(i.task.status)].push(i)
     return out
   }, [items, cols])
+
+  const shownCols = cols.filter(c => !hidden?.has(c.status) || (c.status !== 'done' && c.status !== 'obsolete' && groups[c.status].length > 0))
 
   const canDrop = status => !!drag && subtaskStatus(drag.status) !== status && canSet(drag) && statusAllowed(status, drag)
   const endDrag = () => { setDrag(null); setOver('') }
@@ -41,7 +57,7 @@ export default function SubtaskBoard({ items, columns, label, filtering, canSet,
   return (
     <div className="kanban-board-wrapper subtask-board-wrapper">
       <div className="subtask-board">
-        {cols.map(col => {
+        {shownCols.map(col => {
           const list = groups[col.status]
           const limit = limits[col.status] || PAGE
           const target = canDrop(col.status)
@@ -82,7 +98,7 @@ export default function SubtaskBoard({ items, columns, label, filtering, canSet,
                       draggable={editable}
                       onClick={() => onOpen(task)}
                       onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onOpen(task) } }}
-                      onContextMenu={e => onContextMenu(e, task)}
+                      onContextMenu={onContextMenu && (e => onContextMenu(e, task))}
                       onDragStart={e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', task.id); setDrag(task) }}
                       onDragEnd={endDrag}
                     >

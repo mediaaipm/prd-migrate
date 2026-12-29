@@ -6,7 +6,8 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 // A "⋯" button with a small menu — where secondary actions go so they stop competing
 // with the page's main ones. Items: [{ label, onClick, danger?, hidden? }]. Renders
 // nothing when every item is hidden. Danger items are pushed below a separator.
-export default function MoreMenu({ items, label = 'More actions', align = 'right' }) {
+// `text` shows a labelled button instead of the ⋯.
+export default function MoreMenu({ items, label = 'More actions', align = 'right', text }) {
   const picked = useRef(false)
   const visible = (items || []).filter(i => i && !i.hidden)
   if (!visible.length) return null
@@ -20,9 +21,11 @@ export default function MoreMenu({ items, label = 'More actions', align = 'right
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-label={label} title={label}>
-          <MoreHorizontal />
-        </Button>
+        {text ? <button type="button" className="btn-ghost" title={label}>{text}</button> : (
+          <Button variant="ghost" size="icon-sm" aria-label={label} title={label}>
+            <MoreHorizontal />
+          </Button>
+        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align={align === 'left' ? 'start' : 'end'}

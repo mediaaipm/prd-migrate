@@ -2535,6 +2535,18 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
 .kanban-col-delete-btn:focus-visible { opacity: 1; }
 .kanban-col-delete-btn:hover { color: #ef4444; border-color: #ef4444; background: #fef2f2; }
 
+/* Board → Settings → Board columns */
+.board-cols { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.board-col-row { display: flex; align-items: center; gap: 6px; }
+.board-col-row .form-input { flex: 1; min-width: 0; }
+.board-col-row .btn-primary { white-space: nowrap; }
+.board-col-color { width: 22px; height: 22px; padding: 0; border: 2px solid var(--border); border-radius: 50%; cursor: pointer; flex-shrink: 0; }
+.board-col-colors { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0 2px 28px; }
+.board-col-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; flex-shrink: 0; }
+.board-col-btn:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.board-col-btn--danger:hover:not(:disabled) { color: var(--tint-red-fg); background: var(--tint-red-bg); }
+.board-col-btn:disabled { opacity: .35; cursor: default; }
+
 /* Color picker row */
 .kanban-col-color-picker {
   display: flex;
@@ -2895,26 +2907,6 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: 0 6px 18px var(--overlay);
-}
-
-/* Add-status row — the swimlane stand-in for the plain board's trailing
-   "+ Add column" card. */
-.swim-add-col {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin: 0 0 10px;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-.swim-add-col-name { width: 190px; }
-.swim-add-col-colors {
-  padding: 0;
-  border-bottom: none;
-  background: none;
 }
 
 /* Board axes picker. Understated — it labels the board's shape, it is
@@ -5944,7 +5936,7 @@ html[data-mode="dark"] {
 .subtask-row-id { font-family: var(--font-geist-mono, ui-monospace), monospace; font-size: 10px; color: var(--muted); flex-shrink: 0; }
 /* Board → Sub-tasks: four columns that share the width, scrolling sideways when narrow. */
 .subtask-board-wrapper { cursor: default; }
-.subtask-board { display: grid; padding: 16px; grid-template-columns: repeat(4, minmax(240px, 1fr)); gap: 14px; align-items: start; }
+.subtask-board { display: grid; padding: 16px; grid-auto-flow: column; grid-auto-columns: minmax(240px, 1fr); gap: 14px; align-items: start; }
 .subtask-board > .kanban-column { width: auto; min-width: 0; }
 .subtask-card.is-fixed { cursor: pointer; }
 .subtask-card-story {

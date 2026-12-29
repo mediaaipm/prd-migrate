@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTaskSearch } from '../lib/use-task-search'
 import { isLeadUser, statusBlockedFor, subtaskDoneOpen } from '../lib/roles'
 import { needsPoints, POINTS_NEEDED } from '../lib/story-points'
@@ -9,6 +9,7 @@ import { enqueue } from '../lib/submit-queue'
 import { statusOptimistic } from '../lib/task-cascade'
 import { statusOptions } from '../lib/subtask-status'
 import SubtaskList from './SubtaskList'
+import SubtaskBoard, { CardsSwitch } from './SubtaskBoard'
 import { useColumns, columnsWithTaskStatuses } from '../lib/kanban-columns'
 import { unmetAcceptance, acceptanceProgress } from '../lib/task-acceptance'
 import PersonLink from './PersonLink'
@@ -71,6 +72,18 @@ export default function SprintBoard({ slug, tasks, currentUser, taskAcl, taskPre
   const [peek, openPeek] = useTaskPeek(() => notifySprintsChanged(slug))
   // The one story whose sub-tasks are expanded — opening another collapses it.
   const [openSubsFor, setOpenSubsFor] = useState(null)
+
+  // What the cards are: stories, or every sub-task on its own (components/SubtaskBoard.js).
+  const cardsKey = `sprint-cards:${slug}`
+  const [cardsView, setCardsView] = useState('stories')
+  useEffect(() => {
+    try { setCardsView(localStorage.getItem(cardsKey) === 'subtasks' ? 'subtasks' : 'stories') } catch {}
+  }, [cardsKey])
+  const subtaskView = cardsView === 'subtasks'
+  function chooseCards(next) {
+    setCardsView(next)
+    try { localStorage.setItem(cardsKey, next) } catch {}
+  }
 
   // Same rules the project board applies, and the same ones the task PUT enforces:
   // admins edit anything, an assignee may move only their own card, and only into a
@@ -158,6 +171,26 @@ export default function SprintBoard({ slug, tasks, currentUser, taskAcl, taskPre
       }
     }
     walk(rootId, 0)
+    return out
+  }
+
+  // The Sub-tasks view: every sprint sub-task the filters match, in story order.
+  function storyOf(task) {
+    const seen = new Set([task.id])
+    let cur = task
+    while (cur.parentId && projectById.has(cur.parentId) && !seen.has(cur.parentId)) {
+      cur = projectById.get(cur.parentId)
+      seen.add(cur.id)
+    }
+    return cur === task ? null : cur
+  }
+  function subtaskItems() {
+    const out = []
+    for (const card of sortBoard(tasks.filter(t => hostInSprint(t) === null))) {
+      for (const t of [...(card.parentId ? [card] : []), ...sprintSubtasks(card.id).map(i => i.task)]) {
+        if (taskMatches(t)) out.push({ task: t, story: storyOf(t), qaNote: reworkNote(t, id => projectById.get(id))?.note || '' })
+      }
+    }
     return out
   }
 
@@ -417,11 +450,14 @@ export default function SprintBoard({ slug, tasks, currentUser, taskAcl, taskPre
   if (!tasks.length) return null
 
   const allCards = tasks.filter(t => hostInSprint(t) === null)
+  const subItems = subtaskView ? subtaskItems() : []
+  const subTotal = tasks.filter(t => t.parentId).length
   const shownCards = filtering ? allCards.filter(cardMatches).length : allCards.length
 
   return (
     <>
     <div className="sprint-filter-bar">
+      <CardsSwitch value={cardsView} onChange={chooseCards} />
       <select className="form-input filter-select" value={teamFilter} onChange={e => setTeamFilter(e.target.value)} aria-label="Filter by team">
         <option value="">All teams</option>
         {TEAMS.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
@@ -434,14 +470,27 @@ export default function SprintBoard({ slug, tasks, currentUser, taskAcl, taskPre
       </select>
       {filtering && (
         <>
-          <span className="sprint-filter-count" role="status">{shownCards} of {allCards.length} {allCards.length === 1 ? 'story' : 'stories'}</span>
+          <span className="sprint-filter-count" role="status">{subtaskView ? `${subItems.length} of ${subTotal} sub-task${subTotal === 1 ? '' : 's'}` : `${shownCards} of ${allCards.length} ${allCards.length === 1 ? 'story' : 'stories'}`}</span>
           <button className="btn-ghost epic-btn-sm" onClick={() => { setTeamFilter(''); setPersonFilter('') }}>Clear</button>
         </>
       )}
     </div>
-    {filtering && shownCards === 0 && (
+    {!subtaskView && filtering && shownCards === 0 && (
       <div className="sprint-filter-empty">No story in this sprint matches these filters.</div>
     )}
+    {subtaskView ? (
+      <SubtaskBoard
+        items={subItems}
+        columns={columns}
+        label={t => (t.number ? `#${t.number}` : t.seq != null ? (taskPrefix ? `${taskPrefix}-${t.seq}` : `#${t.seq}`) : '')}
+        filtering={filtering}
+        canSet={canMove}
+        statusAllowed={statusAllowedForUser}
+        onMove={moveTask}
+        onOpen={openCard}
+        hidden={hidden}
+      />
+    ) : (
     <div
       ref={wrapRef}
       className="sprint-board-wrap"
@@ -481,6 +530,7 @@ export default function SprintBoard({ slug, tasks, currentUser, taskAcl, taskPre
         })}
       </div>
     </div>
+    )}
 
     {peek}
     </>

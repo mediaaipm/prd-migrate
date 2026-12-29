@@ -346,7 +346,7 @@ export function CadenceModal({ slug, onClose }) {
           </label>
           <div className="sprint-settings-section">
             <div className="task-side-heading">Sprint board columns</div>
-            <p className="task-form-hint">Untick a status to leave its column off the sprint board. It is only a view: the status can still be set. A hidden column of open work shows again while a sprint story is in it; hidden Done and Obsolete stay hidden (they still count in the progress numbers).</p>
+            <p className="task-form-hint">Untick a status to leave its column off the sprint board. It is only a view: the status can still be set. A hidden column of open work shows again while a sprint story is in it; hidden Done and Obsolete stay hidden (they still count in the progress numbers). To add, rename or delete a column, open Tasks → Board → ⚙ Settings → Board columns (super admin).</p>
             <div className="sprint-col-picks">
               {boardCols.map(c => {
                 const shownCol = !hiddenSet.has(c.status)
