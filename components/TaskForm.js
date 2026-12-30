@@ -255,7 +255,7 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
       step="any"
       placeholder={quickAdd ? 'Hours' : 'e.g. 2.5'}
       aria-label="Hours"
-      title="How long this sub-task takes — needed before it can start (0.5 = 30 minutes)"
+      title="How long this task takes — needed before it can start (0.5 = 30 minutes)"
       value={form.hours ?? ''}
       onChange={e => { setHoursError(''); f('hours')(e) }}
       onKeyDown={onTitleKeyDown}
@@ -415,7 +415,7 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
         <input
           ref={titleRef}
           className="form-input task-quick-input"
-          placeholder={titlePlaceholder || 'Sub-task title…'}
+          placeholder={titlePlaceholder || 'Task title…'}
           aria-label="Title"
           value={form.title}
           onChange={f('title')}

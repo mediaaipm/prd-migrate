@@ -16,6 +16,7 @@ import { listTools, callTool } from '../mcp/tools.js'
 const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
 const SERVER_INFO = { name: 'task-manager', title: 'Task Manager', version: '1.0.0' }
 const INSTRUCTIONS = [
+  'In the app\'s own screens a sub-task is simply called a "task": when a person says "task", they usually mean a sub-task under a story.',
   'Task manager: projects → stories (root tasks) → sub-tasks; sprints plan stories; epics group stories; QA reviews stories.',
   'Start with list_projects. Name tasks by key (e.g. ENG-123) or id. Use get_project for the status keys a project\'s board uses.',
   'search_tasks defaults by role — own tasks (Dev / Designer / QA), self + team (leads, managers), everyone (admins); `scope` in the reply says which. assignee "all" = everyone, "me" = only this account, or a name. When othersMatching > 0, say so and offer to search everyone.',

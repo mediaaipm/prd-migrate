@@ -95,7 +95,7 @@ export const Row = memo(function Row({ item, project, today, as: Tag = 'li', nes
       <div className="my-main">
         <Link prefetch={false} href={taskHref(item)} className="my-title" onClick={peekClick(openTask, { slug: item.project, version: item.version, id: item.id, prefix: project?.prefix })}>
           {/* Story or sub-task, at a glance (same badge as the board's card modal). */}
-          <span className={`task-kind task-kind--${item.isStory ? 'story' : 'sub'}`}>{item.isStory ? 'Story' : 'Sub-task'}</span>
+          <span className={`task-kind task-kind--${item.isStory ? 'story' : 'sub'}`}>{item.isStory ? 'Story' : 'Task'}</span>
           {id && <span className="my-id">{id}</span>}
           <span className="my-title-text">{item.title}</span>
         </Link>
@@ -170,12 +170,12 @@ const StoryCluster = memo(function StoryCluster({ c, project, today, open, toggl
         aria-expanded={open}
         aria-controls={bodyId}
         onClick={() => onToggle(toggleKey)}
-        title={open ? 'Hide sub-tasks' : 'Show sub-tasks'}
+        title={open ? 'Hide tasks' : 'Show tasks'}
       >
         <svg className="subtask-chevron" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
           <path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
-        <span className="subtask-drawer-label">{total} sub-task{total === 1 ? '' : 's'}</span>
+        <span className="subtask-drawer-label">{total} task{total === 1 ? '' : 's'}</span>
       </button>
       {open && (
         <ul id={bodyId} className="my-subs">

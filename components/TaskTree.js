@@ -329,7 +329,7 @@ function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignee
   function handleDelete() {
     const childCount = countDescendants(node)
     const msg = childCount > 0
-      ? `Delete "${node.title}" and its ${childCount} sub-task(s)?`
+      ? `Delete "${node.title}" and its ${childCount} task(s)?`
       : `Delete "${node.title}"?`
     if (!confirm(msg)) return
     enqueue({
@@ -345,7 +345,7 @@ function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignee
     // Only this task is archived. buildTree() re-roots orphaned children, so its
     // sub-tasks stay on the board rather than disappearing with the parent.
     const msg = childCount > 0
-      ? `Archive "${node.title}"? Its ${childCount} sub-task(s) stay on the list as top-level tasks.`
+      ? `Archive "${node.title}"? Its ${childCount} task(s) stay on the list at the top level.`
       : `Archive "${node.title}"?`
     if (!confirm(msg)) return
     enqueueUpdate({ archived: true, archivedAt: new Date().toISOString() }, `Archive “${node.title}”`)
@@ -357,7 +357,7 @@ function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignee
       url: apiBase,
       method: 'POST',
       body: taskCreateBody(draft),
-      label: `Add sub-task “${draft.title}”`,
+      label: `Add task “${draft.title}”`,
       optimistic: { entity: 'task', op: 'create', scope: apiBase, data: draft },
     })
     if (!keepOpen) setAddingChild(false)
@@ -468,8 +468,8 @@ function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignee
             className="task-expand-btn"
             onClick={() => setExpanded(v => !v)}
             style={{ visibility: hasChildren ? 'visible' : 'hidden' }}
-            title={expanded ? 'Collapse sub-tasks' : 'Expand sub-tasks'}
-            aria-label={`${expanded ? 'Collapse' : 'Expand'} sub-tasks of ${node.title}`}
+            title={expanded ? 'Collapse tasks' : 'Expand tasks'}
+            aria-label={`${expanded ? 'Collapse' : 'Expand'} tasks of ${node.title}`}
             aria-expanded={hasChildren ? expanded : undefined}
             tabIndex={hasChildren ? undefined : -1}
           >
@@ -510,7 +510,7 @@ function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignee
                   </span>
                 )}
                 {hasChildren && descTotal > 0 && (
-                  <span className={`tl-progress${descDone === descTotal ? ' tl-progress--complete' : ''}`} title={`${descDone} of ${descTotal} sub-tasks done`}>
+                  <span className={`tl-progress${descDone === descTotal ? ' tl-progress--complete' : ''}`} title={`${descDone} of ${descTotal} tasks done`}>
                     <span className="tl-progress-bar"><span style={{ width: `${Math.round((descDone / descTotal) * 100)}%` }} /></span>
                     {descDone}/{descTotal}
                   </span>
@@ -599,7 +599,7 @@ function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignee
               // Stories only; needs project:update or sprint:plan (server/api/projects/[slug]/sprint.js).
               { label: storySprint ? 'Move to another sprint…' : 'Add to sprint…', onClick: () => tree.openSprint(node), hidden: !(tree.sprintIdx.canPlan && !node.parentId && !node.archived) },
               { label: 'Edit', onClick: () => { setEditing(v => !v); setAddingChild(false) }, hidden: !canEdit },
-              { label: 'Add sub-task', onClick: () => { setAddingChild(true); setEditing(false); setExpanded(true) }, hidden: !canCreate },
+              { label: 'Add task', onClick: () => { setAddingChild(true); setEditing(false); setExpanded(true) }, hidden: !canCreate },
               { label: copied ? 'Link copied' : 'Copy link', onClick: copyLink },
               { label: showBoard ? 'Hide story board' : 'Show story board', onClick: () => setShowBoard(v => !v), hidden: !hasChildren },
               // Comments live in the task card (TaskPeekModal) — anyone who can open it may comment.
@@ -1008,7 +1008,7 @@ export default function TaskTree({ tasks, apiBase, slug, onRefresh, currentUser,
       url: apiBase,
       method: 'POST',
       body: taskCreateBody(draft),
-      label: `Add task “${draft.title}”`,
+      label: `Add story “${draft.title}”`,
       optimistic: { entity: 'task', op: 'create', scope: apiBase, data: draft },
     })
     setAddingRoot(false)
@@ -1022,7 +1022,7 @@ export default function TaskTree({ tasks, apiBase, slug, onRefresh, currentUser,
         {/* A story. Admin and superadmin only: a regular user adds children only. */}
         {canAddStory && (
           <button type="button" className="btn-add-task tt-toolbar-btn" onClick={() => setAddingRoot(v => !v)} aria-expanded={addingRoot}>
-            {addingRoot ? 'Cancel' : '+ Add Task'}
+            {addingRoot ? 'Cancel' : '+ Add Story'}
           </button>
         )}
         {canReorder && (
@@ -1037,13 +1037,13 @@ export default function TaskTree({ tasks, apiBase, slug, onRefresh, currentUser,
           </button>
         )}
         {hasSubTasks && (
-          <div className="tt-expand-group" role="group" aria-label="Sub-tasks">
+          <div className="tt-expand-group" role="group" aria-label="Tasks">
             <button
               type="button"
               className="btn-ghost tt-toolbar-btn"
               onClick={() => broadcastExpand(true)}
-              title="Expand all sub-tasks"
-              aria-label="Expand all sub-tasks"
+              title="Expand all tasks"
+              aria-label="Expand all tasks"
             >
               <span aria-hidden="true">⊞</span><span className="tt-expand-label"> Expand all</span>
             </button>
@@ -1051,8 +1051,8 @@ export default function TaskTree({ tasks, apiBase, slug, onRefresh, currentUser,
               type="button"
               className="btn-ghost tt-toolbar-btn"
               onClick={() => broadcastExpand(false)}
-              title="Collapse all sub-tasks"
-              aria-label="Collapse all sub-tasks"
+              title="Collapse all tasks"
+              aria-label="Collapse all tasks"
             >
               <span aria-hidden="true">⊟</span><span className="tt-expand-label"> Collapse all</span>
             </button>
@@ -1237,7 +1237,7 @@ export default function TaskTree({ tasks, apiBase, slug, onRefresh, currentUser,
         <div className="empty-state-sm tt-empty" role="status">
           <p className="tt-empty-title">No tasks in this list yet</p>
           <p className="tt-empty-hint">
-            {canAddStory ? 'Use “+ Add Task” above to add the first story — its sub-tasks go under it.' : 'Stories added by your leads will show up here.'}
+            {canAddStory ? 'Use “+ Add Story” above to add the first story — its tasks go under it.' : 'Stories added by your leads will show up here.'}
           </p>
         </div>
       ) : (
@@ -1299,7 +1299,7 @@ export default function TaskTree({ tasks, apiBase, slug, onRefresh, currentUser,
                 <span className="task-form-date-label">Sprint</span>
                 <SprintSelect slug={slug} storyId={sprintTask.id} index={sprintIdx} onDone={() => { setSprintTask(null); onRefresh?.() }} />
               </label>
-              <div className="task-form-hint">Its sub-tasks come along. Picking another sprint moves it out of its current one.</div>
+              <div className="task-form-hint">Its tasks come along. Picking another sprint moves it out of its current one.</div>
               <div className="sprint-modal-actions">
                 <button className="btn-ghost" onClick={() => setSprintTask(null)}>Close</button>
               </div>

@@ -23,7 +23,7 @@ function shortDate(d) {
 export function CardsSwitch({ value, onChange }) {
   return (
     <div className="kanban-view-toggle" role="group" aria-label="Cards on the board">
-      {[['stories', 'Stories', 'One card per story, its sub-tasks folded under it'], ['subtasks', 'Sub-tasks', 'One card per sub-task']].map(([key, text, title]) => (
+      {[['stories', 'Stories', 'One card per story, its tasks folded under it'], ['subtasks', 'Tasks', 'One card per task']].map(([key, text, title]) => (
         <button key={key} type="button" className={`kanban-view-btn${value === key ? ' active' : ''}`} aria-pressed={value === key} title={title} onClick={() => onChange(key)}>{text}</button>
       ))}
     </div>
@@ -64,7 +64,7 @@ export default function SubtaskBoard({ items, columns, label, filtering, canSet,
           return (
             <section
               key={col.status}
-              aria-label={`${col.label} sub-tasks`}
+              aria-label={`${col.label} tasks`}
               className={`kanban-column${target && over === col.status ? ' kanban-column--drag-over' : ''}`}
               onDragOver={e => { if (target) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (over !== col.status) setOver(col.status) } }}
               onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOver('') }}
@@ -74,13 +74,13 @@ export default function SubtaskBoard({ items, columns, label, filtering, canSet,
                 <div className="kanban-column-title">
                   <span className="kanban-column-dot" style={{ background: col.color }} />
                   <span>{col.label}</span>
-                  <span className="kanban-column-count" title={`${list.length} sub-task${list.length === 1 ? '' : 's'}`}>{list.length}</span>
+                  <span className="kanban-column-count" title={`${list.length} task${list.length === 1 ? '' : 's'}`}>{list.length}</span>
                 </div>
               </div>
               <div className="kanban-cards">
                 {list.length === 0 && (
                   <div className={`kanban-empty${target ? ' kanban-empty--drop' : ''}`}>
-                    {target ? `Drop to move to ${col.label}` : filtering ? 'No matching sub-tasks' : 'No sub-tasks'}
+                    {target ? `Drop to move to ${col.label}` : filtering ? 'No matching tasks' : 'No tasks'}
                   </div>
                 )}
                 {list.slice(0, limit).map(({ task, story, qaNote }) => {

@@ -129,7 +129,7 @@ export default function CellPeekModal({
                       </span>
                     )}
                     {subs?.total > 0 && (
-                      <span className="cell-peek-subs">{subs.done}/{subs.total} sub-tasks</span>
+                      <span className="cell-peek-subs">{subs.done}/{subs.total} tasks</span>
                     )}
                     {!labels.length && !assignees.length && !t.dueDate && !subs?.total && (
                       <span className="cell-peek-meta-empty">No assignee, no due date</span>

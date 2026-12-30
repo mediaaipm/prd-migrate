@@ -189,7 +189,7 @@ export default function Person({ currentUser }) {
                     <div><dt>QA first pass</dt><dd>{fp == null ? '—' : `${fp}%`}<span>{s.passed30 ? `${s.firstPass30} of ${plural(s.passed30, 'story', 'stories')} passed first time` : 'No stories passed QA'}</span></dd></div>
                     <div><dt>Sent back by QA</dt><dd>{s.sentBack30}<span>{s.rework ? `${s.rework} in Rework now` : 'Nothing in Rework now'}</span></dd></div>
                     <div><dt>Typical time to finish</dt><dd>{s.cycleDaysMedian == null ? '—' : s.cycleDaysMedian < 1 ? '<1d' : `${s.cycleDaysMedian}d`}<span>median, start (or creation) to done</span></dd></div>
-                    <div><dt>Finished</dt><dd>{s.storiesDone30 + s.subtasksDone30}<span>{plural(s.storiesDone30, 'story', 'stories')} · {plural(s.subtasksDone30, 'sub-task')}</span></dd></div>
+                    <div><dt>Finished</dt><dd>{s.storiesDone30 + s.subtasksDone30}<span>{plural(s.storiesDone30, 'story', 'stories')} · {plural(s.subtasksDone30, 'task')}</span></dd></div>
                     <div><dt>Carried over</dt><dd>{s.carryOver}<span>sprint carry-overs on open stories</span></dd></div>
                     <div><dt>Comments</dt><dd>{data.comments30}<span>written on tasks</span></dd></div>
                     {reviewed > 0 && <div><dt>QA reviews given</dt><dd>{reviewed}<span>{data.reviewed30.pass} passed · {data.reviewed30.rework} sent back</span></dd></div>}

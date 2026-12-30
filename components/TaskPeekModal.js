@@ -383,13 +383,13 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
                         placeholder="To start"
                         defaultValue={task.hours ?? ''}
                         aria-label="Hours"
-                        title="How long this sub-task takes (0.5 = 30 minutes)"
+                        title="How long this task takes (0.5 = 30 minutes)"
                         onBlur={e => saveHours(e.currentTarget)}
                         onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); saveHours(e.currentTarget) } }}
                       />
                     ) : task.parentId
                       ? (task.hours ? `${task.hours}h` : <span className="peek-muted">Not set</span>)
-                      : (family?.hours ? <span title="Total of its sub-tasks">{family.hours}h</span> : '—')}
+                      : (family?.hours ? <span title="Total of its tasks">{family.hours}h</span> : '—')}
                   </dd>
                 </div>
                 <div>
@@ -403,7 +403,7 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
                 </div>
                 <div><dt>Start</dt><dd>{fmtDate(task.startDate)}</dd></div>
                 <div><dt>Due</dt><dd>{fmtDate(task.dueDate)}</dd></div>
-                <div><dt>Type</dt><dd>{task.parentId ? 'Sub-task' : 'Story'}</dd></div>
+                <div><dt>Type</dt><dd>{task.parentId ? 'Task' : 'Story'}</dd></div>
                 <div><dt>Version</dt><dd>{version ? `v${version}` : '—'}</dd></div>
                 {categories.length > 0 && <div><dt>Category</dt><dd>{cat ? cat.name : '—'}{cat && !task.category ? <span className="peek-muted"> (inherited)</span> : ''}</dd></div>}
                 {(task.carryOver || 0) > 0 && <div><dt>Carried over</dt><dd>↻ {task.carryOver}×</dd></div>}
@@ -490,7 +490,7 @@ export default function TaskPeekModal({ slug, version = null, id, prefix = '', o
 
               {kids.length > 0 && (
                 <section className="qa-modal-sec">
-                  <h3>Sub-tasks <span className="qa-modal-count">{kids.filter(k => k.status === 'done').length}/{kids.filter(k => k.status !== 'obsolete').length} done</span></h3>
+                  <h3>Tasks <span className="qa-modal-count">{kids.filter(k => k.status === 'done').length}/{kids.filter(k => k.status !== 'obsolete').length} done</span></h3>
                   <ul className="qa-modal-subs">
                     {kids.map(k => (
                       <li key={k.id} className={k.status === 'done' || k.status === 'obsolete' ? 'is-done' : ''}>

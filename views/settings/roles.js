@@ -286,7 +286,7 @@ export default function RolePolicyPage({ currentUser }) {
               { key: 'manager', title: 'Manager', subtitle: 'Leads the team: adds stories, plans sprints, gives QA verdicts. No admin pages.' },
               { key: 'teamlead', title: 'Team lead', subtitle: 'Adds stories, can plan sprints (Update projects) and give QA verdicts.' },
               { key: 'designlead', title: 'Design lead', subtitle: 'A Team lead for design: adds stories, plans sprints, leads designers. Starts with the Team lead defaults.' },
-              { key: 'designer', title: 'Designer', subtitle: 'Design work with a Dev’s rights: adds sub-tasks only, never a story. Starts with the Dev defaults.' },
+              { key: 'designer', title: 'Designer', subtitle: 'Design work with a Dev’s rights: adds tasks only, never a story. Starts with the Dev defaults.' },
             ].map(b => (
               <RoleCard
                 key={b.key}
@@ -299,7 +299,7 @@ export default function RolePolicyPage({ currentUser }) {
 
             <RoleCard
               title={`Dev role — ${scopeName}`}
-              subtitle="Every regular team member (accounts made before roles existed are Devs). Adds sub-tasks only, never a story."
+              subtitle="Every regular team member (accounts made before roles existed are Devs). Adds tasks only, never a story."
               perms={userPerms}
               setPerms={setUserPerms}
             />

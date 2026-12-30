@@ -176,7 +176,7 @@ export default function SprintPlanner({ slug, sprints, velocity, canManage, canP
                 {reworkNote(t, () => null) && <span className="planner-qa" title={`Sent back from QA: ${t.qa.note}`}>↩ QA: {t.qa.note}</span>}
                 {storyEpics.map(e => <span key={e.id} className="epic-chip planner-epic-chip" style={{ '--status-color': e.color }} title={`Epic: ${e.name}`}>◆ {e.name}</span>)}
                 <span className="epic-task-status">{statusName(t.status)}</span>
-                <span className="planner-pts" title="Story points (whole story, sub-tasks included)">{subtreePoints[t.id] || 1}p</span>
+                <span className="planner-pts" title="Story points (whole story, tasks included)">{subtreePoints[t.id] || 1}p</span>
               </label>
             )
           })}

@@ -54,7 +54,7 @@ export default function MoveVersionModal({ slug, task, label, version, versions,
             </label>
           )}
           <div className="task-form-hint">
-            {subCount ? `Its ${subCount} sub-task${subCount === 1 ? '' : 's'} move with it. ` : ''}
+            {subCount ? `Its ${subCount} task${subCount === 1 ? '' : 's'} move with it. ` : ''}
             The ID, sprint, epics, comments and history stay the same.
           </div>
           <div className="sprint-modal-actions">

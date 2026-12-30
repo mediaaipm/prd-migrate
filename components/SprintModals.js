@@ -180,7 +180,7 @@ export function CompleteSprintModal({ slug, sprint, nextSprint, onClose, onDone 
       {error && <div className="kanban-col-error">{error}</div>}
       <div className="sprint-summary-grid">
         <div><strong>{p.storiesDone}/{p.stories}</strong><span>stories done</span></div>
-        <div><strong>{p.tasksDone}/{p.tasks}</strong><span>tasks done</span></div>
+        <div><strong>{p.tasksDone - p.storiesDone}/{p.tasks - p.stories}</strong><span>tasks done</span></div>
         <div><strong>{p.pointsDone}/{p.points}</strong><span>points done</span></div>
         <div><strong>{unfinished.length}</strong><span>to carry over</span></div>
       </div>

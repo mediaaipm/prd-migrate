@@ -220,7 +220,7 @@ export default function AddTaskModal({ currentUser, defaultProject = '', onClose
                   {search.total > SHOW && <small className="addtask-note">Showing {SHOW} of {search.total} — keep typing to narrow it down.</small>}
                 </div>
               )}
-              {!canStory && <small className="addtask-note">You can add a sub-task to an existing story. Adding stories needs the “Add user stories” right in this project.</small>}
+              {!canStory && <small className="addtask-note">You can add a task to an existing story. Adding stories needs the “Add user stories” right in this project.</small>}
               {parent && <small className="addtask-note">Goes into {parent.version ? `the v${parent.version} list` : 'the default list'}, with its story.</small>}
             </div>
           )}
@@ -242,8 +242,8 @@ export default function AddTaskModal({ currentUser, defaultProject = '', onClose
               initial={initial}
               onSave={save}
               onCancel={onClose}
-              label={parent ? 'Add sub-task' : 'Add story'}
-              titlePlaceholder={parent ? 'Sub-task title *' : 'Story title *'}
+              label={parent ? 'Add task' : 'Add story'}
+              titlePlaceholder={parent ? 'Task title *' : 'Story title *'}
               assignees={assignees}
               showCreator
               currentUser={currentUser}

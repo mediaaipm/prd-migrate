@@ -201,7 +201,7 @@ export default function ProjectBacklog({ currentUser }) {
                   {Number(s.carryOver) > 0 && (
                     <span className={`carry-badge${s.carryOver > 1 ? ' carry-badge--hot' : ''}`} title={`Carried over from ${s.carryOver} sprint${s.carryOver > 1 ? 's' : ''}`}>↻ {s.carryOver}</span>
                   )}
-                  {subs > 0 && <span className="epic-muted">{subs} sub-task{subs === 1 ? '' : 's'}</span>}
+                  {subs > 0 && <span className="epic-muted">{subs} task{subs === 1 ? '' : 's'}</span>}
                   {canEdit ? (
                     <EpicMenu
                       epics={epics}

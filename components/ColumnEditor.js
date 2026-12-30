@@ -85,7 +85,7 @@ export function useColumnEditor({ canEdit, columns, tasks, commit, error, setErr
             </div>
             <div className="task-form">
               {deleting.error && <div className="kanban-col-error">{deleting.error}</div>}
-              <p className="task-form-hint">Every task in this column — on this board {deleting.count ? `(${deleting.count} here)` : ''} and in every other version, archived ones too — moves to the column you pick. Sub-tasks move to the closest sub-task status.</p>
+              <p className="task-form-hint">Every story and task in this column — on this board {deleting.count ? `(${deleting.count} here)` : ''} and in every other version, archived ones too — moves to the column you pick. Tasks under a story take the closest of their own statuses.</p>
               <label className="task-form-date">
                 <span className="task-form-date-label">Move its tasks to</span>
                 <select className="form-input" value={deleting.to} onChange={e => setDeleting({ ...deleting, to: e.target.value })} disabled={deleting.busy}>

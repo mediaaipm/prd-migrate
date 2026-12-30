@@ -387,7 +387,7 @@ export default function SprintBoard({ slug, tasks, currentUser, taskAcl, taskPre
             </div>
           )}
           <div className="sprint-card-top">
-            {d > 0 && <span className="sprint-sub-badge" title="Sub-task">↳ sub</span>}
+            {d > 0 && <span className="sprint-sub-badge" title="Task">↳ task</span>}
             {(task.seq != null || task.number) && (
               <span className="task-id-badge sprint-card-id">
                 {task.seq != null ? (taskPrefix ? `${taskPrefix}-${task.seq}` : `#${task.seq}`) : `#${task.number}`}
@@ -425,7 +425,7 @@ export default function SprintBoard({ slug, tasks, currentUser, taskAcl, taskPre
               </span>
             )}
             {kids.length > 0 && !subs.length && (
-              <span className="task-meta-chip" title="Sub-tasks in this sprint">{doneKids}/{kids.length} sub</span>
+              <span className="task-meta-chip" title="Tasks in this sprint">{doneKids}/{kids.length} tasks</span>
             )}
             {ac.total > 0 && (
               <span
@@ -492,7 +492,7 @@ export default function SprintBoard({ slug, tasks, currentUser, taskAcl, taskPre
       </select>
       {filtering && (
         <>
-          <span className="sprint-filter-count" role="status">{subtaskView ? `${subItems.length} of ${subTotal} sub-task${subTotal === 1 ? '' : 's'}` : `${shownCards} of ${allCards.length} ${allCards.length === 1 ? 'story' : 'stories'}`}</span>
+          <span className="sprint-filter-count" role="status">{subtaskView ? `${subItems.length} of ${subTotal} task${subTotal === 1 ? '' : 's'}` : `${shownCards} of ${allCards.length} ${allCards.length === 1 ? 'story' : 'stories'}`}</span>
           <button className="btn-ghost epic-btn-sm" onClick={() => { setTeamFilter(''); setPersonFilter('') }}>Clear</button>
         </>
       )}

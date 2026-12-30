@@ -616,7 +616,7 @@ function healthSentence(focus) {
   }
   if (delta >= 3) return `${delta}% ahead of the ideal line, ${daysPart}.`
   if (delta <= -3) return `${Math.abs(delta)}% behind the ideal line, ${daysPart}.`
-  return `Tracking within ${Math.abs(delta)}% of the ideal line, ${daysPart} — ${plural(num(focus.openTasks), 'task')} still open.`
+  return `Tracking within ${Math.abs(delta)}% of the ideal line, ${daysPart} — ${plural(num(focus.openTasks), 'item')} still open.`
 }
 
 function Overview({ focus, usesPoints, compact, columns = [] }) {
@@ -650,7 +650,7 @@ function Overview({ focus, usesPoints, compact, columns = [] }) {
       </div>
 
       <div className="sa-grid sa-grid--tiles">
-        <Tile title="Completion" sub={`${int(focus?.pct)}%`} value={`${num(focus?.doneTasks)}/${num(focus?.totalTasks)}`} label="tasks done">
+        <Tile title="Completion" sub={`${int(focus?.pct)}%`} value={`${num(focus?.doneTasks)}/${num(focus?.totalTasks)}`} label="stories and tasks done">
           <Bar pct={focus?.pct} />
           <span className="sa-stat-label">Ideal by now: {int(focus?.expectedPct)}%</span>
         </Tile>
@@ -699,7 +699,7 @@ function Overview({ focus, usesPoints, compact, columns = [] }) {
         <div className="sa-card">
           <div className="sa-card-head">
             <span className="sa-card-title">By status</span>
-            <span className="sa-card-sub">{plural(num(focus?.totalTasks), 'task')} in sprint</span>
+            <span className="sa-card-sub">{plural(num(focus?.totalTasks), 'item')} in sprint</span>
           </div>
           <div className="sa-card-body">
             {/* Same wrapping chip row the tasks page uses for these statuses. */}

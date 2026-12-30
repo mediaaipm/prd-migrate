@@ -44,7 +44,7 @@ function DayTaskForm({ initial, onSave, onCancel, label, assignees, columns = []
 
   return (
     <div className="task-form">
-      <input className="form-input" placeholder="Task title *" aria-label="Task title" value={form.title} onChange={f('title')} autoFocus
+      <input className="form-input" placeholder="Title *" aria-label="Title" value={form.title} onChange={f('title')} autoFocus
         onKeyDown={e => { if (e.key === 'Enter') submit() }} />
       <AutoTextarea className="form-input task-desc-input" placeholder="Description (optional)" aria-label="Description" value={form.description} onChange={f('description')} minRows={3} maxHeight={0.5} />
       <div className="task-form-row">
@@ -59,7 +59,7 @@ function DayTaskForm({ initial, onSave, onCancel, label, assignees, columns = []
         </select>
       </div>
       {parentId && (
-        <input className="form-input" type="number" inputMode="decimal" min="0" step="any" placeholder="Hours" aria-label="Hours" title="How long this sub-task takes — needed before it can start (0.5 = 30 minutes)"
+        <input className="form-input" type="number" inputMode="decimal" min="0" step="any" placeholder="Hours" aria-label="Hours" title="How long this task takes — needed before it can start (0.5 = 30 minutes)"
           value={form.hours} onChange={f('hours')} onKeyDown={e => { if (e.key === 'Enter') submit() }} />
       )}
       <AssigneeInput value={form.assignees} options={assignees} onChange={next => setForm(p => ({ ...p, assignees: next }))} />
@@ -160,7 +160,7 @@ export default function CalendarView({ tasks, apiBase, slug, version = null, tas
       url: apiBase,
       method: 'POST',
       body: taskCreateBody(draft),
-      label: `Add task “${draft.title}”`,
+      label: `Add ${draft.parentId ? 'task' : 'story'} “${draft.title}”`,
       optimistic: { entity: 'task', op: 'create', scope: apiBase, data: draft },
     })
     closeForm()
@@ -247,7 +247,7 @@ export default function CalendarView({ tasks, apiBase, slug, version = null, tas
                 type="button"
                 className="cal-cell-date"
                 onClick={e => { e.stopPropagation(); openThisDay() }}
-                aria-label={`${dayLabel(k)}${k === todayKey ? ' (today)' : ''} — ${items.length ? `${items.length} task${items.length === 1 ? '' : 's'} due` : 'nothing due'}`}
+                aria-label={`${dayLabel(k)}${k === todayKey ? ' (today)' : ''} — ${items.length ? `${items.length} item${items.length === 1 ? '' : 's'} due` : 'nothing due'}`}
               >{date.getDate()}</button>
               <div className="cal-cell-items">
                 {shown.map(t => (
@@ -313,14 +313,14 @@ export default function CalendarView({ tasks, apiBase, slug, version = null, tas
                 <>
                   {subParent && (
                     <p className="task-form-hint cal-day-sub">
-                      Sub-task of <strong>{boardTasks.find(x => x.id === subParent)?.title || 'task'}</strong>
+                      Task of <strong>{boardTasks.find(x => x.id === subParent)?.title || 'task'}</strong>
                     </p>
                   )}
                   <DayTaskForm
                     initial={blankForm(openDay)}
                     onSave={saveTask}
                     onCancel={closeForm}
-                    label={subParent ? 'Add sub-task' : 'Add task'}
+                    label={subParent ? 'Add task' : 'Add story'}
                     assignees={assignees}
                     columns={columns}
                     parentId={subParent || null}
@@ -341,7 +341,7 @@ export default function CalendarView({ tasks, apiBase, slug, version = null, tas
                           <button type="button" className={`cal-day-title${t.status === 'done' ? ' cal-task-done' : ''}`} onClick={() => openTask(t)}>{t.title}</button>
                           <span className="cal-day-status">{statusLabel(t.status || 'todo')}</span>
                           {!isChild && canCreate && canAddUnder(currentUser, t) && (
-                            <button type="button" className="btn-ghost cal-day-btn" title="Add a sub-task due this day" aria-label={`Add sub-task to ${t.title}`} onClick={() => { setSubParent(t.id); setEditId('new') }}>+ Sub-task</button>
+                            <button type="button" className="btn-ghost cal-day-btn" title="Add a task due this day" aria-label={`Add task to ${t.title}`} onClick={() => { setSubParent(t.id); setEditId('new') }}>+ Task</button>
                           )}
                           {canDelete && (
                             <button type="button" className="btn-ghost cal-day-btn cal-day-btn--danger" title="Delete task" aria-label={`Delete ${t.title}`} onClick={() => deleteTask(t.id)}>✕</button>
@@ -351,7 +351,7 @@ export default function CalendarView({ tasks, apiBase, slug, version = null, tas
                     </ul>
                   )}
                   {canCreate && canAddUnder(currentUser, null) && (
-                    <button type="button" className="btn-primary cal-day-add" onClick={() => { setSubParent(null); setEditId('new') }}>+ Add task due this day</button>
+                    <button type="button" className="btn-primary cal-day-add" onClick={() => { setSubParent(null); setEditId('new') }}>+ Add story due this day</button>
                   )}
                 </>
               )}

@@ -67,7 +67,7 @@ function TaskLine({ slug, item, right }) {
           {item.title || 'Untitled'}
         </span>
         <span className="ins-line-meta">
-          {item.isStory ? 'Story' : 'Sub-task'} · {item.assignees.length ? item.assignees.join(', ') : 'No owner'}
+          {item.isStory ? 'Story' : 'Task'} · {item.assignees.length ? item.assignees.join(', ') : 'No owner'}
         </span>
       </span>
       {right}
@@ -268,7 +268,7 @@ export default function ProjectInsights() {
                     )}
                     <div className="ins-mini-stats">
                       <div><strong>{sprint.storiesDone}/{sprint.stories}</strong><span>stories</span></div>
-                      <div><strong>{sprint.tasksDone}/{sprint.tasks}</strong><span>tasks</span></div>
+                      <div><strong>{sprint.tasksDone - sprint.storiesDone}/{sprint.tasks - sprint.stories}</strong><span>tasks</span></div>
                       <div>
                         <strong className={sprint.capacity && sprint.points > sprint.capacity ? 'ins-tone--red' : ''}>
                           {sprint.pointsDone}/{sprint.points}

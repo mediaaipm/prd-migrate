@@ -133,7 +133,7 @@ function TeamDetail({ team, weeks }) {
             <dl className="person-facts">
               <div><dt>On time</dt><dd>{fmtPct(pct(s.onTime30, s.dueDone30))}<span>{s.dueDone30 ? `${s.onTime30} of ${plural(s.dueDone30, 'task')} with a due date` : 'Nothing with a due date finished'}</span></dd></div>
               <div><dt>Typical time to finish</dt><dd>{fmtDays(s.cycleDaysMedian)}<span>median, start (or creation) to done</span></dd></div>
-              <div><dt>Finished</dt><dd>{s.done30}<span>{plural(s.storiesDone30, 'story', 'stories')} · {plural(s.subtasksDone30, 'sub-task')}</span></dd></div>
+              <div><dt>Finished</dt><dd>{s.done30}<span>{plural(s.storiesDone30, 'story', 'stories')} · {plural(s.subtasksDone30, 'task')}</span></dd></div>
               <div><dt>Sent back by QA</dt><dd>{s.sentBack30}<span>{s.rework ? `${s.rework} in Rework now` : 'Nothing in Rework now'}</span></dd></div>
               <div><dt>Carried over</dt><dd>{s.carryOver}<span>sprint carry-overs on open stories</span></dd></div>
               <div><dt>Blocked</dt><dd>{s.blocked}<span>{s.review ? `${s.review} waiting for QA` : 'Nothing waiting for QA'}</span></dd></div>

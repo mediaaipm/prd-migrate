@@ -62,7 +62,7 @@ function StatusCounts({ tasks, offPage }) {
       {/* Only statuses that hold work — a row of zeros is noise. */}
       {STATUS_COUNT_COLUMNS.filter(c => counts[c.status]).map(c => (
         <span key={c.status} role="listitem" className="status-count-chip" style={{ '--status-color': c.color }}
-          title={`${counts[c.status]} task${counts[c.status] === 1 ? '' : 's'} in ${c.label} (stories and sub-tasks)`}>
+          title={`${counts[c.status]} in ${c.label} (stories and tasks)`}>
           <span className="status-count-dot" aria-hidden="true" />
           {c.label}
           <span className="status-count-num">{counts[c.status] || 0}</span>
@@ -430,8 +430,8 @@ export default function TasksPage({ currentUser }) {
         const result = await res.json()
         const notes = []
         if (result.movedToTodo) notes.push(`${result.movedToTodo} unestimated stor${result.movedToTodo === 1 ? 'y' : 'ies'} put in To Do — add story points to move ${result.movedToTodo === 1 ? 'it' : 'them'} on`)
-        if (result.heldFromReview) notes.push(`${result.heldFromReview} stor${result.heldFromReview === 1 ? 'y' : 'ies'} with open sub-tasks put in In Progress instead of QA Review`)
-        if (result.withoutHours) notes.push(`${result.withoutHours} started sub-task${result.withoutHours === 1 ? '' : 's'} without hours put back to Not started — add hours to move ${result.withoutHours === 1 ? 'it' : 'them'} on`)
+        if (result.heldFromReview) notes.push(`${result.heldFromReview} stor${result.heldFromReview === 1 ? 'y' : 'ies'} with open tasks put in In Progress instead of QA Review`)
+        if (result.withoutHours) notes.push(`${result.withoutHours} started task${result.withoutHours === 1 ? '' : 's'} without hours put back to Not started — add hours to move ${result.withoutHours === 1 ? 'it' : 'them'} on`)
         if (result.droppedAssignees?.length) notes.push(`not in the task manager, left unassigned: ${result.droppedAssignees.join(', ')}`)
         setImportSuccess(`Imported ${result.created} task${result.created !== 1 ? 's' : ''}${notes.length ? ` — ${notes.join('; ')}` : ' successfully'}`)
         setImportFile(null)
@@ -456,7 +456,7 @@ export default function TasksPage({ currentUser }) {
   }
 
   function permaDeleteTask(id) {
-    if (!confirm('Permanently delete this card and its sub-tasks? This cannot be undone.')) return
+    if (!confirm('Permanently delete this card and its tasks? This cannot be undone.')) return
     enqueue({
       url: `${apiBase}/${id}`,
       method: 'DELETE',

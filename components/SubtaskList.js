@@ -88,19 +88,19 @@ export default function SubtaskList({ items, onOpen, onSetStatus, canSet, label,
           aria-expanded={open}
           aria-controls={bodyId}
           onClick={onToggle}
-          title={open ? 'Hide sub-tasks (Esc)' : 'Show sub-tasks'}
+          title={open ? 'Hide tasks (Esc)' : 'Show tasks'}
         >
           <svg className="subtask-chevron" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
             <path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          <span className="subtask-drawer-label">{items.length} sub-task{items.length === 1 ? '' : 's'}</span>
+          <span className="subtask-drawer-label">{items.length} task{items.length === 1 ? '' : 's'}</span>
           {note && <span className="subtask-drawer-note">{note}</span>}
           <span className="subtask-drawer-bar" aria-hidden="true"><span style={{ '--pct': `${pct}%` }} className={pct === 100 ? 'is-full' : ''} /></span>
           <span className="subtask-list-count" aria-label={`${done} of ${counted} done`}>{done}/{counted}</span>
         </button>
       ) : (
         <div className="subtask-list-head">
-          <span>Sub-tasks</span>
+          <span>Tasks</span>
           <span className="subtask-list-count">{done}/{counted}</span>
         </div>
       )}
@@ -108,7 +108,7 @@ export default function SubtaskList({ items, onOpen, onSetStatus, canSet, label,
         drawer ? (
           <div id={bodyId} className="subtask-drawer-body">
             {rows}
-            {onAdd && <button type="button" className="subtask-drawer-add" onClick={onAdd}>+ Add sub-task</button>}
+            {onAdd && <button type="button" className="subtask-drawer-add" onClick={onAdd}>+ Add task</button>}
           </div>
         ) : rows
       )}

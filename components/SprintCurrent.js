@@ -64,7 +64,7 @@ export default function SprintCurrent({ slug, sprints, config, today, velocity, 
           <ExpandableText text={nextPlanned.description} />
           <div className="sprint-summary-grid">
             <div><strong>{p.stories}</strong><span>stories planned</span></div>
-            <div><strong>{p.tasks}</strong><span>tasks</span></div>
+            <div><strong>{p.tasks - p.stories}</strong><span>tasks</span></div>
             <div><strong>{p.points}</strong><span>points</span></div>
             {(nextPlanned.carriedInStoryIds || []).length > 0 && <div><strong>{nextPlanned.carriedInStoryIds.length}</strong><span>carried in</span></div>}
           </div>
@@ -125,7 +125,7 @@ export default function SprintCurrent({ slug, sprints, config, today, velocity, 
         <ExpandableText text={active.description} />
         <div className="sprint-summary-grid">
           <div><strong>{p.storiesDone}/{p.stories}</strong><span>stories done</span></div>
-          <div><strong>{p.tasksDone}/{p.tasks}</strong><span>tasks done</span></div>
+          <div><strong>{p.tasksDone - p.storiesDone}/{p.tasks - p.stories}</strong><span>tasks done</span></div>
           <div><strong>{p.pointsDone}/{p.points}</strong><span>points done</span></div>
           {limit != null && <div className={p.points > limit ? 'is-over' : ''}><strong>{limit}p</strong><span>{active.capacityPoints != null ? 'capacity' : 'avg velocity'}</span></div>}
           {(active.carriedInStoryIds || []).length > 0 && <div><strong>{active.carriedInStoryIds.length}</strong><span>carried in</span></div>}

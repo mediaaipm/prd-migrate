@@ -81,7 +81,7 @@ function QaCard({ item, slug, tab, prefix, canReview, currentUser, onDone, onCha
   const closeModal = useCallback(() => setOpen(false), [])
 
   function pass() {
-    if (openSubs > 0 && !confirm(`${openSubs} sub-task${openSubs === 1 ? ' is' : 's are'} still open. Passing closes ${openSubs === 1 ? 'it' : 'them'} as Done. Continue?`)) return
+    if (openSubs > 0 && !confirm(`${openSubs} task${openSubs === 1 ? ' is' : 's are'} still open. Passing closes ${openSubs === 1 ? 'it' : 'them'} as Done. Continue?`)) return
     send('pass')
   }
 
@@ -151,7 +151,7 @@ function QaCard({ item, slug, tab, prefix, canReview, currentUser, onDone, onCha
         <span>{item.assignees.length ? item.assignees.map((n, i) => <span key={n}>{i > 0 && ', '}<PersonLink name={n} /></span>) : 'Unassigned'}</span>
         {waiting && item.qa?.submittedAt && <span>· handed over {ago(item.qa.submittedAt)}{item.qa.submittedBy ? <> by <PersonLink name={item.qa.submittedBy} /></> : ''}</span>}
         {!waiting && item.qa?.at && <span>· {tab === 'passed' ? 'passed' : 'sent back'} {ago(item.qa.at)} by <PersonLink name={item.qa.by} /></span>}
-        <span>· sub-tasks {item.subtasks.done}/{item.subtasks.total}</span>
+        <span>· tasks {item.subtasks.done}/{item.subtasks.total}</span>
       </div>
 
       {us && (
@@ -258,7 +258,7 @@ export default function ProjectQa({ currentUser }) {
     if (result.verdict === 'dev-pass') {
       setFlash(`Passed “${result.title}” on dev — it is under Dev passed now, waiting for the final QA pass. The people on it were notified.`)
     } else if (result.verdict === 'pass') {
-      setFlash(`Passed “${result.title}” — now Done${result.closedSubtasks ? `, ${result.closedSubtasks} open sub-task${result.closedSubtasks === 1 ? '' : 's'} closed` : ''}.`)
+      setFlash(`Passed “${result.title}” — now Done${result.closedSubtasks ? `, ${result.closedSubtasks} open task${result.closedSubtasks === 1 ? '' : 's'} closed` : ''}.`)
     } else {
       const where = result.sprint
         ? `${result.movedToSprint ? 'moved to' : 'in'} the Rework column of ${result.sprint.name}`

@@ -254,7 +254,7 @@ function EpicDetailModal({ slug, epicId, epicsById, statusName, canLink, canMana
   useEffect(() => { load() }, [slug, epicId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function unlink(story) {
-    if (!confirm(`Unlink “${story.title}” from this epic? The story, its sub-tasks and its other epics stay as they are.`)) return
+    if (!confirm(`Unlink “${story.title}” from this epic? The story, its tasks and its other epics stay as they are.`)) return
     try { await removeStoryEpic(slug, story, epicId); await load() } catch (e) { alert(e.message) }
   }
 
@@ -299,7 +299,7 @@ function EpicDetailModal({ slug, epicId, epicsById, statusName, canLink, canMana
           {p && (
             <div className="epic-detail-stats">
               <div><strong>{p.storiesDone}/{p.stories}</strong> stories done</div>
-              <div><strong>{p.subtasksDone}/{p.subtasks}</strong> sub-tasks done</div>
+              <div><strong>{p.subtasksDone}/{p.subtasks}</strong> tasks done</div>
               <div><strong>{p.pointsDone}/{p.points}</strong> points</div>
               {epic.targetDate && <div>Target <strong>{fmtDate(epic.targetDate)}</strong></div>}
             </div>
@@ -336,8 +336,8 @@ function EpicDetailModal({ slug, epicId, epicsById, statusName, canLink, canMana
                 {s.version && <span className="epic-version">v{s.version}</span>}
                 <TaskStatusChip status={s.status} statusName={statusName} />
                 {s.qaNote && <span className="planner-qa" title={`Sent back from QA: ${s.qaNote}`}>↩ QA: {s.qaNote}</span>}
-                <span className="epic-muted epic-story-subs" title="Sub-tasks done">
-                  {s.subtasks ? `${s.subtasksDone}/${s.subtasks} sub-tasks` : 'no sub-tasks'}
+                <span className="epic-muted epic-story-subs" title="Tasks done">
+                  {s.subtasks ? `${s.subtasksDone}/${s.subtasks} tasks` : 'no tasks'}
                 </span>
                 {canLink && <button className="task-action-btn" onClick={() => unlink(s)} title="Unlink from epic" aria-label={`Unlink ${s.title} from this epic`}>✕</button>}
               </div>
@@ -450,7 +450,7 @@ export default function ProjectEpics() {
                   <ProgressBar done={p.storiesDone || 0} total={p.stories || 0} />
                   <div className="epic-card-meta">
                     <span><strong>{p.storiesDone || 0}/{p.stories || 0}</strong> stories</span>
-                    <span>{p.subtasksDone || 0}/{p.subtasks || 0} sub-tasks</span>
+                    <span>{p.subtasksDone || 0}/{p.subtasks || 0} tasks</span>
                     <span>{pct(p.storiesDone, p.stories)}%</span>
                   </div>
                   {(e.startDate || e.targetDate || e.owner) && (

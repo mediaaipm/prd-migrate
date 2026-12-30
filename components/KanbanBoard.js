@@ -785,7 +785,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
       dueDate: form.dueDate || null,
       numberOverride: form.numberOverride || null,
       parentId: parent ? parent.id : null,
-    }, `Add ${parent ? 'sub-task' : 'task'} “${form.title.trim()}”`)
+    }, `Add ${parent ? 'task' : 'story'} “${form.title.trim()}”`)
     if (!opts.keepOpen) closeSubAdd()
   }
 
@@ -796,7 +796,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
           <span className="kanban-subtask-indent-arrow">↳</span>
           <input
             className="form-input kanban-add-subtask-input"
-            placeholder="Subtask title"
+            placeholder="Task title"
             value={child.title}
             autoFocus
             onChange={e => setAddForm(f => updateAtPath(f, [...path, idx], n => ({ ...n, title: e.target.value })))}
@@ -831,7 +831,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
         <button
           className="kanban-add-subtask-btn kanban-add-subtask-btn--nested"
           onClick={() => setAddForm(f => updateAtPath(f, [...path, idx], n => ({ ...n, children: [...(n.children || []), { _lid: Date.now() + Math.random(), title: '', hours: '', priority: 'medium', children: [] }] })))}
-        >+ Add sub-task</button>
+        >+ Add task</button>
       </div>
     ))
   }
@@ -1687,8 +1687,8 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
                       className="swim-lane-add"
                       onMouseDown={e => e.stopPropagation()}
                       onClick={() => openCellAdd(LOOSE_LANE, null, columns[0]?.status || 'todo')}
-                      title="Add a task that belongs to no story"
-                    >+ Add task</button>
+                      title="Add a story of its own"
+                    >+ Add story</button>
                   )}
                 </div>
               </div>
@@ -1788,7 +1788,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
         task.assignees?.length ? `Assigned: ${task.assignees.join(', ')}` : '',
         task.dueDate ? `${overdue ? 'OVERDUE ' : 'Due '}${formatDate(task.dueDate)}` : '',
         task.priority ? `${PRIORITY_LABEL[task.priority]} priority` : '',
-        descendants.length ? `${doneDescendants}/${descendants.length} sub-tasks done` : '',
+        descendants.length ? `${doneDescendants}/${descendants.length} tasks done` : '',
         qaBack ? `Sent back from QA: ${qaBack.note}` : '',
       ].filter(Boolean).join('\n')
       return (
@@ -1811,11 +1811,11 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
             <div className="kanban-card-swim-top">
               <span className="kanban-card-swim-num">{idLabel}</span>
               {/* A card can be a parent itself — one lane deep is all the board
-                  nests, so its own sub-tasks are only visible as this count. */}
+                  nests, so its own tasks are only visible as this count. */}
               {descendants.length > 0 && (
                 <span
                   className={`kanban-card-swim-prog${doneDescendants === descendants.length ? ' kanban-card-swim-prog--all' : ''}`}
-                  title={`${doneDescendants} of ${descendants.length} sub-tasks done`}
+                  title={`${doneDescendants} of ${descendants.length} tasks done`}
                 >{doneDescendants}/{descendants.length}</span>
               )}
               {task.priority && (
@@ -1855,7 +1855,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
           ref={task.id === focusTaskId ? focusCardRef : undefined}
           className={`kanban-card${isChild ? ' kanban-card--child' : ''}${isContext ? ' kanban-card--context' : ''}${draggingId === task.id ? ' kanban-card--dragging' : ''}${dropClass}${task.id === focusTaskId ? ' kanban-card--focused' : ''}`}
           draggable={!task.parentId}
-          title={isContext ? 'Shown for its matching sub-tasks' : undefined}
+          title={isContext ? 'Shown for its matching tasks' : undefined}
           role="button"
           tabIndex={0}
           onClick={() => openEdit(task)}
@@ -1884,7 +1884,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
           <div className="kanban-card-header">
             {renderCardCategory(task)}
             {/* One identifier per card: the task ID, or the tree number when there is
-                no ID. A child card's "↳ parent" crumb already says it is a sub-task. */}
+                no ID. A child card's "↳ parent" crumb already says it is a task. */}
             {(task.seq != null || task.number) && <span className="task-id-badge" style={{ fontSize: 10 }}>{task.seq != null ? (taskPrefix ? `${taskPrefix}-${task.seq}` : `#${task.seq}`) : `#${task.number}`}</span>}
             <button
               type="button"
@@ -1998,7 +1998,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
           <button
             className="kanban-add-subtask-btn kanban-add-subtask-btn--card"
             onClick={() => openSubAdd(task)}
-          >+ sub-task</button>
+          >+ task</button>
         )}
       </div>
     )
@@ -2032,9 +2032,9 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
             className="btn-add-task"
             style={{ fontSize: 12, padding: '5px 12px', whiteSpace: 'nowrap' }}
             onClick={() => subAddFor ? closeSubAdd() : openBoardAdd()}
-            title="Add a task to this board"
+            title="Add a story to this board"
           >
-            {subAddFor ? 'Cancel' : '+ Add Task'}
+            {subAddFor ? 'Cancel' : '+ Add Story'}
           </button>
         )}
         <div className="search-bar" style={{ flex: 1, minWidth: 160 }}>
@@ -2133,7 +2133,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
         )}
         {boardTasks.length > 0 && (
           <span className="task-count-label">
-            {subtaskView ? `${subtaskItems.length} sub-task${subtaskItems.length === 1 ? '' : 's'}` : hasKbFilters ? `${visibleTasks.length} of ${boardTasks.length}` : `${boardTasks.length} task${boardTasks.length !== 1 ? 's' : ''}`}
+            {subtaskView ? `${subtaskItems.length} task${subtaskItems.length === 1 ? '' : 's'}` : hasKbFilters ? `${visibleTasks.length} of ${boardTasks.length}` : `${boardTasks.length} item${boardTasks.length !== 1 ? 's' : ''}`}
           </span>
         )}
         <MoreMenu
@@ -2155,7 +2155,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
         footer={
           <>
             <span className="task-count-label">
-              {hasKbFilters ? `${visibleTasks.length} of ${boardTasks.length} shown` : `${boardTasks.length} task${boardTasks.length !== 1 ? 's' : ''}`}
+              {hasKbFilters ? `${visibleTasks.length} of ${boardTasks.length} shown` : `${boardTasks.length} item${boardTasks.length !== 1 ? 's' : ''}`}
             </span>
             <button className="btn-add-task" style={{ fontSize: 12, padding: '5px 12px' }} onClick={() => setShowKbFilters(false)}>Done</button>
           </>
@@ -2434,7 +2434,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
                       showEpic
                       onCancel={() => { setAddingFor(null); setAddForm(null) }}
                       label="Add"
-                      titlePlaceholder="Task title *"
+                      titlePlaceholder="Story title *"
                       assignees={assignees}
                       showCreator
                       currentUser={currentUser}
@@ -2652,9 +2652,9 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
             onClick={e => { if (e.target === e.currentTarget) closeSubAdd() }}
             onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); closeSubAdd() } }}
           >
-            <div className="kanban-modal" role="dialog" aria-modal="true" aria-label={subAddCell ? 'Add task' : 'Add sub-task'}>
+            <div className="kanban-modal" role="dialog" aria-modal="true" aria-label={parent ? 'Add task' : 'Add story'}>
               <div className="kanban-modal-header">
-                <span>{subAddCell ? 'Add Task' : 'Add Sub-task'}</span>
+                <span>{parent ? 'Add Task' : 'Add Story'}</span>
                 <button type="button" className="kanban-modal-close" onClick={closeSubAdd} aria-label="Close">✕</button>
               </div>
               <div className="kanban-sub-modal-body">
@@ -2668,7 +2668,7 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
                       className="form-input swim-add-story"
                       value={subAddFor}
                       onChange={e => setSubAddFor(e.target.value)}
-                      title="Which story this task belongs to"
+                      title="The story it goes under — No story makes it a story"
                     >
                       {canAddRootTask && <option value={LOOSE_LANE}>No story</option>}
                       {boardTasks.filter(t => !t.parentId).map(r => (
@@ -2690,8 +2690,8 @@ export default function KanbanBoard({ tasks, apiBase, slug, currentUser, taskAcl
                   isNew
                   onSave={(form, opts) => addSubtask(parent, form, opts)}
                   onCancel={closeSubAdd}
-                  label={parent ? 'Add Sub-task' : 'Add Task'}
-                  titlePlaceholder="Task title *"
+                  label={parent ? 'Add Task' : 'Add Story'}
+                  titlePlaceholder={parent ? 'Task title *' : 'Story title *'}
                   assignees={assignees}
                   showCreator
                   currentUser={currentUser}
