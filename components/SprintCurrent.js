@@ -73,7 +73,7 @@ export default function SprintCurrent({ slug, sprints, config, today, velocity, 
           <div className="section-card epic-empty">Nothing planned yet.{canPlan && <> <button className="btn-primary epic-btn-sm" onClick={() => onPlan(nextPlanned)}>Plan stories</button></>}</div>
         ) : (
           <div className="section-card sprint-current-board">
-            <SprintBoard slug={slug} tasks={boardTasks} currentUser={currentUser} taskAcl={taskAcl} taskPrefix={taskPrefix} hiddenStatuses={config?.hiddenStatuses} />
+            <SprintBoard slug={slug} tasks={boardTasks} currentUser={currentUser} taskAcl={taskAcl} taskPrefix={taskPrefix} hiddenStatuses={config?.hiddenStatuses} canManage={canManage} />
           </div>
         )}
         {editModal}
@@ -150,7 +150,7 @@ export default function SprintCurrent({ slug, sprints, config, today, velocity, 
         <div className="section-card epic-empty">This sprint has no stories yet.{canPlan && <> <button className="btn-primary epic-btn-sm" onClick={() => onPlan(active)}>Plan stories</button></>}</div>
       ) : (
         <div className="section-card sprint-current-board">
-          <SprintBoard slug={slug} tasks={boardTasks} currentUser={currentUser} taskAcl={taskAcl} taskPrefix={taskPrefix} hiddenStatuses={config?.hiddenStatuses} />
+          <SprintBoard slug={slug} tasks={boardTasks} currentUser={currentUser} taskAcl={taskAcl} taskPrefix={taskPrefix} hiddenStatuses={config?.hiddenStatuses} canManage={canManage} />
         </div>
       )}
 

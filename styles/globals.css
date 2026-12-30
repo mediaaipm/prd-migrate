@@ -2536,6 +2536,7 @@ body:has(.project-bar) .editor-shell { height: calc(100vh - 98px); }
 .kanban-col-delete-btn:hover { color: #ef4444; border-color: #ef4444; background: #fef2f2; }
 
 /* Board → Settings → Board columns */
+.sprint-board-settings { margin-left: auto; }
 .board-cols { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .board-col-row { display: flex; align-items: center; gap: 6px; }
 .board-col-row .form-input { flex: 1; min-width: 0; }

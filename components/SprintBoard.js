@@ -4,19 +4,22 @@ import { isLeadUser, statusBlockedFor, subtaskDoneOpen } from '../lib/roles'
 import { needsPoints, POINTS_NEEDED } from '../lib/story-points'
 import { needsHours, askHours, hoursBlockers, hoursMissingMessage } from '../lib/subtask-hours'
 import { reviewBlockers, subtasksOpenMessage } from '../lib/review-gate'
-import { hasPerm } from '../lib/client-permissions'
+import { hasPerm, isSuperAdmin } from '../lib/client-permissions'
 import { enqueue } from '../lib/submit-queue'
 import { statusOptimistic } from '../lib/task-cascade'
 import { statusOptions } from '../lib/subtask-status'
 import SubtaskList from './SubtaskList'
 import SubtaskBoard, { CardsSwitch } from './SubtaskBoard'
-import { useColumns, columnsWithTaskStatuses } from '../lib/kanban-columns'
+import { useColumns, columnsWithTaskStatuses, saveColumns } from '../lib/kanban-columns'
 import { unmetAcceptance, acceptanceProgress } from '../lib/task-acceptance'
 import PersonLink from './PersonLink'
 import { reworkNote } from '../lib/qa-note'
 import { TEAMS } from '../lib/task-teams'
 import { notifySprintsChanged } from '../lib/sprints'
 import { useTaskPeek } from './TaskPeekModal'
+import { useColumnEditor } from './ColumnEditor'
+import { CadenceModal } from './SprintModals'
+import MoreMenu from './MoreMenu'
 
 const PRIORITY_COLOR = { low: '#64748b', medium: '#f59e0b', high: '#dc2626', critical: '#9f1239' }
 const PRIORITY_LABEL = { low: 'Low', medium: 'Med', high: 'High', critical: 'Crit' }
@@ -45,8 +48,27 @@ function assigneeNames(task) {
 // creation, none of which belong inside a sprint banner. Moving a card is the one
 // mutation here; a click opens the shared task card (TaskPeekModal), the same one the
 // Tasks list and every other page use.
-export default function SprintBoard({ slug, tasks, currentUser, taskAcl, taskPrefix, hiddenStatuses }) {
-  const serverColumns = useColumns(slug)
+export default function SprintBoard({ slug, tasks, currentUser, taskAcl, taskPrefix, hiddenStatuses, canManage }) {
+  // The project's saved columns, plus this tab's own edits until the save answers.
+  const savedColumns = useColumns(slug)
+  const [serverColumns, setServerColumns] = useState(savedColumns)
+  useEffect(() => { setServerColumns(savedColumns) }, [savedColumns])
+  const [colError, setColError] = useState('')
+  function commitColumns(next, moveTo) {
+    setServerColumns(next)
+    setColError('')
+    return saveColumns(slug, next, moveTo).catch(err => {
+      setColError(err.message || 'Could not save columns')
+      setServerColumns(savedColumns)
+      if (moveTo) throw err   // the delete dialog shows it
+    })
+  }
+  const canEditColumns = isSuperAdmin(currentUser)
+  const columnEditor = useColumnEditor({
+    canEdit: canEditColumns, columns: serverColumns, tasks, commit: commitColumns,
+    error: colError, setError: setColError, onMoved: () => notifySprintsChanged(slug),
+  })
+  const [showSprintSettings, setShowSprintSettings] = useState(false)
   // A card parked in a status with no column (deleted, or set from another project's
   // layout) would otherwise be invisible — and invisible work in a sprint reads as
   // work that does not exist.
@@ -474,6 +496,16 @@ export default function SprintBoard({ slug, tasks, currentUser, taskAcl, taskPre
           <button className="btn-ghost epic-btn-sm" onClick={() => { setTeamFilter(''); setPersonFilter('') }}>Clear</button>
         </>
       )}
+      <div className="sprint-board-settings">
+        <MoreMenu
+          text="⚙ Board settings"
+          label="Sprint board settings"
+          items={[
+            { label: 'Board columns', onClick: columnEditor.open, hidden: !canEditColumns },
+            { label: 'Show or hide columns, sprint length', onClick: () => setShowSprintSettings(true), hidden: !canManage },
+          ]}
+        />
+      </div>
     </div>
     {!subtaskView && filtering && shownCards === 0 && (
       <div className="sprint-filter-empty">No story in this sprint matches these filters.</div>
@@ -532,6 +564,8 @@ export default function SprintBoard({ slug, tasks, currentUser, taskAcl, taskPre
     </div>
     )}
 
+    {columnEditor.dialogs}
+    {showSprintSettings && <CadenceModal slug={slug} onClose={() => setShowSprintSettings(false)} />}
     {peek}
     </>
   )
