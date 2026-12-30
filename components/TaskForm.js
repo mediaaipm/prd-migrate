@@ -22,7 +22,7 @@ export function blankForm() {
 // `quickAdd` collapses everything but the title behind a "More options" toggle — the
 // common case is a title and Enter. `allowAddAnother` keeps the form open and cleared
 // after a save so several sub-tasks can be typed in a row.
-// `isSubtask`: the task is (or will be) a sub-task, so status offers the three
+// `isSubtask`: the task is (or will be) a sub-task, so status offers the sub-task
 // sub-task states instead of the board columns (lib/subtask-status.js). `isNew`: the
 // form creates one — an off-scale status inherited from the parent is snapped onto
 // the three rather than offered as an "(old)" choice.
@@ -31,7 +31,7 @@ export default function TaskForm({ initial, onSave, onCancel, label, assignees =
   const [arrivedStatus] = useState(() => (isNew ? null : initial?.status))
   function makeInitial() {
     let base = initial || blankForm()
-    // A new sub-task starts in one of its three states, whatever column it came from.
+    // A new sub-task starts in one of its own states, whatever column it came from.
     if (isSubtask && isNew && base.status && !isSubtaskStatus(base.status)) base = { ...base, status: subtaskStatus(base.status) }
     // Auto-attribute the creator from the logged-in user; no manual entry.
     if (showCreator && !base.assignedBy && currentUser?.name) return { ...base, assignedBy: currentUser.name }

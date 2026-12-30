@@ -14,13 +14,13 @@ import TaskContextMenu from './TaskContextMenu'
 import TaskHistoryModal from './TaskHistoryModal'
 import PersonLink from './PersonLink'
 import FilterSidebar, { SidebarSection, SidebarCheckList } from './FilterSidebar'
-import { useColumns, columnsWithTaskStatuses, labelForStatus } from '../lib/kanban-columns'
+import { useColumns, columnsWithTaskStatuses } from '../lib/kanban-columns'
 import { useCategories, categoriesWithTaskValues, categoryMap, effectiveCategory, taskIndex } from '../lib/categories'
 import CategoryManager from './CategoryManager'
 import TaskMiniBoard from './TaskMiniBoard'
 import { taskShareLink, copyText } from '../lib/task-link'
 import { withRev, assigneesUrl } from '../lib/config-cache'
-import { statusOptions } from '../lib/subtask-status'
+import { statusOptions, taskStatusLabel } from '../lib/subtask-status'
 import MoreMenu from './MoreMenu'
 import { reworkNote } from '../lib/qa-note'
 import MoveVersionModal from './MoveVersionModal'
@@ -393,7 +393,7 @@ function TaskNode({ node, rootId = null, apiBase, onRefresh, depth = 0, assignee
   }
 
   const column = columns.find(c => c.status === localStatus)
-  const statusLabel = column?.label || labelForStatus(localStatus) || 'To Do'
+  const statusLabel = taskStatusLabel(localStatus, !!node.parentId, columns)
   const statusPill = statusPillProps(localStatus, column?.color)
 
   // Own category wins; otherwise the task shows what it inherits from the nearest

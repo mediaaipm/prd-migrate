@@ -4,7 +4,6 @@ const { requirePermission, requireProjectAccess, hasPermission } = require('../.
 const { requireSuperAdmin } = require('../../../lib/require-superadmin');
 const { foldRootList } = require('../../../lib/task-move-version');
 const { migrateTaskTeams } = require('../../../lib/team-migrate');
-const { migrateSubtaskReview } = require('../../../lib/subtask-review-migrate');
 const { migratePointsCap } = require('../../../lib/points-cap-migrate');
 
 // slug → when the housekeeping below last completed on this instance.
@@ -30,8 +29,6 @@ export default async function handler(req, res) {
       await step('foldRootList', foldRootList);
       // One-off: old per-project labels → the fixed teams (lib/team-migrate.js).
       await step('migrateTaskTeams', migrateTaskTeams);
-      // One-off: sub-tasks left in In review → Done (lib/subtask-review-migrate.js).
-      await step('migrateSubtaskReview', migrateSubtaskReview);
       // One-off: estimates above 13 → 13 (lib/points-cap-migrate.js).
       await step('migratePointsCap', migratePointsCap);
       if (ok) checkedAt.set(slug, Date.now());

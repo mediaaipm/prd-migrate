@@ -1,7 +1,8 @@
 import { useState, useMemo, memo } from 'react'
 import Link from 'next/link'
 import { apiFetch } from '../lib/api-fetch'
-import { DEFAULT_COLUMNS, labelForStatus } from '../lib/kanban-columns'
+import { DEFAULT_COLUMNS } from '../lib/kanban-columns'
+import { taskStatusLabel } from '../lib/subtask-status'
 import { statusBlockedFor } from '../lib/roles'
 import { needsHours, askHours } from '../lib/subtask-hours'
 import { needsPoints, POINTS_NEEDED } from '../lib/story-points'
@@ -49,7 +50,7 @@ const Card = memo(function Card({ item, project, today, showPeople, dueOf, onDra
       onDragStart={e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', keyOf(item)); onDragStart(item) }}
     >
       <div className="my-card-top">
-        <span className="my-status" style={{ '--status-color': col?.color || '#94a3b8' }}>{col?.label || labelForStatus(item.status)}</span>
+        <span className="my-status" style={{ '--status-color': col?.color || '#94a3b8' }}>{taskStatusLabel(item.status, !item.isStory, project?.columns || DEFAULT_COLUMNS)}</span>
         <span className={`task-kind task-kind--${item.isStory ? 'story' : 'sub'}`}>{item.isStory ? 'Story' : 'Task'}</span>
       </div>
       <Link prefetch={false} href={href(item)} className="my-card-title" onClick={peekClick(openTask, { slug: item.project, version: item.version, id: item.id, prefix: project?.prefix })}>
@@ -90,9 +91,7 @@ export default function MyTasksBoard({ open, done, projects, today, currentUser,
     return out
   }, [open, done, moved, phaseOf, byDue])
 
-  // Sub-tasks have no In review (lib/subtask-status.js).
   const canDrop = (phase, item) => !!item && phaseOf(moved[keyOf(item)] ?? item.status) !== phase.key && !blocked(phase.status, asTask(item))
-    && !(phase.key === 'review' && !item.isStory)
 
   async function drop(phase) {
     const item = drag

@@ -110,7 +110,7 @@ async function getTaskFull(ctx, slug, ref) {
 const S = {
   project: { type: 'string', description: 'Project slug (from list_projects).' },
   task: { type: 'string', description: 'Task key like ENG-123, or a task id.' },
-  status: { type: 'string', description: 'Status key, e.g. backlog, todo, in-progress, in-review (QA Review), need-rework, blocked, done, obsolete — or a custom column key from get_project. Sub-tasks take only todo, in-progress, done, obsolete (no in-review on a sub-task).' },
+  status: { type: 'string', description: 'Status key, e.g. backlog, todo, in-progress, in-review (QA Review), need-rework, blocked, done, obsolete — or a custom column key from get_project. Sub-tasks take only todo, in-progress, in-review (a teammate\'s check, not QA), done, obsolete.' },
   priority: { type: 'string', enum: ['low', 'medium', 'high'] },
   assignees: { type: 'array', items: { type: 'string' }, description: 'Display names of people added in the task manager, as shown in the app — any other name is refused.' },
   date: { type: 'string', description: 'YYYY-MM-DD' },
@@ -448,9 +448,9 @@ const TOOLS = [
   },
   {
     name: 'qa_queue',
-    description: 'The QA board: stories waiting for QA, dev-passed, sent back, and passed (14 days). Each list returns its first `limit` cards (default 25) and `counts` has every list\'s full size; pass one `list` with `cursor` (its nextCursor) for more, `query` / `person` to filter.',
+    description: 'The QA board: stories waiting for QA, `tasks` = sub-tasks in in-review (view only, no verdict), stories dev-passed, sent back, and passed (14 days). Each list returns its first `limit` cards (default 25) and `counts` has every list\'s full size; pass one `list` with `cursor` (its nextCursor) for more, `query` / `person` to filter.',
     inputSchema: { type: 'object', properties: {
-      project: S.project, list: { type: 'string', enum: ['review', 'devPassed', 'rework', 'passed', 'all'] },
+      project: S.project, list: { type: 'string', enum: ['review', 'tasks', 'devPassed', 'rework', 'passed', 'all'] },
       query: { type: 'string' }, person: { type: 'string' },
       limit: { type: 'number', description: `Cards per list. Default 25, max ${LIMIT_MAX}.` },
       cursor: { type: 'string', description: 'nextCursor of a single list.' },
@@ -460,7 +460,7 @@ const TOOLS = [
       const p = await ctx.project(project)
       const card = c => ({ key: ctx.keyOf(p, c), id: c.id, version: c.version || null, title: c.title, status: c.status, assignees: c.assignees, acceptance: `${c.acceptanceMet ?? 0}/${c.acceptanceTotal ?? 0}`, subtasks: c.subtasks ? `${c.subtasks.done}/${c.subtasks.total}` : undefined, rounds: c.qa?.rounds || 0, note: c.qa?.note || undefined, story: c.story?.title })
       const n = String(Math.min(Math.max(Number(limit) || 25, 1), LIMIT_MAX))
-      const keys = list === 'all' ? ['review', 'devPassed', 'rework', 'passed'] : [list]
+      const keys = list === 'all' ? ['review', 'tasks', 'devPassed', 'rework', 'passed'] : [list]
       // One filtered page per list, cut on the server (lib/qa-filter.js).
       const pages = await Promise.all(keys.map(k => ctx.call(qaH, { query: {
         slug: p.slug, tab: k, limit: n, ...(query ? { q: query } : {}), ...(person ? { person } : {}), ...(cursor && keys.length === 1 ? { cursor } : {}),

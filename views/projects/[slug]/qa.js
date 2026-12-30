@@ -9,8 +9,9 @@ import { QA_SORTS } from '../../../lib/qa-filter'
 import { onSync } from '../../../lib/submit-queue'
 import { USER_STORY_PARTS } from '../../../lib/user-story'
 
-// The QA board (lib/qa-store.js). Three lists, one URL each (`?tab=`):
+// The QA board (lib/qa-store.js). One list per tab, one URL each (`?tab=`):
 //   review  — stories a dev moved to QA Review, oldest first
+//   tasks   — tasks (sub-tasks) in In review: a teammate's check. View only, no verdicts
 //   devPassed — still in QA Review but passed on the dev environment; awaiting Pass QA
 //   rework  — stories QA sent back; they sit in the current sprint's Rework column
 //   passed  — passed in the last 14 days
@@ -22,6 +23,7 @@ import { USER_STORY_PARTS } from '../../../lib/user-story'
 // its footer.
 const TABS = [
   { key: 'review', label: 'Waiting for QA' },
+  { key: 'tasks', label: 'Tasks in review' },
   { key: 'rework', label: 'Sent back' },
   { key: 'devPassed', label: 'Dev passed' },
   { key: 'passed', label: 'Passed' },
@@ -150,9 +152,12 @@ function QaCard({ item, slug, tab, prefix, canReview, currentUser, onDone, onCha
       <div className="qa-card-meta">
         <span>{item.assignees.length ? item.assignees.map((n, i) => <span key={n}>{i > 0 && ', '}<PersonLink name={n} /></span>) : 'Unassigned'}</span>
         {waiting && item.qa?.submittedAt && <span>· handed over {ago(item.qa.submittedAt)}{item.qa.submittedBy ? <> by <PersonLink name={item.qa.submittedBy} /></> : ''}</span>}
+        {tab === 'tasks' && item.updatedAt && <span>· updated {ago(item.updatedAt)}</span>}
+        {tab === 'tasks' && item.hours != null && <span>· {item.hours}h</span>}
         {!waiting && item.qa?.at && <span>· {tab === 'passed' ? 'passed' : 'sent back'} {ago(item.qa.at)} by <PersonLink name={item.qa.by} /></span>}
-        <span>· tasks {item.subtasks.done}/{item.subtasks.total}</span>
+        {(tab !== 'tasks' || item.subtasks.total > 0) && <span>· tasks {item.subtasks.done}/{item.subtasks.total}</span>}
       </div>
+      {tab === 'tasks' && item.story && <div className="my-card-story" title={`Story: ${item.story.title}`}>↳ {item.story.title}</div>}
 
       {us && (
         <p className="qa-card-story">
@@ -173,7 +178,7 @@ function QaCard({ item, slug, tab, prefix, canReview, currentUser, onDone, onCha
             ))}
           </ul>
         </div>
-      ) : (
+      ) : tab !== 'tasks' && (
         <div className="qa-card-ac qa-card-ac--none">No acceptance criteria written for this story.</div>
       )}
 
@@ -305,13 +310,17 @@ export default function ProjectQa({ currentUser }) {
           <div className="qa-hint">You can follow the queue. Verdicts are given by QA, team leads, managers and admins.</div>
         )}
 
+        {data && tab === 'tasks' && (
+          <div className="qa-hint">Tasks being checked before they are done. Pass and Send back are on the story, once all its tasks are finished and it is handed to QA.</div>
+        )}
+
         {!data && !forbidden && !error && <span className="skeleton sprint-skeleton" />}
 
         {data && (
           <>
             {(tabCount > 0) && (
               <div className="qa-toolbar">
-                <input className="form-input" type="search" placeholder="Search stories…" value={query} onChange={e => setQuery(e.target.value)} aria-label="Search stories" />
+                <input className="form-input" type="search" placeholder={tab === 'tasks' ? 'Search tasks or stories…' : 'Search stories…'} value={query} onChange={e => setQuery(e.target.value)} aria-label="Search the QA board" />
                 {people.length > 0 && (
                   <select className="form-input" value={person} onChange={e => setPerson(e.target.value)} aria-label="Filter by person">
                     <option value="">Everyone</option>
@@ -331,6 +340,7 @@ export default function ProjectQa({ currentUser }) {
                 {tabCount
                   ? 'Nothing matches that filter.'
                   : tab === 'review' ? 'Nothing is waiting for QA. A story shows up here when it is moved to QA Review.'
+                    : tab === 'tasks' ? 'No task is in review. A task shows up here when someone sets it to In review.'
                     : tab === 'devPassed' ? 'Nothing has passed on the dev environment yet. Dev pass a story under Waiting for QA and it moves here.'
                     : tab === 'rework' ? 'Nothing has been sent back.'
                       : 'Nothing passed QA in the last 14 days.'}

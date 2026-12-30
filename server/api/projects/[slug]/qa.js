@@ -8,12 +8,12 @@ const { resolveTaskVersion } = require('../../../../lib/task-move-version')
 const { filterQueue } = require('../../../../lib/qa-filter')
 
 // The QA board (lib/qa-store.js).
-//   GET   stories waiting for QA, passed on dev (still in review), sent back for rework,
+//   GET   stories waiting for QA, sub-tasks in In review (`tasks`, view only), stories passed on dev (still in review), sent back for rework,
 //         passed in the last 14 days.
 //         Anyone who can see the project's tasks.
-//         ?tab=review|devPassed|rework|passed (+ q, person, sort, limit, cursor) → one
+//         ?tab=review|tasks|devPassed|rework|passed (+ q, person, sort, limit, cursor) → one
 //         filtered page of that tab, plus counts / people (lib/qa-filter.js). Without
-//         `tab`: all four lists (MCP qa_queue).
+//         `tab`: all five lists (MCP qa_queue).
 //   POST  { taskId, version, verdict: 'pass'|'dev-pass'|'rework', note, allowUnmet }
 //         needs qa:review. Pass → Done; dev-pass → stays in review, flagged as passed
 //         on the dev environment; rework → Rework on the current sprint.

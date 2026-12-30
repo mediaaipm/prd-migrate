@@ -42,7 +42,7 @@ const SECTIONS = [
 const QUICK_START = [
   { n: 1, title: 'Open your project', text: 'Projects → Open. The project bar shows its sections.', to: 'projects' },
   { n: 2, title: 'Find your work', text: 'Tasks → Board. Stories are cards; their tasks sit under them.', to: 'board' },
-  { n: 3, title: 'Update as you go', text: 'Set each task: Not started, In progress, Done.', to: 'stories' },
+  { n: 3, title: 'Update as you go', text: 'Set each task: Not started, In progress, In review, Done.', to: 'stories' },
   { n: 4, title: 'Follow the sprint', text: 'Sprints → Current sprint. It closes Friday, restarts Monday.', to: 'sprints' },
 ]
 
@@ -216,14 +216,14 @@ export default function Guide({ currentUser }) {
                 </div>
                 <div className="guide-pair-card">
                   <strong>Task</strong>
-                  <p>The steps that build a story. A task has only these statuses — <em>{subStates}</em> — set from the task's row, or by dragging it with the Tasks board or sprint board switched to <em>Tasks</em>. (Tasks used to be called <em>sub-tasks</em>.) There is no <em>In review</em> on a task: QA reviews the story.</p>
+                  <p>The steps that build a story. A task has only these statuses — <em>{subStates}</em> — set from the task's row, or by dragging it with the Tasks board or sprint board switched to <em>Tasks</em>. (Tasks used to be called <em>sub-tasks</em>.) <em>In review</em> on a task means a teammate is checking it; it is not the QA step — QA reviews the whole story — so on the QA board it shows only under <em>Tasks in review</em>, for QA to see.</p>
                   <p><strong>Obsolete</strong> — for a story or task that turned out not to be needed. It is closed but not done: it leaves My tasks, progress bars, sprint scope and carry-over, Insights, people stats and reminders, and sits in the <em>Obsolete</em> column at the end of the board so it can be reopened. A story marked Obsolete takes its open tasks with it (done ones stay done). Only team leads, managers and admins can mark a <em>story</em> obsolete; anyone who can move a task can mark it obsolete.</p>
                   <div className="guide-states">
                     {SUBTASK_STATUSES.map(st => <span key={st.status} className={`subtask-status subtask-status--${st.status} subtask-status--static`}>{st.label}</span>)}
                   </div>
                 </div>
               </div>
-              <p><strong>A task needs hours before work on it starts</strong> — how long the work is expected to take (0.5 = 30 minutes). You can add one without them, but it can't move to In progress or Done until someone fills them in: picking the status asks for the hours, or type them on its card. Its assignee can set them, as can anyone who may edit tasks. Once it has started, hours can be changed but not removed. This applies to everyone, leads and admins included. A story shows the total of its tasks on its card. A story can't move to Done (or pass QA) while it has an open task without hours; mark the ones no longer needed Obsolete.</p>
+              <p><strong>A task needs hours before work on it starts</strong> — how long the work is expected to take (0.5 = 30 minutes). You can add one without them, but it can't move to In progress, In review or Done until someone fills them in: picking the status asks for the hours, or type them on its card. Its assignee can set them, as can anyone who may edit tasks. Once it has started, hours can be changed but not removed. This applies to everyone, leads and admins included. A story shows the total of its tasks on its card. A story can't move to Done (or pass QA) while it has an open task without hours; mark the ones no longer needed Obsolete.</p>
               <p>Tasks can have their own tasks. Every level counts towards the story's progress, shown on the strip under its card.</p>
               <p><strong>Assignees</strong> — a story or task can only be assigned to people added in the task manager (Admin → Users). Pick them from the list; a name that isn't there can't be typed in. A name already on an older task stays until someone removes it. Imports drop names that aren't in the list (the task is still imported).</p>
               <Tip>{capped
@@ -237,7 +237,7 @@ export default function Guide({ currentUser }) {
               <p>The list and the board load <strong>50 stories at a time</strong> (each with all its tasks); <em>Show more stories</em> at the bottom loads the next 50. Search, filters and sort run on the server over the whole list, so a search finds a task even in a story that isn't loaded yet. The status counts always cover the whole list. The calendar loads the month on screen, plus up to 100 unscheduled open tasks.</p>
               <h3>Board</h3>
               <ul>
-                <li>The switch at the top left picks what the cards are. <strong>Stories</strong>: one card per story, its tasks folded under it. <strong>Tasks</strong>: one card per task in four columns ({subStates}), each naming its story; drag a card or use its status pill to move it. Search there also matches the story's title or ID. The board remembers your choice per project.</li>
+                <li>The switch at the top left picks what the cards are. <strong>Stories</strong>: one card per story, its tasks folded under it. <strong>Tasks</strong>: one card per task in its own columns ({subStates}), each naming its story; drag a card or use its status pill to move it. Search there also matches the story's title or ID. The board remembers your choice per project.</li>
                 <li>In the Stories view, drag a story to another column to change its status.</li>
                 <li>A story's tasks are folded into a strip under its card that shows how many there are and how far along they are — click it to open them. Only one story is open at a time: opening another folds the last one. Each task has its own status pill — pick <em>{subStates}</em> right there — and <em>+ Add task</em> sits at the bottom of the open list. While you search or filter, a story shown only because of a task says how many of its tasks match. Tasks don't drag here — set the switch to <em>Tasks</em> for that.</li>
                 <li><strong>Moving a story to Done closes its open tasks.</strong> Moving it anywhere else leaves task statuses as they are. Finished tasks are never reopened.</li>
@@ -280,7 +280,8 @@ export default function Guide({ currentUser }) {
             <Section s={sec('qa')} hidden={hidden}>
               <p>The <em>QA Review</em> tab in the project bar is where finished stories get checked before they count as done.</p>
               <ol className="guide-steps">
-                <li><strong>Hand it over.</strong> When a story is built, its dev moves it to the <em>QA Review</em> column. It appears on the QA board and the project's QA accounts get a notification. <strong>Every task must be finished first</strong> — Done or Obsolete — for everyone, leads and admins included; the move is refused with a message naming the open tasks. An imported story in QA Review with open tasks comes in as In Progress.</li>
+                <li><strong>Hand it over.</strong> When a story is built, its dev moves it to the <em>QA Review</em> column. It appears on the QA board and the project's QA accounts get a notification. <strong>Every task must be finished first</strong> — Done or Obsolete, not just In review — for everyone, leads and admins included; the move is refused with a message naming the open tasks. An imported story in QA Review with open tasks comes in as In Progress.</li>
+                <li><strong>Tasks in review</strong> on the QA board lists every task someone set to <em>In review</em>, with its story — open a card to see it and comment. There is no Pass or Send back there: QA's verdict is on the whole story.</li>
                 <li><strong>QA checks it</strong> against the user story and acceptance criteria shown on the card. <em>Open card</em> (or the story title) opens the story's task card right there — user story, description, tasks, comments, QA history — with <em>Send back</em>, <em>Dev pass</em> and <em>Pass QA</em> at the bottom. Tick acceptance criteria off as you check them.</li>
                 <li><strong>Dev pass</strong> (optional) records that it passed on the development environment. The story moves from <em>Waiting for QA</em> to the <em>Dev passed</em> tab (next to <em>Passed</em>), still in QA Review with a <em>Passed on dev</em> chip, and the people on it are notified. Pass QA or Send back from there. Send back clears it — the next build needs a dev pass again.</li>
                 <li><strong>Pass QA</strong> moves it to <em>Done</em> (any open tasks close with it). Unmet acceptance criteria ask for confirmation first.</li>
@@ -351,7 +352,7 @@ export default function Guide({ currentUser }) {
                     <Row what="Hand a story to QA (QA Review) — once all its tasks are Done or Obsolete" r="dqtlmas" />
                     <Row what="Move your own work straight to Done (design work has no QA step)" r="gtlmas" />
                     <Row what="Add tasks" r="dgqtlmas" />
-                    <Row what="Mark your tasks Done or Obsolete" r="dgqtlmas" />
+                    <Row what="Mark your tasks In review, Done or Obsolete" r="dgqtlmas" />
                     <Row what="Mark a story Obsolete (not needed)" r="tlmas" />
                     <Row what="Pass a story or send it back for rework" r="qtlmas" />
                     <Row what="Add stories (default — configurable per project)" r="qtlmas" />
@@ -389,7 +390,7 @@ export default function Guide({ currentUser }) {
             <Section s={sec('faq')} hidden={hidden}>
               <Faq q="Why can't I drag a task?">In the board's Stories view only stories drag. Set the switch at the top left of the board to <em>Tasks</em> to drag them, or set the status from the pill on its row or on its card. You can only move tasks assigned to you, unless you may edit tasks.</Faq>
               <Faq q="Why can't I set a task to Done?">A dev's story reaches Done by passing QA: move it to <em>QA Review</em> instead. QA can move a story to Done, unless they are assigned to it. Other gated statuses are set by leads and admins.</Faq>
-              <Faq q="Why can't I move my story to QA Review?">One of its tasks is still Not started or In progress. Finish them (Done), or mark ones no longer needed Obsolete, then hand the story over.</Faq>
+              <Faq q="Why can't I move my story to QA Review?">One of its tasks is still Not started, In progress or In review. Finish them (Done), or mark ones no longer needed Obsolete, then hand the story over.</Faq>
               <Faq q="Why can't I start or finish my task?">It has no hours yet. Enter them when asked, or on its card, and the status will change.</Faq>
               <Faq q="My story came back in Rework.">QA sent it back — the reason is in its comments and on the QA board's <em>Sent back</em> tab. Fix it, then move it to <em>QA Review</em> again.</Faq>
               <Faq q={'Why don’t I see “Add Story”?'}>Stories are added by team leads, managers and admins. You can add tasks under any story with <em>+ Add task</em>.</Faq>

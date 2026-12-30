@@ -7,7 +7,8 @@ import PageHeader from '../components/PageHeader'
 import PersonLink from '../components/PersonLink'
 import { apiFetch } from '../lib/api-fetch'
 import { onSync } from '../lib/submit-queue'
-import { DEFAULT_COLUMNS, labelForStatus } from '../lib/kanban-columns'
+import { DEFAULT_COLUMNS } from '../lib/kanban-columns'
+import { taskStatusLabel } from '../lib/subtask-status'
 import { useTaskPeek, usePeekOpen, peekClick, PeekContext } from '../components/TaskPeekModal'
 import AddTaskModal from '../components/AddTaskModal'
 import { roleLabel } from '../lib/roles'
@@ -91,7 +92,7 @@ export const Row = memo(function Row({ item, project, today, as: Tag = 'li', nes
   const tone = item.status === 'done' || due == null ? '' : due < today ? ' my-due--late' : due <= today + 2 * 86400000 ? ' my-due--soon' : ''
   return (
     <Tag className={`my-row${item.status === 'done' ? ' my-row--done' : ''}${item.isStory ? '' : ' my-row--sub'}`}>
-      <span className="my-status" style={{ '--status-color': col?.color || '#94a3b8' }}>{col?.label || labelForStatus(item.status)}</span>
+      <span className="my-status" style={{ '--status-color': col?.color || '#94a3b8' }}>{taskStatusLabel(item.status, !item.isStory, project?.columns || DEFAULT_COLUMNS)}</span>
       <div className="my-main">
         <Link prefetch={false} href={taskHref(item)} className="my-title" onClick={peekClick(openTask, { slug: item.project, version: item.version, id: item.id, prefix: project?.prefix })}>
           {/* Story or sub-task, at a glance (same badge as the board's card modal). */}

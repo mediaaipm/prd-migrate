@@ -10,10 +10,10 @@ import AssigneeInput from './AssigneeInput'
 import SubmitButton from './SubmitButton'
 import TaskContextMenu from './TaskContextMenu'
 import TaskHistoryModal from './TaskHistoryModal'
-import { useColumns, columnsWithTaskStatuses, labelForStatus } from '../lib/kanban-columns'
+import { useColumns, columnsWithTaskStatuses } from '../lib/kanban-columns'
 import { useTaskPeek } from './TaskPeekModal'
 import { statusBlockedFor } from '../lib/roles'
-import { statusOptions } from '../lib/subtask-status'
+import { statusOptions, taskStatusLabel } from '../lib/subtask-status'
 import { newHoursProblem } from '../lib/subtask-hours'
 import { needsPoints, POINTS_NEEDED } from '../lib/story-points'
 
@@ -104,7 +104,7 @@ export default function CalendarView({ tasks, apiBase, slug, version = null, tas
   const canEdit = hasPerm(currentUser, 'task:update')
   const canDelete = isSuperAdmin(currentUser) // superadmin only, by policy
   const blockedForMe = statusBlockedFor(currentUser)
-  const statusLabel = st => columns.find(c => c.status === st)?.label || labelForStatus(st) || st
+  const statusLabel = t => taskStatusLabel(t.status, !!t.parentId, columns)
   // Same ID the list shows: PREFIX-12 (or #12) for a story, the tree number (3.1) for a sub-task.
   const taskLabel = t => (!t.parentId && t.seq != null ? (taskPrefix ? `${taskPrefix}-${t.seq}` : `#${t.seq}`) : (t.number ? String(t.number) : ''))
   function handleTaskContextMenu(e, task) {
@@ -259,7 +259,7 @@ export default function CalendarView({ tasks, apiBase, slug, version = null, tas
                     onContextMenu={e => handleTaskContextMenu(e, t)}
                     onClick={e => { e.stopPropagation(); openTask(t) }}
                     onKeyDown={onKeyActivate(() => openTask(t))}
-                    title={`${taskLabel(t) ? `${taskLabel(t)} · ` : ''}${t.title} — ${statusLabel(t.status || 'todo')}`}
+                    title={`${taskLabel(t) ? `${taskLabel(t)} · ` : ''}${t.title} — ${statusLabel(t)}`}
                     style={{ borderLeftColor: PRIORITY_COLOR[t.priority] || 'var(--muted)' }}
                   >
                     {taskLabel(t) && <span className="cal-task-num">{taskLabel(t)}</span>}
@@ -290,7 +290,7 @@ export default function CalendarView({ tasks, apiBase, slug, version = null, tas
                 onClick={() => openTask(t)}
                 onKeyDown={onKeyActivate(() => openTask(t))}
                 onContextMenu={e => handleTaskContextMenu(e, t)}
-                title={`${t.title} — ${statusLabel(t.status || 'todo')}`}
+                title={`${t.title} — ${statusLabel(t)}`}
                 style={{ borderLeftColor: PRIORITY_COLOR[t.priority] || 'var(--muted)' }}
               >
                 {taskLabel(t) && <span className="cal-task-num">{taskLabel(t)}</span>}
@@ -339,7 +339,7 @@ export default function CalendarView({ tasks, apiBase, slug, version = null, tas
                           {isChild && <span className="cal-day-child-mark" aria-hidden="true">↳</span>}
                           {taskLabel(t) && <span className="cal-day-num">{taskLabel(t)}</span>}
                           <button type="button" className={`cal-day-title${t.status === 'done' ? ' cal-task-done' : ''}`} onClick={() => openTask(t)}>{t.title}</button>
-                          <span className="cal-day-status">{statusLabel(t.status || 'todo')}</span>
+                          <span className="cal-day-status">{statusLabel(t)}</span>
                           {!isChild && canCreate && canAddUnder(currentUser, t) && (
                             <button type="button" className="btn-ghost cal-day-btn" title="Add a task due this day" aria-label={`Add task to ${t.title}`} onClick={() => { setSubParent(t.id); setEditId('new') }}>+ Task</button>
                           )}
